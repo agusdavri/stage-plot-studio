@@ -16,6 +16,6 @@ Rules:
 - Max 3 subagents in parallel. Launch independent ones in the same turn.
 - Each subagent gets: exact file/dir scope, the deliverable, and a "done when" check. No open-ended exploration.
 - Subagents MUST NOT edit the same file. If two tracks touch one file, run them sequentially.
-- The main session alone merges results and runs the checks once at the end: `npm run lint`, `npm test`, `npm run build` (and `npm run test:e2e` only when UI flows changed).
+- The main session alone merges results and runs the checks once at the end: `npm run lint`, `npm run format:check`, `npm test`, `npm run build` (and `npm run test:e2e` only when UI flows changed).
 - Report at the end: which agents ran, which model, what each changed.
 - Stop and ask before adding dependencies, deleting files, or changing more than 10 files.
