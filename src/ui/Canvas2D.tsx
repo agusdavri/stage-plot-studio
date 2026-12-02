@@ -105,6 +105,12 @@ export function Canvas2D() {
   }, [ui.fitNonce, size.w > 50, ui.view2d]);
 
   useEffect(() => {
+    const z = (e: Event) => zoomBy((e as CustomEvent<number>).detail);
+    window.addEventListener('sps-zoom', z);
+    return () => window.removeEventListener('sps-zoom', z);
+  });
+
+  useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.code === 'Space' && !(e.target as HTMLElement)?.closest?.('input,textarea,select')) setSpaceDown(true);
       if (e.key === 'Escape') {
@@ -136,7 +142,9 @@ export function Canvas2D() {
   const visible = scene.objects.filter((o) => isObjectVisible(scene, o));
   const selSet = new Set(ui.selection);
   const chMap = useMemo(() => channelNumbersByObject(scene), [scene.channels, scene.objects]);
-  const highlightObjs = new Set(scene.channels.filter((c) => ui.selectedChannels.includes(c.id) && c.objectId).map((c) => c.objectId!));
+  const highlightObjs = new Set(
+    scene.channels.filter((c) => ui.selectedChannels.includes(c.id) && c.objectId).map((c) => c.objectId!),
+  );
   const worldView = {
     minX: -ui.panX / zoom,
     minY: -ui.panY / zoom,
@@ -145,8 +153,23 @@ export function Canvas2D() {
   };
   const planOpts = { ...DEFAULT_PLAN_OPTIONS, theme: ui.theme, lang: ui.lang };
   const stageMarkup = useMemo(
-    () => stageSvg(project, scene, planOpts, { minX: worldView.minX - 2, minY: worldView.minY - 2, maxX: worldView.maxX + 2, maxY: worldView.maxY + 2 }),
-    [scene.stage, scene.grid, ui.theme, ui.lang, Math.round(worldView.minX), Math.round(worldView.minY), Math.round(worldView.maxX), Math.round(worldView.maxY)],
+    () =>
+      stageSvg(project, scene, planOpts, {
+        minX: worldView.minX - 2,
+        minY: worldView.minY - 2,
+        maxX: worldView.maxX + 2,
+        maxY: worldView.maxY + 2,
+      }),
+    [
+      scene.stage,
+      scene.grid,
+      ui.theme,
+      ui.lang,
+      Math.round(worldView.minX),
+      Math.round(worldView.minY),
+      Math.round(worldView.maxX),
+      Math.round(worldView.maxY),
+    ],
   );
   const items = visible.filter((o) => o.kind === 'item');
   const risers = items.filter((o) => o.type.startsWith('riser'));
@@ -175,7 +198,8 @@ export function Canvas2D() {
     if (readOnly) return;
     const snaps = new Map<string, { x: number; y: number; points?: Point[] }>();
     for (const x of scene.objects)
-      if (sel.includes(x.id) && isObjectEditable(scene, x)) snaps.set(x.id, { x: x.x, y: x.y, points: x.points?.map((p) => ({ ...p })) });
+      if (sel.includes(x.id) && isObjectEditable(scene, x))
+        snaps.set(x.id, { x: x.x, y: x.y, points: x.points?.map((p) => ({ ...p })) });
     if (!snaps.size) return;
     store.beginGesture();
     setDrag({ kind: 'move', start: toWorld(e), primary: o.id, snaps });
@@ -339,8 +363,18 @@ export function Canvas2D() {
           for (const [id, s0] of drag.snaps) {
             const o = scene.objects.find((x) => x.id === id);
             if (!o) continue;
-            const b = objectBounds({ ...o, x: s0.x + dx, y: s0.y + dy, points: s0.points?.map((q) => ({ x: q.x + dx, y: q.y + dy })) });
-            bb = { minX: Math.min(bb.minX, b.minX), maxX: Math.max(bb.maxX, b.maxX), minY: Math.min(bb.minY, b.minY), maxY: Math.max(bb.maxY, b.maxY) };
+            const b = objectBounds({
+              ...o,
+              x: s0.x + dx,
+              y: s0.y + dy,
+              points: s0.points?.map((q) => ({ x: q.x + dx, y: q.y + dy })),
+            });
+            bb = {
+              minX: Math.min(bb.minX, b.minX),
+              maxX: Math.max(bb.maxX, b.maxX),
+              minY: Math.min(bb.minY, b.minY),
+              maxY: Math.max(bb.maxY, b.maxY),
+            };
           }
           const r = smartGuides(new Set(drag.snaps.keys()), bb);
           dx += r.dx;
@@ -428,7 +462,13 @@ export function Canvas2D() {
           const ids = visible
             .filter((o) => {
               const b = objectBounds(o);
-              return b.minX >= minX && b.maxX <= maxX && b.minY >= minY && b.maxY <= maxY && !(scene.layers.find((l) => l.id === o.layer)?.locked);
+              return (
+                b.minX >= minX &&
+                b.maxX <= maxX &&
+                b.minY >= minY &&
+                b.maxY <= maxY &&
+                !scene.layers.find((l) => l.id === o.layer)?.locked
+              );
             })
             .map((o) => o.id);
           const next = drag.additive ? [...new Set([...ui.selection, ...ids])] : ids;
@@ -523,10 +563,28 @@ export function Canvas2D() {
       if (o.points && o.kind !== 'callout') {
         return (
           <g>
-            <polyline points={o.points.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke="var(--accent)" stroke-width={2 / zoom} stroke-dasharray={`${4 / zoom} ${3 / zoom}`} />
+            <polyline
+              points={o.points.map((p) => `${p.x},${p.y}`).join(' ')}
+              fill="none"
+              stroke="var(--accent)"
+              stroke-width={2 / zoom}
+              stroke-dasharray={`${4 / zoom} ${3 / zoom}`}
+            />
             {editable &&
               o.points.map((p, i) => (
-                <rect key={i} data-handle={`pt${i}`} data-for={o.id} x={p.x - hs / 2} y={p.y - hs / 2} width={hs} height={hs} fill="var(--bg-1)" stroke="var(--accent)" stroke-width={1.5 / zoom} style="cursor:move" />
+                <rect
+                  key={i}
+                  data-handle={`pt${i}`}
+                  data-for={o.id}
+                  x={p.x - hs / 2}
+                  y={p.y - hs / 2}
+                  width={hs}
+                  height={hs}
+                  fill="var(--bg-1)"
+                  stroke="var(--accent)"
+                  stroke-width={1.5 / zoom}
+                  style="cursor:move"
+                />
               ))}
           </g>
         );
@@ -541,14 +599,48 @@ export function Canvas2D() {
         [-1, 1],
         [-1, 0],
       ];
-      const cursors: Record<string, string> = { '-1,-1': 'nwse', '1,1': 'nwse', '1,-1': 'nesw', '-1,1': 'nesw', '0,-1': 'ns', '0,1': 'ns', '1,0': 'ew', '-1,0': 'ew' };
+      const cursors: Record<string, string> = {
+        '-1,-1': 'nwse',
+        '1,1': 'nwse',
+        '1,-1': 'nesw',
+        '-1,1': 'nesw',
+        '0,-1': 'ns',
+        '0,1': 'ns',
+        '1,0': 'ew',
+        '-1,0': 'ew',
+      };
       return (
         <g transform={`translate(${o.x} ${o.y}) rotate(${o.rotation})`}>
-          <rect x={-o.w / 2} y={-o.d / 2} width={o.w} height={o.d} fill="none" stroke="var(--accent)" stroke-width={1.5 / zoom} />
+          <rect
+            x={-o.w / 2}
+            y={-o.d / 2}
+            width={o.w}
+            height={o.d}
+            fill="none"
+            stroke="var(--accent)"
+            stroke-width={1.5 / zoom}
+          />
           {editable && (
             <>
-              <line x1={0} y1={-o.d / 2} x2={0} y2={-o.d / 2 - 22 / zoom} stroke="var(--accent)" stroke-width={1.2 / zoom} />
-              <circle data-handle="rotate" data-for={o.id} cx={0} cy={-o.d / 2 - 22 / zoom} r={hs / 1.6} fill="var(--accent)" stroke="var(--bg-1)" stroke-width={1 / zoom} style="cursor:grab" />
+              <line
+                x1={0}
+                y1={-o.d / 2}
+                x2={0}
+                y2={-o.d / 2 - 22 / zoom}
+                stroke="var(--accent)"
+                stroke-width={1.2 / zoom}
+              />
+              <circle
+                data-handle="rotate"
+                data-for={o.id}
+                cx={0}
+                cy={-o.d / 2 - 22 / zoom}
+                r={hs / 1.6}
+                fill="var(--accent)"
+                stroke="var(--bg-1)"
+                stroke-width={1 / zoom}
+                style="cursor:grab"
+              />
               {corners.map(([hx, hy]) => (
                 <rect
                   key={`${hx},${hy}`}
@@ -583,13 +675,36 @@ export function Canvas2D() {
     }
     if (selected.length > 1) {
       const bs = selected.map(objectBounds);
-      const b = { minX: Math.min(...bs.map((x) => x.minX)), maxX: Math.max(...bs.map((x) => x.maxX)), minY: Math.min(...bs.map((x) => x.minY)), maxY: Math.max(...bs.map((x) => x.maxY)) };
+      const b = {
+        minX: Math.min(...bs.map((x) => x.minX)),
+        maxX: Math.max(...bs.map((x) => x.maxX)),
+        minY: Math.min(...bs.map((x) => x.minY)),
+        maxY: Math.max(...bs.map((x) => x.maxY)),
+      };
       return (
         <g>
           {bs.map((x, i) => (
-            <rect key={i} x={x.minX} y={x.minY} width={x.maxX - x.minX} height={x.maxY - x.minY} fill="none" stroke="var(--accent)" stroke-width={1 / zoom} stroke-dasharray={`${3 / zoom} ${3 / zoom}`} />
+            <rect
+              key={i}
+              x={x.minX}
+              y={x.minY}
+              width={x.maxX - x.minX}
+              height={x.maxY - x.minY}
+              fill="none"
+              stroke="var(--accent)"
+              stroke-width={1 / zoom}
+              stroke-dasharray={`${3 / zoom} ${3 / zoom}`}
+            />
           ))}
-          <rect x={b.minX} y={b.minY} width={b.maxX - b.minX} height={b.maxY - b.minY} fill="none" stroke="var(--accent)" stroke-width={1.5 / zoom} />
+          <rect
+            x={b.minX}
+            y={b.minY}
+            width={b.maxX - b.minX}
+            height={b.maxY - b.minY}
+            fill="none"
+            stroke="var(--accent)"
+            stroke-width={1.5 / zoom}
+          />
         </g>
       );
     }
@@ -609,7 +724,8 @@ export function Canvas2D() {
     const xMid = (b.minX + b.maxX) / 2;
     if (b.minX > -hw) s += dimensionSvg(-hw, yMid, b.minX, yMid, fmtM(b.minX + hw), col, 0, 0.18);
     if (b.maxX < hw) s += dimensionSvg(b.maxX, yMid, hw, yMid, fmtM(hw - b.maxX), col, 0, 0.18);
-    if (b.maxY < scene.stage.depth) s += dimensionSvg(xMid, b.maxY, xMid, scene.stage.depth, fmtM(scene.stage.depth - b.maxY), col, 0, 0.18);
+    if (b.maxY < scene.stage.depth)
+      s += dimensionSvg(xMid, b.maxY, xMid, scene.stage.depth, fmtM(scene.stage.depth - b.maxY), col, 0, 0.18);
     if (b.minY > 0) s += dimensionSvg(xMid, 0, xMid, b.minY, fmtM(b.minY), col, 0, 0.18);
     return s;
   };
@@ -656,10 +772,14 @@ export function Canvas2D() {
     return (
       <>
         <div class="ruler h" aria-hidden="true">
-          <svg width="100%" height="20">{ticksX}</svg>
+          <svg width="100%" height="20">
+            {ticksX}
+          </svg>
         </div>
         <div class="ruler v" aria-hidden="true">
-          <svg width="22" height="100%">{ticksY}</svg>
+          <svg width="22" height="100%">
+            {ticksY}
+          </svg>
         </div>
         <div class="ruler-corner" title="m" />
       </>
@@ -732,7 +852,17 @@ export function Canvas2D() {
                   <rect x={-o.w / 2} y={-o.d / 2} width={o.w} height={o.d} fill="transparent" />
                   <g dangerouslySetInnerHTML={{ __html: symbolFor(o, ui.theme) }} />
                   {highlightObjs.has(o.id) && !selSet.has(o.id) && (
-                    <rect x={-o.w / 2 - 0.06} y={-o.d / 2 - 0.06} width={o.w + 0.12} height={o.d + 0.12} rx="0.06" fill="none" stroke="var(--accent)" stroke-width={2 / zoom} stroke-dasharray={`${5 / zoom} ${3 / zoom}`} />
+                    <rect
+                      x={-o.w / 2 - 0.06}
+                      y={-o.d / 2 - 0.06}
+                      width={o.w + 0.12}
+                      height={o.d + 0.12}
+                      rx="0.06"
+                      fill="none"
+                      stroke="var(--accent)"
+                      stroke-width={2 / zoom}
+                      stroke-dasharray={`${5 / zoom} ${3 / zoom}`}
+                    />
                   )}
                 </g>
               ))}
@@ -740,10 +870,22 @@ export function Canvas2D() {
               {notes.map((o) => (
                 <g key={o.id} data-id={o.id} class={`obj${o.locked ? ' locked' : ''}`}>
                   {o.points && o.points.length >= 2 && (
-                    <polyline points={o.points.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke="transparent" stroke-width={12 / zoom} />
+                    <polyline
+                      points={o.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                      fill="none"
+                      stroke="transparent"
+                      stroke-width={12 / zoom}
+                    />
                   )}
                   {(o.kind === 'text' || o.kind === 'legend' || o.kind === 'callout') && (
-                    <rect x={o.x - o.w / 2} y={o.y - o.d / 2} width={o.w} height={o.d} fill="transparent" transform={o.kind === 'text' ? `rotate(${o.rotation} ${o.x} ${o.y})` : undefined} />
+                    <rect
+                      x={o.x - o.w / 2}
+                      y={o.y - o.d / 2}
+                      width={o.w}
+                      height={o.d}
+                      fill="transparent"
+                      transform={o.kind === 'text' ? `rotate(${o.rotation} ${o.x} ${o.y})` : undefined}
+                    />
                   )}
                   <g dangerouslySetInnerHTML={{ __html: annotationSvg(o, pal, ui.lang, project, scene) }} />
                 </g>
@@ -751,7 +893,16 @@ export function Canvas2D() {
               <g style="pointer-events:none" dangerouslySetInnerHTML={{ __html: autoDims() }} />
               {selectionOverlay()}
               {guides.map((gd, i) => (
-                <line key={i} x1={gd.x1} y1={gd.y1} x2={gd.x2} y2={gd.y2} stroke="#ec4899" stroke-width={1 / zoom} stroke-dasharray={`${4 / zoom} ${3 / zoom}`} />
+                <line
+                  key={i}
+                  x1={gd.x1}
+                  y1={gd.y1}
+                  x2={gd.x2}
+                  y2={gd.y2}
+                  stroke="#ec4899"
+                  stroke-width={1 / zoom}
+                  stroke-dasharray={`${4 / zoom} ${3 / zoom}`}
+                />
               ))}
               {drag?.kind === 'marquee' && (
                 <rect
@@ -765,28 +916,71 @@ export function Canvas2D() {
                 />
               )}
               {drag?.kind === 'create' && (
-                <line x1={drag.start.x} y1={drag.start.y} x2={drag.cur.x} y2={drag.cur.y} stroke="var(--accent)" stroke-width={2 / zoom} />
+                <line
+                  x1={drag.start.x}
+                  y1={drag.start.y}
+                  x2={drag.cur.x}
+                  y2={drag.cur.y}
+                  stroke="var(--accent)"
+                  stroke-width={2 / zoom}
+                />
               )}
               {measure && (
-                <g style="pointer-events:none" dangerouslySetInnerHTML={{ __html: dimensionSvg(measure.a.x, measure.a.y, measure.b.x, measure.b.y, `${fmtM(measureInfo!)} · ${fmtNum(delayMs(measureInfo!, project.settings.temperatureC), 1)} ms`, '#ec4899', 0, 0.25) }} />
+                <g
+                  style="pointer-events:none"
+                  dangerouslySetInnerHTML={{
+                    __html: dimensionSvg(
+                      measure.a.x,
+                      measure.a.y,
+                      measure.b.x,
+                      measure.b.y,
+                      `${fmtM(measureInfo!)} · ${fmtNum(delayMs(measureInfo!, project.settings.temperatureC), 1)} ms`,
+                      '#ec4899',
+                      0,
+                      0.25,
+                    ),
+                  }}
+                />
               )}
               {cablePts && (
-                <polyline points={[...cablePts, ...(hover ? [hover] : [])].map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke="var(--accent)" stroke-width={2 / zoom} stroke-dasharray={`${6 / zoom} ${3 / zoom}`} />
+                <polyline
+                  points={[...cablePts, ...(hover ? [hover] : [])].map((p) => `${p.x},${p.y}`).join(' ')}
+                  fill="none"
+                  stroke="var(--accent)"
+                  stroke-width={2 / zoom}
+                  stroke-dasharray={`${6 / zoom} ${3 / zoom}`}
+                />
               )}
             </>
           ) : (
-            elevation && <g dangerouslySetInnerHTML={{ __html: elevation.svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '') }} />
+            elevation && (
+              <g
+                dangerouslySetInnerHTML={{ __html: elevation.svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '') }}
+              />
+            )
           )}
         </g>
       </svg>
       {rulers()}
       {hint && <div class="canvas-hint">{hint}</div>}
       <div class="zoom-ctl">
-        <button class="btn sm icon ghost" title={t('cmd.zoomOut')} aria-label={t('cmd.zoomOut')} onClick={() => zoomBy(1 / 1.25)}>
+        <button
+          class="btn sm icon ghost"
+          title={t('cmd.zoomOut')}
+          aria-label={t('cmd.zoomOut')}
+          onClick={() => zoomBy(1 / 1.25)}
+        >
           <Icon name="zoomOut" />
         </button>
-        <span class="mono small" style="min-width:44px;text-align:center">{Math.round(zoom)} px/m</span>
-        <button class="btn sm icon ghost" title={t('cmd.zoomIn')} aria-label={t('cmd.zoomIn')} onClick={() => zoomBy(1.25)}>
+        <span class="mono small" style="min-width:44px;text-align:center">
+          {Math.round(zoom)} px/m
+        </span>
+        <button
+          class="btn sm icon ghost"
+          title={t('cmd.zoomIn')}
+          aria-label={t('cmd.zoomIn')}
+          onClick={() => zoomBy(1.25)}
+        >
           <Icon name="zoomIn" />
         </button>
         <button class="btn sm icon ghost" title={t('cmd.fit')} aria-label={t('cmd.fit')} onClick={fit}>

@@ -34,5 +34,8 @@ export const LANGS: { id: Lang; label: string }[] = [
 
 export function fmtNum(n: number, digits = 2): string {
   if (!Number.isFinite(n)) return '—';
-  return n.toLocaleString(current === 'it' ? 'it-IT' : 'en-GB', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+  return n.toLocaleString(current === 'it' ? 'it-IT' : 'en-GB', {
+    maximumFractionDigits: digits,
+    minimumFractionDigits: 0,
+  });
 }

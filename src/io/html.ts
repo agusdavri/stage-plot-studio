@@ -72,7 +72,10 @@ dl{display:grid;grid-template-columns:180px 1fr;gap:6px 16px}dt{font-weight:600}
 @media print{nav{display:none}section{page-break-before:always}.plot svg{border:0}}
 </style></head><body>
 <header><h1>${esc(m.title)}</h1>
-<div class="meta">${[m.artist, m.event, m.date, [m.venue, m.city].filter(Boolean).join(', '), m.organizer].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}<span>${esc(t('meta.docVersion'))} ${esc(m.docVersion)}</span></div>
+<div class="meta">${[m.artist, m.event, m.date, [m.venue, m.city].filter(Boolean).join(', '), m.organizer]
+    .filter(Boolean)
+    .map((x) => `<span>${esc(x)}</span>`)
+    .join('')}<span>${esc(t('meta.docVersion'))} ${esc(m.docVersion)}</span></div>
 <div class="meta mono" style="margin-top:6px">${(
     [
       ['meta.getIn', sched.getIn],

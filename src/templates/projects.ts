@@ -56,11 +56,19 @@ function chIds(s: Scene, names: string[]): string[] {
   return names.map((n) => s.channels.find((c) => c.name === n)?.id).filter(Boolean) as string[];
 }
 
-function mix(s: Scene, wedge: SceneObject, listener: SceneObject, name: string, std: string[], content: [string, '+' | '++' | '+++' | '-' | 'ref'][], requests = '') {
+function mix(
+  s: Scene,
+  wedge: SceneObject,
+  listener: SceneObject,
+  name: string,
+  std: string[],
+  content: [string, '+' | '++' | '+++' | '-' | 'ref'][],
+  requests = '',
+) {
   const out = outputOf(s, wedge);
   if (!out) return;
   out.name = name;
-  wedge.mixNumber = name;
+  wedge.mixNumber = /\d+/.exec(name)?.[0] ?? name;
   out.listenerId = listener.id;
   out.standardRequests = std;
   out.requests = requests;
@@ -78,6 +86,9 @@ function addStagebox(s: Scene, x: number, y: number, inputs = 32, outputs = 16, 
 }
 
 function patchOutputs(s: Scene) {
+  // ordina le uscite per numero di mix ("Mix 3 · …"), le altre in coda
+  const num = (n: string) => Number(/^Mix (\d+)/.exec(n)?.[1] ?? 999);
+  s.outputs.sort((a, b) => num(a.name) - num(b.name));
   const box = s.stageboxes[0];
   if (!box) return;
   let p = 1;
@@ -102,14 +113,45 @@ function baseMeta(p: Project, title: string, artist: string) {
     { role: 'Fonico FOH', name: 'Nome Cognome', phone: '+39 000 000 0001', email: 'foh@example.com' },
     { role: 'Tecnico monitor', name: 'Nome Cognome', phone: '+39 000 000 0002', email: 'monitor@example.com' },
   ];
-  p.meta.schedule = { getIn: '14:00', soundcheck: '17:00', doors: '20:30', show: '21:30', curfew: '23:30', getOut: '00:30' };
+  p.meta.schedule = {
+    getIn: '14:00',
+    soundcheck: '17:00',
+    doors: '20:30',
+    show: '21:30',
+    curfew: '23:30',
+    getOut: '00:30',
+  };
   p.meta.revisions = [{ version: '1.0', date: '2027-05-01', author: 'Produzione', note: 'Prima emissione' }];
 }
 
 function stdChecklists(p: Project) {
-  p.checklists.load = ['Flight case backline numerati', 'Rack monitor e IEM', 'Multicore e sub-snake', 'Cavi XLR (vedi lista cavi)', 'Aste e microfoni', 'Ricambi: corde, bacchette, pile 9V/AA', 'Gaffer e nastro colorato'].map((text) => ({ text, done: false }));
-  p.checklists.setup = ['Verifica corrente e terra sul palco', 'Posizionamento pedane', 'Backline in posizione (vedi pianta)', 'Stagebox e patch secondo input list', 'Spie e IEM collegati ai mix', 'Line check ingresso per ingresso', 'Controllo frequenze wireless'].map((text) => ({ text, done: false }));
-  p.checklists.soundcheck = ['Line check completo', 'Gain e HPF per canale', 'Mix monitor per musicista', 'Feedback check spie', 'Canzone completa con la band', 'Salvare la scena della console', 'Registrazione di prova'].map((text) => ({ text, done: false }));
+  p.checklists.load = [
+    'Flight case backline numerati',
+    'Rack monitor e IEM',
+    'Multicore e sub-snake',
+    'Cavi XLR (vedi lista cavi)',
+    'Aste e microfoni',
+    'Ricambi: corde, bacchette, pile 9V/AA',
+    'Gaffer e nastro colorato',
+  ].map((text) => ({ text, done: false }));
+  p.checklists.setup = [
+    'Verifica corrente e terra sul palco',
+    'Posizionamento pedane',
+    'Backline in posizione (vedi pianta)',
+    'Stagebox e patch secondo input list',
+    'Spie e IEM collegati ai mix',
+    'Line check ingresso per ingresso',
+    'Controllo frequenze wireless',
+  ].map((text) => ({ text, done: false }));
+  p.checklists.soundcheck = [
+    'Line check completo',
+    'Gain e HPF per canale',
+    'Mix monitor per musicista',
+    'Feedback check spie',
+    'Canzone completa con la band',
+    'Salvare la scena della console',
+    'Registrazione di prova',
+  ].map((text) => ({ text, done: false }));
 }
 
 function rider(p: Project, kind: 'band' | 'small' | 'dj' | 'classical' | 'festival') {
@@ -118,18 +160,26 @@ function rider(p: Project, kind: 'band' | 'small' | 'dj' | 'classical' | 'festiv
     kind === 'small' || kind === 'classical'
       ? 'Impianto di qualità professionale adeguato alla sala, in grado di erogare 100 dB(A) al FOH senza distorsione. Front fill se le prime file sono sotto la linea di copertura.'
       : 'Line array professionale (marchi primari) con sub, in grado di erogare 105 dB(A) costanti al FOH, copertura uniforme ±3 dB. Front fill e out fill dove necessario. Delay per sale/aree profonde.';
-  r.foh = 'Console digitale con almeno 48 ingressi (preferite: serie professionali correnti), posizionata al centro, a 2/3 della profondità della sala, non sotto balconate.';
+  r.foh =
+    'Console digitale con almeno 48 ingressi (preferite: serie professionali correnti), posizionata al centro, a 2/3 della profondità della sala, non sotto balconate.';
   r.monitors =
     kind === 'dj'
       ? 'Due monitor da booth (12") alimentati, con controllo di volume in consolle.'
       : 'Console monitor dedicata (oppure mix dal FOH per formazioni ridotte). Spie 12"/15" coassiali come da pianta, side-fill stereo e drum fill. IEM come da output list.';
-  r.lights = 'Disegno luci di base con wash frontali caldi, controluce colorati, almeno 8 teste mobili wash, hazer. Operatore luci locale.';
-  r.video = kind === 'festival' || kind === 'dj' ? 'LED wall di fondale (passo ≤ 3,9 mm) con processore, ingresso HDMI/SDI dalla regia.' : 'Non richiesto.';
+  r.lights =
+    'Disegno luci di base con wash frontali caldi, controluce colorati, almeno 8 teste mobili wash, hazer. Operatore luci locale.';
+  r.video =
+    kind === 'festival' || kind === 'dj'
+      ? 'LED wall di fondale (passo ≤ 3,9 mm) con processore, ingresso HDMI/SDI dalla regia.'
+      : 'Non richiesto.';
   r.backline = 'Vedi distinta materiali: backline proprio salvo diversa indicazione.';
   r.power = 'Linea dedicata audio separata dalle luci, con terra comune. Quadro CEE trifase al palco.';
   r.hospitality = 'Camerino riscaldato con specchio, acqua naturale, asciugamani puliti per ciascun musicista.';
   r.safety = 'Palco con parapetti sui lati non utilizzati, scale illuminate, estintori in vista, vie di fuga libere.';
-  r.crew = kind === 'dj' ? '1 tecnico locale' : '1 fonico FOH locale, 1 tecnico palco, 1 tecnico luci, 2 facchini per carico/scarico';
+  r.crew =
+    kind === 'dj'
+      ? '1 tecnico locale'
+      : '1 fonico FOH locale, 1 tecnico palco, 1 tecnico luci, 2 facchini per carico/scarico';
   r.setupMinutes = kind === 'festival' ? 30 : kind === 'dj' ? 30 : 90;
   r.soundcheckMinutes = kind === 'festival' ? 20 : 60;
   r.teardownMinutes = kind === 'festival' ? 20 : 45;
@@ -183,12 +233,87 @@ function buildRock(s: Scene, full: boolean) {
   place(s, 'monitor-world', -7.6, 2.4, { gen: false });
   place(s, 'monitor-console', -7.6, 2.4, { rot: 90, gen: false });
   // mix
-  mix(s, wVox, singer, 'Mix 1 · Voce', ['own_voice', 'guitars', 'keys'], [['Lead Vx', '+++'], ['Gtr', '+'], ['Keys1 L', '+'], ['Keys1 R', '+']], 'Molto pulito, poca batteria.');
-  mix(s, wGtr, gtr, 'Mix 2 · Chitarra', ['own_voice', 'kick', 'snare', 'lead_vox'], [['Gtr', '++'], ['Lead Vx', '++'], ['Kick In', '+'], ['Snare T', '+'], ['BV', '++']]);
-  mix(s, wBass, bass, 'Mix 3 · Basso', ['own_voice', 'kick', 'lead_vox'], [['Kick In', '++'], ['Bass DI', '++'], ['Lead Vx', '+'], ['BV', '++']]);
-  mix(s, dfill, drummer, 'Mix 4 · Drum fill', ['kick', 'bass', 'click'], [['Kick In', '+++'], ['Snare T', '+'], ['Bass DI', '++'], ['Lead Vx', '+']]);
-  mix(s, iemKeys, keys, 'IEM 1 · Tastiere', ['own_voice', 'click', 'little_of_all'], [['Keys1 L', '++'], ['Keys1 R', '++'], ['Keys2 L', '++'], ['Keys2 R', '++'], ['Lead Vx', '+'], ['Kick In', '+']]);
-  mix(s, sfl, singer, 'Side fill L/R', ['little_of_all'], [['Lead Vx', '+'], ['Gtr', '+'], ['Kick In', '+']]);
+  mix(
+    s,
+    wVox,
+    singer,
+    'Mix 1 · Voce',
+    ['own_voice', 'guitars', 'keys'],
+    [
+      ['Lead Vx', '+++'],
+      ['Gtr', '+'],
+      ['Keys1 L', '+'],
+      ['Keys1 R', '+'],
+    ],
+    'Molto pulito, poca batteria.',
+  );
+  mix(
+    s,
+    wGtr,
+    gtr,
+    'Mix 2 · Chitarra',
+    ['own_voice', 'kick', 'snare', 'lead_vox'],
+    [
+      ['Gtr', '++'],
+      ['Lead Vx', '++'],
+      ['Kick In', '+'],
+      ['Snare T', '+'],
+      ['BV', '++'],
+    ],
+  );
+  mix(
+    s,
+    wBass,
+    bass,
+    'Mix 3 · Basso',
+    ['own_voice', 'kick', 'lead_vox'],
+    [
+      ['Kick In', '++'],
+      ['Bass DI', '++'],
+      ['Lead Vx', '+'],
+      ['BV', '++'],
+    ],
+  );
+  mix(
+    s,
+    dfill,
+    drummer,
+    'Mix 4 · Drum fill',
+    ['kick', 'bass', 'click'],
+    [
+      ['Kick In', '+++'],
+      ['Snare T', '+'],
+      ['Bass DI', '++'],
+      ['Lead Vx', '+'],
+    ],
+  );
+  mix(
+    s,
+    iemKeys,
+    keys,
+    'IEM 1 · Tastiere',
+    ['own_voice', 'click', 'little_of_all'],
+    [
+      ['Keys1 L', '++'],
+      ['Keys1 R', '++'],
+      ['Keys2 L', '++'],
+      ['Keys2 R', '++'],
+      ['Lead Vx', '+'],
+      ['Kick In', '+'],
+    ],
+  );
+  mix(
+    s,
+    sfl,
+    singer,
+    'Side fill L/R',
+    ['little_of_all'],
+    [
+      ['Lead Vx', '+'],
+      ['Gtr', '+'],
+      ['Kick In', '+'],
+    ],
+  );
   void kit;
   if (full) {
     place(s, 'playback-rig', -1.9, 1.2);
@@ -244,9 +369,39 @@ function buildJazz(s: Scene) {
   const w3 = place(s, 'wedge-10', 3.3, 2.9, { rot: -30 });
   addStagebox(s, -3.5, 0.5, 16, 8);
   place(s, 'distro-16', 3.6, 0.4, { gen: false });
-  mix(s, w1, pianist, 'Mix 1 · Piano', ['bass', 'little_of_all'], [['DBass Mic', '++'], ['Snare T', '+']]);
-  mix(s, w2, bassist, 'Mix 2 · Contrabbasso', ['own_voice', 'keys'], [['Pno Lo', '++'], ['Pno Hi', '++']]);
-  mix(s, w3, drummer, 'Mix 3 · Batteria', ['bass', 'keys'], [['DBass Mic', '++'], ['Pno Hi', '+']]);
+  mix(
+    s,
+    w1,
+    pianist,
+    'Mix 1 · Piano',
+    ['bass', 'little_of_all'],
+    [
+      ['DBass Mic', '++'],
+      ['Snare T', '+'],
+    ],
+  );
+  mix(
+    s,
+    w2,
+    bassist,
+    'Mix 2 · Contrabbasso',
+    ['own_voice', 'keys'],
+    [
+      ['Pno Lo', '++'],
+      ['Pno Hi', '++'],
+    ],
+  );
+  mix(
+    s,
+    w3,
+    drummer,
+    'Mix 3 · Batteria',
+    ['bass', 'keys'],
+    [
+      ['DBass Mic', '++'],
+      ['Pno Hi', '+'],
+    ],
+  );
   autoPatch(s);
   patchOutputs(s);
 }
@@ -265,7 +420,19 @@ function buildSongwriter(s: Scene) {
   place(s, 'water-towels', 1.4, 2, { gen: false });
   place(s, 'setlist', 0, 3.2, { gen: false });
   addStagebox(s, -2.6, 0.4, 16, 4);
-  mix(s, w1, singer, 'Mix 1', ['own_voice', 'guitars'], [['Lead Vx', '+++'], ['Ac Gtr', '++'], ['StPno L', '+']], 'Chitarra ben presente, niente basse.');
+  mix(
+    s,
+    w1,
+    singer,
+    'Mix 1',
+    ['own_voice', 'guitars'],
+    [
+      ['Lead Vx', '+++'],
+      ['Ac Gtr', '++'],
+      ['StPno L', '+'],
+    ],
+    'Chitarra ben presente, niente basse.',
+  );
   autoPatch(s);
   patchOutputs(s);
 }
@@ -286,7 +453,18 @@ function buildDj(s: Scene) {
   out.objectIds.push(w2.id);
   w2.mixNumber = 'Booth L/R';
   s.outputs = s.outputs.filter((o) => o.objectIds[0] !== w2.id);
-  mix(s, w1, dj, 'Booth L/R', ['own_voice'], [['DJ L', '+++'], ['DJ R', '+++']], 'Volume controllato dal DJ');
+  mix(
+    s,
+    w1,
+    dj,
+    'Booth L/R',
+    ['own_voice'],
+    [
+      ['DJ L', '+++'],
+      ['DJ R', '+++'],
+    ],
+    'Volume controllato dal DJ',
+  );
   w2.mixNumber = 'Booth L/R';
   place(s, 'ledwall-5x3', 0, 0.3, { gen: false, z: 1 });
   place(s, 'truss-run-8m', 0, 4.4, { gen: false, z: 5 });
@@ -347,7 +525,8 @@ function base(title: string, artist: string, kind: Parameters<typeof rider>[1]):
 
 export function buildExampleProject(): Project {
   const p = base('Tour estivo · scheda tecnica', 'Band di esempio', 'band');
-  p.meta.notes = 'Progetto d’esempio: tutti i dati sono fittizi. Modifica liberamente o crea un nuovo progetto dai template.';
+  p.meta.notes =
+    'Progetto d’esempio: tutti i dati sono fittizi. Modifica liberamente o crea un nuovo progetto dai template.';
   p.settings.consoleModel = 'ql';
   const s = p.scenes[0];
   s.name = 'Palco principale';
@@ -435,7 +614,15 @@ export const TEMPLATES: TemplateInfo[] = [
       const second = createScene('Palco secondo', { kind: 'second' });
       buildSongwriter(second);
       const foh = createScene('Regia FOH', { kind: 'foh' });
-      foh.stage = defaultStage({ width: 5, depth: 4, height: 0.4, wings: 0, backdrop: false, stairs: 'right', fohDistance: 0 });
+      foh.stage = defaultStage({
+        width: 5,
+        depth: 4,
+        height: 0.4,
+        wings: 0,
+        backdrop: false,
+        stairs: 'right',
+        fohDistance: 0,
+      });
       place(foh, 'foh-tent', 0, 2, { gen: false });
       place(foh, 'foh-digital-l', -0.8, 2.6, { gen: false });
       place(foh, 'light-console', 1.3, 2.6, { gen: false });
@@ -447,7 +634,8 @@ export const TEMPLATES: TemplateInfo[] = [
       foh.stageboxes.push(createStagebox('Console FOH', 64, 32, { kind: 'console', location: 'FOH' }));
       const back = createScene('Area backline', { kind: 'backline' });
       back.stage = defaultStage({ width: 10, depth: 6, height: 0.01, wings: 0, backdrop: false, stairs: 'none' });
-      for (let i = 0; i < 4; i++) place(back, 'riser-drum-rolling', -3.6 + i * 2.6, 1.6, { gen: false, label: `Drum riser ${i + 1}` });
+      for (let i = 0; i < 4; i++)
+        place(back, 'riser-drum-rolling', -3.6 + i * 2.6, 1.6, { gen: false, label: `Drum riser ${i + 1}` });
       for (let i = 0; i < 3; i++) place(back, 'flightcase-l', -3.6 + i * 1.5, 4.2, { gen: false });
       place(back, 'zone-quick-change', 3.5, 4.5, { gen: false });
       place(back, 'gtr-rack-5', 1.2, 4.5, { gen: false });
@@ -468,7 +656,16 @@ export function buildStressScene(n = 160): Project {
   const s = p.scenes[0];
   s.stage.width = 20;
   s.stage.depth = 12;
-  const ids = ['wedge-12', 'vox-lead', 'gtr-combo-112', 'light-par-led', 'mic-sm57', 'keyboard-61', 'person-musician', 'di-active'];
+  const ids = [
+    'wedge-12',
+    'vox-lead',
+    'gtr-combo-112',
+    'light-par-led',
+    'mic-sm57',
+    'keyboard-61',
+    'person-musician',
+    'di-active',
+  ];
   for (let i = 0; i < n; i++) {
     const item = getItem(ids[i % ids.length])!;
     addItem(s, item, -9 + (i % 16) * 1.2, 0.6 + Math.floor(i / 16) * 1.1, true);

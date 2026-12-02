@@ -63,25 +63,49 @@ function ObjectProps({ o }: { o: SceneObject }) {
       <div class="section">
         <h3>
           {t('props.object')}
-          <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· {itemName(item, L)}</span>
+          <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">
+            · {itemName(item, L)}
+          </span>
         </h3>
         <Field label={t('props.label')}>
-          <TextInput value={o.label} placeholder={itemName(item, L)} disabled={ro} onCommit={(v) => upd(t('hist.edit'), (x) => (x.label = v))} testid="prop-label" />
+          <TextInput
+            value={o.label}
+            placeholder={itemName(item, L)}
+            disabled={ro}
+            onCommit={(v) => upd(t('hist.edit'), (x) => (x.label = v))}
+            testid="prop-label"
+          />
         </Field>
         {(o.kind === 'text' || o.kind === 'callout' || o.kind === 'arrow' || o.kind === 'dimension') && (
           <Field label={t('props.text')}>
-            <TextInput value={o.text ?? ''} multiline={o.kind === 'callout'} disabled={ro} onCommit={(v) => upd(t('hist.edit'), (x) => (x.text = v))} />
+            <TextInput
+              value={o.text ?? ''}
+              multiline={o.kind === 'callout'}
+              disabled={ro}
+              onCommit={(v) => upd(t('hist.edit'), (x) => (x.text = v))}
+            />
           </Field>
         )}
         {(o.kind === 'text' || o.kind === 'callout') && (
           <Field label={t('props.fontSize')}>
-            <NumberInput value={o.fontSize ?? 0.3} step={0.05} min={0.05} disabled={ro} suffix="m" onCommit={(v) => upd(t('hist.edit'), (x) => (x.fontSize = v))} />
+            <NumberInput
+              value={o.fontSize ?? 0.3}
+              step={0.05}
+              min={0.05}
+              disabled={ro}
+              suffix="m"
+              onCommit={(v) => upd(t('hist.edit'), (x) => (x.fontSize = v))}
+            />
           </Field>
         )}
         {o.kind === 'cable' && (
           <>
             <Field label={t('props.cableType')}>
-              <TextInput value={o.cableType ?? ''} disabled={ro} onCommit={(v) => upd(t('hist.edit'), (x) => (x.cableType = v))} />
+              <TextInput
+                value={o.cableType ?? ''}
+                disabled={ro}
+                onCommit={(v) => upd(t('hist.edit'), (x) => (x.cableType = v))}
+              />
             </Field>
             <p class="small muted">{t('props.cableLength', { m: fmtM(polylineLength(o.points ?? [])) })}</p>
           </>
@@ -89,34 +113,84 @@ function ObjectProps({ o }: { o: SceneObject }) {
         {!o.points || o.kind === 'callout' ? (
           <div class="grid3">
             <Mini label="X (m)">
-              <NumberInput value={o.x} disabled={ro} onCommit={(v) => upd(t('hist.move'), (x) => (x.x = v))} ariaLabel="X" />
+              <NumberInput
+                value={o.x}
+                disabled={ro}
+                onCommit={(v) => upd(t('hist.move'), (x) => (x.x = v))}
+                ariaLabel="X"
+              />
             </Mini>
             <Mini label="Y (m)">
-              <NumberInput value={o.y} disabled={ro} onCommit={(v) => upd(t('hist.move'), (x) => (x.y = v))} ariaLabel="Y" />
+              <NumberInput
+                value={o.y}
+                disabled={ro}
+                onCommit={(v) => upd(t('hist.move'), (x) => (x.y = v))}
+                ariaLabel="Y"
+              />
             </Mini>
             <Mini label={t('props.rot')}>
-              <NumberInput value={o.rotation} step={5} disabled={ro} onCommit={(v) => upd(t('hist.rotate'), (x) => (x.rotation = ((v % 360) + 360) % 360))} ariaLabel={t('props.rot')} />
+              <NumberInput
+                value={o.rotation}
+                step={5}
+                disabled={ro}
+                onCommit={(v) => upd(t('hist.rotate'), (x) => (x.rotation = ((v % 360) + 360) % 360))}
+                ariaLabel={t('props.rot')}
+              />
             </Mini>
             <Mini label={t('props.w')}>
-              <NumberInput value={o.w} min={0.01} step={0.05} disabled={ro} onCommit={(v) => upd(t('hist.resize'), (x) => (x.w = v))} ariaLabel={t('props.w')} />
+              <NumberInput
+                value={o.w}
+                min={0.01}
+                step={0.05}
+                disabled={ro}
+                onCommit={(v) => upd(t('hist.resize'), (x) => (x.w = v))}
+                ariaLabel={t('props.w')}
+              />
             </Mini>
             <Mini label={t('props.d')}>
-              <NumberInput value={o.d} min={0.01} step={0.05} disabled={ro} onCommit={(v) => upd(t('hist.resize'), (x) => (x.d = v))} ariaLabel={t('props.d')} />
+              <NumberInput
+                value={o.d}
+                min={0.01}
+                step={0.05}
+                disabled={ro}
+                onCommit={(v) => upd(t('hist.resize'), (x) => (x.d = v))}
+                ariaLabel={t('props.d')}
+              />
             </Mini>
             <Mini label={t('props.h')}>
-              <NumberInput value={o.h} min={0} step={0.05} disabled={ro} onCommit={(v) => upd(t('hist.resize'), (x) => (x.h = v))} ariaLabel={t('props.h')} />
+              <NumberInput
+                value={o.h}
+                min={0}
+                step={0.05}
+                disabled={ro}
+                onCommit={(v) => upd(t('hist.resize'), (x) => (x.h = v))}
+                ariaLabel={t('props.h')}
+              />
             </Mini>
             <Mini label={t('props.z')}>
-              <NumberInput value={o.z} min={0} step={0.1} disabled={ro} onCommit={(v) => upd(t('hist.edit'), (x) => (x.z = v))} ariaLabel={t('props.z')} />
+              <NumberInput
+                value={o.z}
+                min={0}
+                step={0.1}
+                disabled={ro}
+                onCommit={(v) => upd(t('hist.edit'), (x) => (x.z = v))}
+                ariaLabel={t('props.z')}
+              />
             </Mini>
           </div>
         ) : (
           <p class="small muted">{t('props.pointsHint', { n: o.points.length })}</p>
         )}
-        {!isAnn && supportHeight(scene, o) > 0 && <p class="small muted">{t('props.onRiser', { h: fmtM(supportHeight(scene, o)) })}</p>}
+        {!isAnn && supportHeight(scene, o) > 0 && (
+          <p class="small muted">{t('props.onRiser', { h: fmtM(supportHeight(scene, o)) })}</p>
+        )}
         <div class="grid2" style="margin-top:6px">
           <Mini label={t('props.layer')}>
-            <select value={o.layer} disabled={ro} onChange={(e) => upd(t('hist.edit'), (x) => (x.layer = (e.target as HTMLSelectElement).value as LayerId))}>
+            <select
+              value={o.layer}
+              disabled={ro}
+              onChange={(e) => upd(t('hist.edit'), (x) => (x.layer = (e.target as HTMLSelectElement).value as LayerId))}
+            >
               {LAYER_IDS.map((l) => (
                 <option value={l} key={l}>
                   {t('layer.' + l)}
@@ -126,7 +200,13 @@ function ObjectProps({ o }: { o: SceneObject }) {
           </Mini>
           <Mini label={t('props.color')}>
             <span class="row nowrap">
-              <input type="color" value={o.color || '#888888'} disabled={ro} aria-label={t('props.color')} onChange={(e) => upd(t('hist.edit'), (x) => (x.color = (e.target as HTMLInputElement).value))} />
+              <input
+                type="color"
+                value={o.color || '#888888'}
+                disabled={ro}
+                aria-label={t('props.color')}
+                onChange={(e) => upd(t('hist.edit'), (x) => (x.color = (e.target as HTMLInputElement).value))}
+              />
               {o.color && (
                 <button class="btn sm ghost" disabled={ro} onClick={() => upd(t('hist.edit'), (x) => delete x.color)}>
                   {t('common.reset')}
@@ -141,16 +221,34 @@ function ObjectProps({ o }: { o: SceneObject }) {
         <div class="section">
           <h3>{t('props.person')}</h3>
           <Field label={t('props.personName')}>
-            <TextInput value={o.person.name} disabled={ro} onCommit={(v) => upd(t('hist.edit'), (x) => (x.person!.name = v))} testid="prop-person-name" />
+            <TextInput
+              value={o.person.name}
+              disabled={ro}
+              onCommit={(v) => upd(t('hist.edit'), (x) => (x.person!.name = v))}
+              testid="prop-person-name"
+            />
           </Field>
           <Field label={t('props.role')}>
-            <TextInput value={o.person.role} disabled={ro} onCommit={(v) => upd(t('hist.edit'), (x) => (x.person!.role = v))} />
+            <TextInput
+              value={o.person.role}
+              disabled={ro}
+              onCommit={(v) => upd(t('hist.edit'), (x) => (x.person!.role = v))}
+            />
           </Field>
           <Field label={t('props.instrument')}>
-            <TextInput value={o.person.instrument} disabled={ro} onCommit={(v) => upd(t('hist.edit'), (x) => (x.person!.instrument = v))} />
+            <TextInput
+              value={o.person.instrument}
+              disabled={ro}
+              onCommit={(v) => upd(t('hist.edit'), (x) => (x.person!.instrument = v))}
+            />
           </Field>
           <Field label={t('props.notes')}>
-            <TextInput value={o.person.notes} multiline disabled={ro} onCommit={(v) => upd(t('hist.edit'), (x) => (x.person!.notes = v))} />
+            <TextInput
+              value={o.person.notes}
+              multiline
+              disabled={ro}
+              onCommit={(v) => upd(t('hist.edit'), (x) => (x.person!.notes = v))}
+            />
           </Field>
         </div>
       )}
@@ -159,20 +257,49 @@ function ObjectProps({ o }: { o: SceneObject }) {
         <div class="section">
           <h3>{t('props.tech')}</h3>
           <Field label={t('props.model')}>
-            <TextInput value={o.model ?? ''} placeholder={item?.model} disabled={ro} onCommit={(v) => upd(t('hist.edit'), (x) => (x.model = v || undefined))} />
+            <TextInput
+              value={o.model ?? ''}
+              placeholder={item?.model}
+              disabled={ro}
+              onCommit={(v) => upd(t('hist.edit'), (x) => (x.model = v || undefined))}
+            />
           </Field>
           <Field label={t('props.mix')}>
-            <TextInput value={o.mixNumber ?? ''} disabled={ro} onCommit={(v) => upd(t('hist.edit'), (x) => (x.mixNumber = v || undefined))} />
+            <TextInput
+              value={o.mixNumber ?? ''}
+              disabled={ro}
+              onCommit={(v) => upd(t('hist.edit'), (x) => (x.mixNumber = v || undefined))}
+            />
           </Field>
           <div class="grid2">
             <Mini label={t('props.power')}>
-              <NumberInput value={o.powerW ?? 0} min={0} step={10} suffix="W" disabled={ro} onCommit={(v) => upd(t('hist.edit'), (x) => (x.powerW = v))} />
+              <NumberInput
+                value={o.powerW ?? 0}
+                min={0}
+                step={10}
+                suffix="W"
+                disabled={ro}
+                onCommit={(v) => upd(t('hist.edit'), (x) => (x.powerW = v))}
+              />
             </Mini>
             <Mini label={t('props.weight')}>
-              <NumberInput value={o.weightKg ?? item?.weightKg ?? 0} min={0} step={1} suffix="kg" disabled={ro} onCommit={(v) => upd(t('hist.edit'), (x) => (x.weightKg = v))} />
+              <NumberInput
+                value={o.weightKg ?? item?.weightKg ?? 0}
+                min={0}
+                step={1}
+                suffix="kg"
+                disabled={ro}
+                onCommit={(v) => upd(t('hist.edit'), (x) => (x.weightKg = v))}
+              />
             </Mini>
             <Mini label={t('props.phase')}>
-              <select value={o.phase ?? 'auto'} disabled={ro} onChange={(e) => upd(t('hist.edit'), (x) => (x.phase = (e.target as HTMLSelectElement).value as 'auto'))}>
+              <select
+                value={o.phase ?? 'auto'}
+                disabled={ro}
+                onChange={(e) =>
+                  upd(t('hist.edit'), (x) => (x.phase = (e.target as HTMLSelectElement).value as 'auto'))
+                }
+              >
                 <option value="auto">{t('props.phaseAuto')}</option>
                 <option value="L1">L1</option>
                 <option value="L2">L2</option>
@@ -180,7 +307,11 @@ function ObjectProps({ o }: { o: SceneObject }) {
               </select>
             </Mini>
             <Mini label={t('props.owned')}>
-              <select value={o.owned ?? 'own'} disabled={ro} onChange={(e) => upd(t('hist.edit'), (x) => (x.owned = (e.target as HTMLSelectElement).value as 'own'))}>
+              <select
+                value={o.owned ?? 'own'}
+                disabled={ro}
+                onChange={(e) => upd(t('hist.edit'), (x) => (x.owned = (e.target as HTMLSelectElement).value as 'own'))}
+              >
                 <option value="own">{t('owned.own')}</option>
                 <option value="rental">{t('owned.rental')}</option>
                 <option value="venue">{t('owned.venue')}</option>
@@ -188,7 +319,12 @@ function ObjectProps({ o }: { o: SceneObject }) {
             </Mini>
           </div>
           <Field label={t('props.notes')} wide>
-            <TextInput value={o.notes ?? ''} multiline disabled={ro} onCommit={(v) => upd(t('hist.edit'), (x) => (x.notes = v))} />
+            <TextInput
+              value={o.notes ?? ''}
+              multiline
+              disabled={ro}
+              onCommit={(v) => upd(t('hist.edit'), (x) => (x.notes = v))}
+            />
           </Field>
         </div>
       )}
@@ -202,7 +338,9 @@ function ObjectProps({ o }: { o: SceneObject }) {
             <ul style="margin:0;padding:0;list-style:none" class="small">
               {chs.map(({ c, n }) => (
                 <li key={c.id} class="row nowrap" style="padding:2px 0">
-                  <span class="mono muted" style="width:24px;text-align:right">{n}</span>
+                  <span class="mono muted" style="width:24px;text-align:right">
+                    {n}
+                  </span>
                   <b>{c.name || '—'}</b>
                   <span class="muted">{c.mic}</span>
                   {c.phantom && <span class="badge">48V</span>}
@@ -254,7 +392,9 @@ function MultiProps({ objs }: { objs: SceneObject[] }) {
     <div class="section">
       <h3>{t('props.multi', { n: objs.length })}</h3>
       <div class="row" style="margin-bottom:8px">
-        <span class="small muted" style="width:100%">{t('props.align')}</span>
+        <span class="small muted" style="width:100%">
+          {t('props.align')}
+        </span>
         {(
           [
             ['left', 'alignLeft'],
@@ -265,19 +405,44 @@ function MultiProps({ objs }: { objs: SceneObject[] }) {
             ['bottom', 'alignBottom'],
           ] as const
         ).map(([m, ic]) => (
-          <button key={m} class="btn sm icon" disabled={ro} title={t('align.' + m)} aria-label={t('align.' + m)} onClick={() => alignSelection(m)}>
+          <button
+            key={m}
+            class="btn sm icon"
+            disabled={ro}
+            title={t('align.' + m)}
+            aria-label={t('align.' + m)}
+            onClick={() => alignSelection(m)}
+          >
             <Icon name={ic} />
           </button>
         ))}
-        <button class="btn sm icon" disabled={ro || objs.length < 3} title={t('cmd.distH')} aria-label={t('cmd.distH')} onClick={() => distributeSelection('x')}>
+        <button
+          class="btn sm icon"
+          disabled={ro || objs.length < 3}
+          title={t('cmd.distH')}
+          aria-label={t('cmd.distH')}
+          onClick={() => distributeSelection('x')}
+        >
           <Icon name="distH" />
         </button>
-        <button class="btn sm icon" disabled={ro || objs.length < 3} title={t('cmd.distV')} aria-label={t('cmd.distV')} onClick={() => distributeSelection('y')}>
+        <button
+          class="btn sm icon"
+          disabled={ro || objs.length < 3}
+          title={t('cmd.distV')}
+          aria-label={t('cmd.distV')}
+          onClick={() => distributeSelection('y')}
+        >
           <Icon name="distV" />
         </button>
       </div>
       <Field label={t('props.layer')}>
-        <select disabled={ro} value="" onChange={(e) => updateMany(ids, t('hist.edit'), (o) => (o.layer = (e.target as HTMLSelectElement).value as LayerId))}>
+        <select
+          disabled={ro}
+          value=""
+          onChange={(e) =>
+            updateMany(ids, t('hist.edit'), (o) => (o.layer = (e.target as HTMLSelectElement).value as LayerId))
+          }
+        >
           <option value="">—</option>
           {LAYER_IDS.map((l) => (
             <option value={l} key={l}>
@@ -287,7 +452,13 @@ function MultiProps({ objs }: { objs: SceneObject[] }) {
         </select>
       </Field>
       <Field label={t('props.owned')}>
-        <select disabled={ro} value="" onChange={(e) => updateMany(ids, t('hist.edit'), (o) => (o.owned = (e.target as HTMLSelectElement).value as 'own'))}>
+        <select
+          disabled={ro}
+          value=""
+          onChange={(e) =>
+            updateMany(ids, t('hist.edit'), (o) => (o.owned = (e.target as HTMLSelectElement).value as 'own'))
+          }
+        >
           <option value="">—</option>
           <option value="own">{t('owned.own')}</option>
           <option value="rental">{t('owned.rental')}</option>
@@ -330,7 +501,12 @@ function StageProps() {
       <div class="section">
         <h3>{t('stage.title')}</h3>
         <Field label={t('stage.shape')}>
-          <select value={s.shape} disabled={ro} onChange={(e) => upd((x) => (x.shape = (e.target as HTMLSelectElement).value as StageShape))} data-testid="stage-shape">
+          <select
+            value={s.shape}
+            disabled={ro}
+            onChange={(e) => upd((x) => (x.shape = (e.target as HTMLSelectElement).value as StageShape))}
+            data-testid="stage-shape"
+          >
             {(['rect', 'L', 'modular', 'semicircle', 'thrust'] as const).map((k) => (
               <option key={k} value={k}>
                 {t('shape.' + k)}
@@ -340,19 +516,46 @@ function StageProps() {
         </Field>
         <div class="grid3">
           <Mini label={t('stage.width')}>
-            <NumberInput value={s.width} min={1} step={0.5} disabled={ro} onCommit={(v) => upd((x) => (x.width = v))} ariaLabel={t('stage.width')} />
+            <NumberInput
+              value={s.width}
+              min={1}
+              step={0.5}
+              disabled={ro}
+              onCommit={(v) => upd((x) => (x.width = v))}
+              ariaLabel={t('stage.width')}
+            />
           </Mini>
           <Mini label={t('stage.depth')}>
-            <NumberInput value={s.depth} min={1} step={0.5} disabled={ro} onCommit={(v) => upd((x) => (x.depth = v))} ariaLabel={t('stage.depth')} />
+            <NumberInput
+              value={s.depth}
+              min={1}
+              step={0.5}
+              disabled={ro}
+              onCommit={(v) => upd((x) => (x.depth = v))}
+              ariaLabel={t('stage.depth')}
+            />
           </Mini>
           <Mini label={t('stage.height')}>
-            <NumberInput value={s.height} min={0} step={0.1} disabled={ro} onCommit={(v) => upd((x) => (x.height = v))} ariaLabel={t('stage.height')} />
+            <NumberInput
+              value={s.height}
+              min={0}
+              step={0.1}
+              disabled={ro}
+              onCommit={(v) => upd((x) => (x.height = v))}
+              ariaLabel={t('stage.height')}
+            />
           </Mini>
           <Mini label={t('stage.wings')}>
             <NumberInput value={s.wings} min={0} step={0.5} disabled={ro} onCommit={(v) => upd((x) => (x.wings = v))} />
           </Mini>
           <Mini label={t('stage.proscenium')}>
-            <NumberInput value={s.proscenium} min={0} step={0.1} disabled={ro} onCommit={(v) => upd((x) => (x.proscenium = v))} />
+            <NumberInput
+              value={s.proscenium}
+              min={0}
+              step={0.1}
+              disabled={ro}
+              onCommit={(v) => upd((x) => (x.proscenium = v))}
+            />
           </Mini>
           <Mini label={t('stage.pit')}>
             <NumberInput value={s.pit} min={0} step={0.5} disabled={ro} onCommit={(v) => upd((x) => (x.pit = v))} />
@@ -361,13 +564,29 @@ function StageProps() {
         {s.shape === 'L' && (
           <div class="grid3" style="margin-top:6px">
             <Mini label={t('stage.cutWidth')}>
-              <NumberInput value={s.cutWidth} min={0.5} step={0.5} disabled={ro} onCommit={(v) => upd((x) => (x.cutWidth = v))} />
+              <NumberInput
+                value={s.cutWidth}
+                min={0.5}
+                step={0.5}
+                disabled={ro}
+                onCommit={(v) => upd((x) => (x.cutWidth = v))}
+              />
             </Mini>
             <Mini label={t('stage.cutDepth')}>
-              <NumberInput value={s.cutDepth} min={0.5} step={0.5} disabled={ro} onCommit={(v) => upd((x) => (x.cutDepth = v))} />
+              <NumberInput
+                value={s.cutDepth}
+                min={0.5}
+                step={0.5}
+                disabled={ro}
+                onCommit={(v) => upd((x) => (x.cutDepth = v))}
+              />
             </Mini>
             <Mini label={t('stage.cutSide')}>
-              <select value={s.cutSide} disabled={ro} onChange={(e) => upd((x) => (x.cutSide = (e.target as HTMLSelectElement).value as 'left'))}>
+              <select
+                value={s.cutSide}
+                disabled={ro}
+                onChange={(e) => upd((x) => (x.cutSide = (e.target as HTMLSelectElement).value as 'left'))}
+              >
                 <option value="left">{t('side.left')}</option>
                 <option value="right">{t('side.right')}</option>
               </select>
@@ -377,20 +596,44 @@ function StageProps() {
         {s.shape === 'thrust' && (
           <div class="grid2" style="margin-top:6px">
             <Mini label={t('stage.thrustWidth')}>
-              <NumberInput value={s.thrustWidth} min={0.5} step={0.5} disabled={ro} onCommit={(v) => upd((x) => (x.thrustWidth = v))} />
+              <NumberInput
+                value={s.thrustWidth}
+                min={0.5}
+                step={0.5}
+                disabled={ro}
+                onCommit={(v) => upd((x) => (x.thrustWidth = v))}
+              />
             </Mini>
             <Mini label={t('stage.thrustLength')}>
-              <NumberInput value={s.thrustLength} min={0.5} step={0.5} disabled={ro} onCommit={(v) => upd((x) => (x.thrustLength = v))} />
+              <NumberInput
+                value={s.thrustLength}
+                min={0.5}
+                step={0.5}
+                disabled={ro}
+                onCommit={(v) => upd((x) => (x.thrustLength = v))}
+              />
             </Mini>
           </div>
         )}
         {s.shape === 'modular' && (
           <div class="grid2" style="margin-top:6px">
             <Mini label={t('stage.moduleW')}>
-              <NumberInput value={s.moduleW} min={0.5} step={0.5} disabled={ro} onCommit={(v) => upd((x) => (x.moduleW = v))} />
+              <NumberInput
+                value={s.moduleW}
+                min={0.5}
+                step={0.5}
+                disabled={ro}
+                onCommit={(v) => upd((x) => (x.moduleW = v))}
+              />
             </Mini>
             <Mini label={t('stage.moduleD')}>
-              <NumberInput value={s.moduleD} min={0.5} step={0.5} disabled={ro} onCommit={(v) => upd((x) => (x.moduleD = v))} />
+              <NumberInput
+                value={s.moduleD}
+                min={0.5}
+                step={0.5}
+                disabled={ro}
+                onCommit={(v) => upd((x) => (x.moduleD = v))}
+              />
             </Mini>
             <p class="small muted" style="grid-column:1/-1;margin:0">
               {t('stage.modules', { n: Math.ceil(s.width / s.moduleW) * Math.ceil(s.depth / s.moduleD) })}
@@ -399,7 +642,11 @@ function StageProps() {
         )}
         <div class="grid2" style="margin-top:6px">
           <Mini label={t('stage.stairs')}>
-            <select value={s.stairs} disabled={ro} onChange={(e) => upd((x) => (x.stairs = (e.target as HTMLSelectElement).value as 'left'))}>
+            <select
+              value={s.stairs}
+              disabled={ro}
+              onChange={(e) => upd((x) => (x.stairs = (e.target as HTMLSelectElement).value as 'left'))}
+            >
               {(['none', 'left', 'right', 'both'] as const).map((k) => (
                 <option key={k} value={k}>
                   {t('stairs.' + k)}
@@ -408,15 +655,34 @@ function StageProps() {
             </select>
           </Mini>
           <Mini label={t('stage.foh')}>
-            <NumberInput value={s.fohDistance} min={0} step={1} suffix="m" disabled={ro} onCommit={(v) => upd((x) => (x.fohDistance = v))} />
+            <NumberInput
+              value={s.fohDistance}
+              min={0}
+              step={1}
+              suffix="m"
+              disabled={ro}
+              onCommit={(v) => upd((x) => (x.fohDistance = v))}
+            />
           </Mini>
         </div>
         <div class="row" style="margin-top:8px">
           <label class="check">
-            <input type="checkbox" checked={s.backdrop} disabled={ro} onChange={(e) => upd((x) => (x.backdrop = (e.target as HTMLInputElement).checked))} /> {t('stage.backdrop')}
+            <input
+              type="checkbox"
+              checked={s.backdrop}
+              disabled={ro}
+              onChange={(e) => upd((x) => (x.backdrop = (e.target as HTMLInputElement).checked))}
+            />{' '}
+            {t('stage.backdrop')}
           </label>
           <label class="check">
-            <input type="checkbox" checked={s.ramp} disabled={ro} onChange={(e) => upd((x) => (x.ramp = (e.target as HTMLInputElement).checked))} /> {t('stage.ramp')}
+            <input
+              type="checkbox"
+              checked={s.ramp}
+              disabled={ro}
+              onChange={(e) => upd((x) => (x.ramp = (e.target as HTMLInputElement).checked))}
+            />{' '}
+            {t('stage.ramp')}
           </label>
         </div>
         <p class="small muted" style="margin:8px 0 0">
@@ -427,7 +693,11 @@ function StageProps() {
         <h3>{t('grid.title')}</h3>
         <div class="grid2">
           <Mini label={t('grid.size')}>
-            <select value={String(g.size)} disabled={ro} onChange={(e) => updG((x) => (x.size = Number((e.target as HTMLSelectElement).value)))}>
+            <select
+              value={String(g.size)}
+              disabled={ro}
+              onChange={(e) => updG((x) => (x.size = Number((e.target as HTMLSelectElement).value)))}
+            >
               {[0.1, 0.25, 0.5, 1].map((v) => (
                 <option key={v} value={v}>
                   {fmtNum(v)} m
@@ -438,13 +708,28 @@ function StageProps() {
         </div>
         <div class="row" style="margin-top:6px">
           <label class="check">
-            <input type="checkbox" checked={g.visible} onChange={(e) => updG((x) => (x.visible = (e.target as HTMLInputElement).checked))} /> {t('grid.visible')}
+            <input
+              type="checkbox"
+              checked={g.visible}
+              onChange={(e) => updG((x) => (x.visible = (e.target as HTMLInputElement).checked))}
+            />{' '}
+            {t('grid.visible')}
           </label>
           <label class="check">
-            <input type="checkbox" checked={g.snap} onChange={(e) => updG((x) => (x.snap = (e.target as HTMLInputElement).checked))} /> {t('grid.snap')}
+            <input
+              type="checkbox"
+              checked={g.snap}
+              onChange={(e) => updG((x) => (x.snap = (e.target as HTMLInputElement).checked))}
+            />{' '}
+            {t('grid.snap')}
           </label>
           <label class="check">
-            <input type="checkbox" checked={g.guides} onChange={(e) => updG((x) => (x.guides = (e.target as HTMLInputElement).checked))} /> {t('grid.guides')}
+            <input
+              type="checkbox"
+              checked={g.guides}
+              onChange={(e) => updG((x) => (x.guides = (e.target as HTMLInputElement).checked))}
+            />{' '}
+            {t('grid.guides')}
           </label>
         </div>
       </div>
@@ -469,18 +754,30 @@ function LayersPanel() {
       </h3>
       {st.scene.layers.map((l) => (
         <div key={l.id} class="row nowrap" style="padding:2px 0">
-          <button class="btn sm icon ghost" title={l.visible ? t('layers.hide') : t('layers.show')} aria-label={`${t('layer.' + l.id)}: ${l.visible ? t('layers.hide') : t('layers.show')}`} onClick={() => upd(l.id, (x) => (x.visible = !x.visible))}>
+          <button
+            class="btn sm icon ghost"
+            title={l.visible ? t('layers.hide') : t('layers.show')}
+            aria-label={`${t('layer.' + l.id)}: ${l.visible ? t('layers.hide') : t('layers.show')}`}
+            onClick={() => upd(l.id, (x) => (x.visible = !x.visible))}
+          >
             <Icon name={l.visible ? 'eye' : 'eyeOff'} />
           </button>
-          <button class="btn sm icon ghost" disabled={ro} title={l.locked ? t('layers.unlock') : t('layers.lock')} aria-label={`${t('layer.' + l.id)}: ${l.locked ? t('layers.unlock') : t('layers.lock')}`} onClick={() => upd(l.id, (x) => (x.locked = !x.locked))}>
+          <button
+            class="btn sm icon ghost"
+            disabled={ro}
+            title={l.locked ? t('layers.unlock') : t('layers.lock')}
+            aria-label={`${t('layer.' + l.id)}: ${l.locked ? t('layers.unlock') : t('layers.lock')}`}
+            onClick={() => upd(l.id, (x) => (x.locked = !x.locked))}
+          >
             <Icon name={l.locked ? 'lock' : 'unlock'} />
           </button>
           <span class="swatch" style={{ background: PALETTES[st.ui.theme].layers[l.id] }} />
           <span style={{ opacity: l.visible ? 1 : 0.5 }}>{t('layer.' + l.id)}</span>
-          <span class="muted mono small" style="margin-left:auto">{counts.get(l.id) ?? 0}</span>
+          <span class="muted mono small" style="margin-left:auto">
+            {counts.get(l.id) ?? 0}
+          </span>
         </div>
       ))}
     </div>
   );
 }
-

@@ -17,11 +17,22 @@ export interface BuildOptions {
   lang: Lang;
 }
 
-export const DEFAULT_BUILD: BuildOptions = { theme: 'dark', shadows: true, wireframe: false, beams: true, labels: true, lang: 'it' };
+export const DEFAULT_BUILD: BuildOptions = {
+  theme: 'dark',
+  shadows: true,
+  wireframe: false,
+  beams: true,
+  labels: true,
+  lang: 'it',
+};
 
 const matCache = new Map<string, THREE.Material>();
 
-function mat(color: string, o: BuildOptions, extra: Partial<THREE.MeshStandardMaterialParameters> = {}): THREE.Material {
+function mat(
+  color: string,
+  o: BuildOptions,
+  extra: Partial<THREE.MeshStandardMaterialParameters> = {},
+): THREE.Material {
   const key = `${color}|${o.wireframe}|${JSON.stringify(extra)}`;
   let m = matCache.get(key);
   if (!m) {
@@ -31,20 +42,35 @@ function mat(color: string, o: BuildOptions, extra: Partial<THREE.MeshStandardMa
   return m;
 }
 
-function mesh(geo: THREE.BufferGeometry, m: THREE.Material, o: BuildOptions, edges = true, edgeColor = '#000000'): THREE.Object3D {
+function mesh(
+  geo: THREE.BufferGeometry,
+  m: THREE.Material,
+  o: BuildOptions,
+  edges = true,
+  edgeColor = '#000000',
+): THREE.Object3D {
   const me = new THREE.Mesh(geo, m);
   me.castShadow = o.shadows;
   me.receiveShadow = o.shadows;
   if (!edges || o.wireframe) return me;
   const g = new THREE.Group();
   g.add(me);
-  const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: edgeColor, transparent: true, opacity: 0.35 }));
+  const e = new THREE.LineSegments(
+    new THREE.EdgesGeometry(geo, 25),
+    new THREE.LineBasicMaterial({ color: edgeColor, transparent: true, opacity: 0.35 }),
+  );
   g.add(e);
   return g;
 }
 
 function box(w: number, h: number, d: number, color: string, o: BuildOptions, edges = true, edgeColor?: string) {
-  const obj = mesh(new THREE.BoxGeometry(Math.max(w, 0.005), Math.max(h, 0.005), Math.max(d, 0.005)), mat(color, o), o, edges, edgeColor);
+  const obj = mesh(
+    new THREE.BoxGeometry(Math.max(w, 0.005), Math.max(h, 0.005), Math.max(d, 0.005)),
+    mat(color, o),
+    o,
+    edges,
+    edgeColor,
+  );
   obj.position.y = h / 2;
   return obj;
 }
@@ -90,7 +116,12 @@ function person(o: SceneObject, color: string, opts: BuildOptions): THREE.Object
   const bodyLen = Math.max(0.2, h * 0.52 - 2 * r);
   const body = mesh(new THREE.CapsuleGeometry(r, bodyLen, 6, 12), mat(color, opts), opts, false);
   body.position.y = h * 0.47 + bodyLen / 2 - 0.05;
-  const legs = mesh(new THREE.CylinderGeometry(r * 0.75, r * 0.6, h * 0.47, 12), mat(color, opts, { roughness: 0.9 }), opts, false);
+  const legs = mesh(
+    new THREE.CylinderGeometry(r * 0.75, r * 0.6, h * 0.47, 12),
+    mat(color, opts, { roughness: 0.9 }),
+    opts,
+    false,
+  );
   legs.position.y = h * 0.235;
   const head = mesh(new THREE.SphereGeometry(0.11, 16, 12), mat('#d6c2a8', opts), opts, false);
   head.position.y = h - 0.11;
@@ -266,7 +297,12 @@ function lightFixture(o: SceneObject, color: string, opts: BuildOptions, base: n
   const b = box(o.w, Math.min(o.h, 0.5), o.d, '#2b2b2b', opts, true, color);
   if (flown) b.position.y = -Math.min(o.h, 0.5) / 2 + Math.min(o.h, 0.5) / 2;
   g.add(b);
-  const lens = mesh(new THREE.CircleGeometry(Math.min(o.w, o.d) * 0.32, 20), new THREE.MeshBasicMaterial({ color }), opts, false);
+  const lens = mesh(
+    new THREE.CircleGeometry(Math.min(o.w, o.d) * 0.32, 20),
+    new THREE.MeshBasicMaterial({ color }),
+    opts,
+    false,
+  );
   lens.rotation.x = flown ? Math.PI / 2 : -Math.PI / 2;
   lens.position.y = flown ? -0.01 : Math.min(o.h, 0.5) + 0.01;
   g.add(lens);
@@ -274,7 +310,13 @@ function lightFixture(o: SceneObject, color: string, opts: BuildOptions, base: n
     const len = Math.max(1, base + o.z - 0.2);
     const cone = new THREE.Mesh(
       new THREE.ConeGeometry(len * 0.22, len, 24, 1, true),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity: 0.07,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
     );
     cone.position.y = -len / 2;
     g.add(cone);
@@ -283,10 +325,16 @@ function lightFixture(o: SceneObject, color: string, opts: BuildOptions, base: n
 }
 
 function zone(o: SceneObject, color: string): THREE.Object3D {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(o.w, o.d), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(o.w, o.d),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }),
+  );
   m.rotation.x = -Math.PI / 2;
   m.position.y = 0.006;
-  const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(o.w, o.d)), new THREE.LineBasicMaterial({ color }));
+  const edge = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.PlaneGeometry(o.w, o.d)),
+    new THREE.LineBasicMaterial({ color }),
+  );
   edge.rotation.x = -Math.PI / 2;
   edge.position.y = 0.007;
   const g = new THREE.Group();
@@ -294,7 +342,13 @@ function zone(o: SceneObject, color: string): THREE.Object3D {
   return g;
 }
 
-function objectMesh(project: Project, scene: Scene, o: SceneObject, opts: BuildOptions, base: number): THREE.Object3D | null {
+function objectMesh(
+  project: Project,
+  _scene: Scene,
+  o: SceneObject,
+  opts: BuildOptions,
+  base: number,
+): THREE.Object3D | null {
   const pal = PALETTES[opts.theme === 'dark' ? 'dark' : 'light'];
   const item = resolveItem(o.type, project);
   const color = o.color ?? item?.color ?? pal.layers[o.layer];
@@ -346,7 +400,9 @@ function objectMesh(project: Project, scene: Scene, o: SceneObject, opts: BuildO
       const g = new THREE.Group();
       const panel = mesh(
         new THREE.BoxGeometry(o.w, o.h, Math.max(o.d, 0.02)),
-        isLed ? mat('#0b1220', opts, { emissive: new THREE.Color(color), emissiveIntensity: 0.25 }) : mat(o.type.startsWith('screen') ? '#f3f4f6' : color, opts),
+        isLed
+          ? mat('#0b1220', opts, { emissive: new THREE.Color(color), emissiveIntensity: 0.25 })
+          : mat(o.type.startsWith('screen') ? '#f3f4f6' : color, opts),
         opts,
         true,
       );
@@ -375,7 +431,12 @@ function objectMesh(project: Project, scene: Scene, o: SceneObject, opts: BuildO
     }
     case 'guitar': {
       const g = tripod(0.6, '#555b63', opts);
-      const body = mesh(new THREE.CylinderGeometry(Math.min(o.w, 0.2), Math.min(o.w, 0.2), 0.08, 18), mat(color, opts), opts, false);
+      const body = mesh(
+        new THREE.CylinderGeometry(Math.min(o.w, 0.2), Math.min(o.w, 0.2), 0.08, 18),
+        mat(color, opts),
+        opts,
+        false,
+      );
       body.rotation.x = Math.PI / 2 - 0.2;
       body.position.y = 0.45;
       const neck = box(0.05, 0.6, 0.03, '#3b2f2f', opts, false);
@@ -421,7 +482,9 @@ export interface Built {
 }
 
 export function baseElevation(scene: Scene, o: SceneObject, outline = stageOutline(scene)): number {
-  const onStage = pointInPolygon(o.x, o.y, outline) || (Math.abs(o.x) <= scene.stage.width / 2 + scene.stage.wings && o.y >= 0 && o.y <= scene.stage.depth);
+  const onStage =
+    pointInPolygon(o.x, o.y, outline) ||
+    (Math.abs(o.x) <= scene.stage.width / 2 + scene.stage.wings && o.y >= 0 && o.y <= scene.stage.depth);
   return (onStage ? scene.stage.height : 0) + supportHeight(scene, o);
 }
 
@@ -432,12 +495,20 @@ export function buildThreeScene(project: Project, scene: Scene, opts: BuildOptio
   const s = scene.stage;
   const outline = stageOutline(scene);
   // pavimento
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: opts.theme === 'dark' ? '#16181c' : '#e9ebee', roughness: 1 }));
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(200, 200),
+    new THREE.MeshStandardMaterial({ color: opts.theme === 'dark' ? '#16181c' : '#e9ebee', roughness: 1 }),
+  );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = opts.shadows;
   floor.name = 'floor';
   root.add(floor);
-  const grid = new THREE.GridHelper(80, 80, opts.theme === 'dark' ? 0x2c3038 : 0xc7ccd3, opts.theme === 'dark' ? 0x20242a : 0xd9dde2);
+  const grid = new THREE.GridHelper(
+    80,
+    80,
+    opts.theme === 'dark' ? 0x2c3038 : 0xc7ccd3,
+    opts.theme === 'dark' ? 0x20242a : 0xd9dde2,
+  );
   grid.position.y = 0.002;
   grid.position.z = s.depth / 2;
   root.add(grid);
@@ -447,12 +518,21 @@ export function buildThreeScene(project: Project, scene: Scene, opts: BuildOptio
     const geo = new THREE.ExtrudeGeometry(shape, { depth: s.height, bevelEnabled: false });
     geo.rotateX(Math.PI / 2);
     geo.translate(0, s.height, 0);
-    const stage = mesh(geo, mat(s.color || (opts.theme === 'dark' ? '#2a2e35' : '#4b5563'), opts), opts, true, '#000000');
+    const stage = mesh(
+      geo,
+      mat(s.color || (opts.theme === 'dark' ? '#2a2e35' : '#4b5563'), opts),
+      opts,
+      true,
+      '#000000',
+    );
     stage.name = 'stage';
     root.add(stage);
   } else {
     const shape = new THREE.Shape(outline.map((p) => new THREE.Vector2(p.x, p.y)));
-    const m = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: s.color || pal.stage, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(
+      new THREE.ShapeGeometry(shape),
+      new THREE.MeshStandardMaterial({ color: s.color || pal.stage, side: THREE.DoubleSide }),
+    );
     m.rotation.x = Math.PI / 2;
     m.position.y = 0.004;
     m.receiveShadow = opts.shadows;
@@ -490,7 +570,10 @@ export function buildThreeScene(project: Project, scene: Scene, opts: BuildOptio
       const base = baseElevation(scene, { ...o, x: o.points[0].x, y: o.points[0].y }, outline) + 0.02;
       const pts = o.points.map((p) => new THREE.Vector3(p.x, base, p.y));
       const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.1);
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(8, pts.length * 12), 0.02, 6), mat(o.color ?? pal.layers[o.layer], opts));
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, Math.max(8, pts.length * 12), 0.02, 6),
+        mat(o.color ?? pal.layers[o.layer], opts),
+      );
       root.add(tube);
       continue;
     }
@@ -506,16 +589,28 @@ export function buildThreeScene(project: Project, scene: Scene, opts: BuildOptio
     holder.name = objectName(o, opts.lang, project) || o.type;
     root.add(holder);
     if (o.person) {
-      performers.push({ id: o.id, name: objectName(o, opts.lang, project), pos: new THREE.Vector3(o.x, base + o.z + o.h - 0.1, o.y) });
+      performers.push({
+        id: o.id,
+        name: objectName(o, opts.lang, project),
+        pos: new THREE.Vector3(o.x, base + o.z + o.h - 0.1, o.y),
+      });
     }
     if (opts.labels && (o.person || o.mixNumber)) {
-      const sp = textSprite(objectName(o, opts.lang, project), opts.theme === 'dark' ? '#f3f4f6' : '#111827', opts.theme === 'dark' ? '#111317' : '#ffffff');
+      const sp = textSprite(
+        objectName(o, opts.lang, project),
+        opts.theme === 'dark' ? '#f3f4f6' : '#111827',
+        opts.theme === 'dark' ? '#111317' : '#ffffff',
+      );
       sp.position.set(o.x, base + o.z + o.h + 0.3, o.y);
       root.add(sp);
     }
   }
   // luci ambiente
-  const hemi = new THREE.HemisphereLight(0xffffff, opts.theme === 'dark' ? 0x222222 : 0x888888, opts.theme === 'dark' ? 1.1 : 1.6);
+  const hemi = new THREE.HemisphereLight(
+    0xffffff,
+    opts.theme === 'dark' ? 0x222222 : 0x888888,
+    opts.theme === 'dark' ? 1.1 : 1.6,
+  );
   root.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
   sun.position.set(-8, 16, 14);
@@ -531,30 +626,54 @@ export function buildThreeScene(project: Project, scene: Scene, opts: BuildOptio
 
 export type PresetId = 'audience' | 'foh' | 'top' | 'left' | 'right' | 'back' | string;
 
-export function presetCamera(scene: Scene, built: Built, preset: PresetId): { pos: THREE.Vector3; target: THREE.Vector3; fov?: number } {
+export function presetCamera(
+  scene: Scene,
+  built: Built,
+  preset: PresetId,
+): { pos: THREE.Vector3; target: THREE.Vector3; fov?: number } {
   const s = scene.stage;
   const cz = s.depth / 2;
   const top = s.height;
   const span = Math.max(s.width + 2 * s.wings, s.depth);
   switch (preset) {
     case 'audience':
-      return { pos: new THREE.Vector3(0, 1.7, s.depth + Math.max(6, span * 0.8)), target: new THREE.Vector3(0, top + 1.2, cz) };
+      return {
+        pos: new THREE.Vector3(0, 1.7, s.depth + Math.max(6, span * 0.8)),
+        target: new THREE.Vector3(0, top + 1.2, cz),
+      };
     case 'foh':
-      return { pos: new THREE.Vector3(0, 3.2, s.depth + Math.max(8, s.fohDistance)), target: new THREE.Vector3(0, top + 1.2, cz) };
+      return {
+        pos: new THREE.Vector3(0, 3.2, s.depth + Math.max(8, s.fohDistance)),
+        target: new THREE.Vector3(0, top + 1.2, cz),
+      };
     case 'top':
       return { pos: new THREE.Vector3(0, span * 1.6 + 6, cz + 0.01), target: new THREE.Vector3(0, top, cz) };
     case 'left':
-      return { pos: new THREE.Vector3(-(s.width / 2 + span * 0.9), top + 2.5, cz + 1), target: new THREE.Vector3(0, top + 1, cz) };
+      return {
+        pos: new THREE.Vector3(-(s.width / 2 + span * 0.9), top + 2.5, cz + 1),
+        target: new THREE.Vector3(0, top + 1, cz),
+      };
     case 'right':
-      return { pos: new THREE.Vector3(s.width / 2 + span * 0.9, top + 2.5, cz + 1), target: new THREE.Vector3(0, top + 1, cz) };
+      return {
+        pos: new THREE.Vector3(s.width / 2 + span * 0.9, top + 2.5, cz + 1),
+        target: new THREE.Vector3(0, top + 1, cz),
+      };
     case 'back':
       return { pos: new THREE.Vector3(0, top + 3, -span * 0.9), target: new THREE.Vector3(0, top + 1, cz) };
     default: {
       if (preset.startsWith('p:')) {
         const p = built.performers.find((x) => x.id === preset.slice(2));
-        if (p) return { pos: p.pos.clone().add(new THREE.Vector3(0, 0, 0.15)), target: new THREE.Vector3(p.pos.x, p.pos.y - 0.3, p.pos.z + 6), fov: 75 };
+        if (p)
+          return {
+            pos: p.pos.clone().add(new THREE.Vector3(0, 0, 0.15)),
+            target: new THREE.Vector3(p.pos.x, p.pos.y - 0.3, p.pos.z + 6),
+            fov: 75,
+          };
       }
-      return { pos: new THREE.Vector3(span * 0.7, top + span * 0.6, s.depth + span * 0.9), target: new THREE.Vector3(0, top, cz) };
+      return {
+        pos: new THREE.Vector3(span * 0.7, top + span * 0.6, s.depth + span * 0.9),
+        target: new THREE.Vector3(0, top, cz),
+      };
     }
   }
 }

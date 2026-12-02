@@ -59,7 +59,10 @@ export function inputTable(project: Project, scene: Scene, truncate = false): Ta
       c.gain,
       c.insert,
       c.group,
-      c.monitorMixes.map((id) => outs.get(id) ?? '').filter(Boolean).join(', '),
+      c.monitorMixes
+        .map((id) => outs.get(id) ?? '')
+        .filter(Boolean)
+        .join(', '),
       boxes.get(c.patch.stageboxId) ?? '',
       c.patch.port || '',
       effectiveConsoleInput(scene, c),
@@ -75,7 +78,18 @@ export function outputTable(scene: Scene, lang: Lang, project: Project): Table {
   return {
     id: 'outputs',
     title: t('tbl.outputs'),
-    headers: ['#', t('col.name'), t('col.kind'), t('col.dest'), t('col.listener'), 'Stereo', t('col.stagebox'), t('col.port'), t('col.consoleOut'), t('col.notes')],
+    headers: [
+      '#',
+      t('col.name'),
+      t('col.kind'),
+      t('col.dest'),
+      t('col.listener'),
+      'Stereo',
+      t('col.stagebox'),
+      t('col.port'),
+      t('col.consoleOut'),
+      t('col.notes'),
+    ],
     rows: scene.outputs.map((o, i) => [
       i + 1,
       o.name,
@@ -96,14 +110,26 @@ export function patchTable(scene: Scene): Table {
   for (const b of scene.stageboxes) {
     for (let p = 1; p <= b.inputs; p++) {
       const chs = scene.channels.filter((c) => c.patch.stageboxId === b.id && c.patch.port === p);
-      rows.push([b.name, 'IN', p, chs.map((c) => scene.channels.indexOf(c) + 1).join(', '), chs.map((c) => c.name).join(', '), chs.map((c) => effectiveConsoleInput(scene, c)).join(', ')]);
+      rows.push([
+        b.name,
+        'IN',
+        p,
+        chs.map((c) => scene.channels.indexOf(c) + 1).join(', '),
+        chs.map((c) => c.name).join(', '),
+        chs.map((c) => effectiveConsoleInput(scene, c)).join(', '),
+      ]);
     }
     for (let p = 1; p <= b.outputs; p++) {
       const os = scene.outputs.filter((o) => o.patch.stageboxId === b.id && o.patch.port === p);
       rows.push([b.name, 'OUT', p, '', os.map((o) => o.name).join(', '), os.map((o) => o.consoleOut).join(', ')]);
     }
   }
-  return { id: 'patch', title: t('tbl.patch'), headers: [t('col.stagebox'), 'I/O', t('col.port'), 'Ch', t('col.name'), t('col.console')], rows };
+  return {
+    id: 'patch',
+    title: t('tbl.patch'),
+    headers: [t('col.stagebox'), 'I/O', t('col.port'), 'Ch', t('col.name'), t('col.console')],
+    rows,
+  };
 }
 
 export function bomTable(project: Project, scene: Scene, lang: Lang): Table {
@@ -111,7 +137,14 @@ export function bomTable(project: Project, scene: Scene, lang: Lang): Table {
     id: 'bom',
     title: t('tbl.bom'),
     headers: [t('col.category'), t('col.item'), t('col.qty'), t('col.owned'), t('col.weight'), t('col.power')],
-    rows: computeBom(project, scene, lang).map((l) => [t('cat.' + l.category), l.name, l.qty, t('owned.' + l.owned), l.weightKg ? Math.round(l.weightKg) : '', l.powerW || '']),
+    rows: computeBom(project, scene, lang).map((l) => [
+      t('cat.' + l.category),
+      l.name,
+      l.qty,
+      t('owned.' + l.owned),
+      l.weightKg ? Math.round(l.weightKg) : '',
+      l.powerW || '',
+    ]),
   };
 }
 
@@ -126,7 +159,13 @@ export function cablesTable(scene: Scene): Table {
 }
 
 export function allTables(project: Project, scene: Scene, lang: Lang): Table[] {
-  return [inputTable(project, scene), outputTable(scene, lang, project), patchTable(scene), bomTable(project, scene, lang), cablesTable(scene)];
+  return [
+    inputTable(project, scene),
+    outputTable(scene, lang, project),
+    patchTable(scene),
+    bomTable(project, scene, lang),
+    cablesTable(scene),
+  ];
 }
 
 // ----------------------------------------------------------- import canali da tabella

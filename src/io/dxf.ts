@@ -7,7 +7,19 @@ import { objectName, resolveItem, type Lang } from '../library';
 import { isObjectVisible, stageOutline } from '../model/ops';
 import { LAYER_IDS, type Project, type Scene } from '../model/schema';
 
-const ACI: Record<string, number> = { stage: 7, audio: 5, lights: 30, video: 6, backline: 8, safety: 3, power: 1, cables: 4, notes: 9, STAGE_OUTLINE: 7, TEXT: 7 };
+const ACI: Record<string, number> = {
+  stage: 7,
+  audio: 5,
+  lights: 30,
+  video: 6,
+  backline: 8,
+  safety: 3,
+  power: 1,
+  cables: 4,
+  notes: 9,
+  STAGE_OUTLINE: 7,
+  TEXT: 7,
+};
 
 class Dxf {
   private out: string[] = [];
@@ -53,10 +65,39 @@ class Dxf {
   }
   toString(layers: string[]): string {
     const head = [
-      '0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$INSUNITS', '70', '6', '0', 'ENDSEC',
-      '0', 'SECTION', '2', 'TABLES', '0', 'TABLE', '2', 'LAYER', '70', String(layers.length),
+      '0',
+      'SECTION',
+      '2',
+      'HEADER',
+      '9',
+      '$ACADVER',
+      '1',
+      'AC1009',
+      '9',
+      '$INSUNITS',
+      '70',
+      '6',
+      '0',
+      'ENDSEC',
+      '0',
+      'SECTION',
+      '2',
+      'TABLES',
+      '0',
+      'TABLE',
+      '2',
+      'LAYER',
+      '70',
+      String(layers.length),
       ...layers.flatMap((l) => ['0', 'LAYER', '2', l, '70', '0', '62', String(ACI[l] ?? 7), '6', 'CONTINUOUS']),
-      '0', 'ENDTAB', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES',
+      '0',
+      'ENDTAB',
+      '0',
+      'ENDSEC',
+      '0',
+      'SECTION',
+      '2',
+      'ENTITIES',
     ];
     return [...head, ...this.out, '0', 'ENDSEC', '0', 'EOF'].join('\r\n') + '\r\n';
   }
@@ -114,8 +155,26 @@ export function sceneToDxf(project: Project, scene: Scene, lang: Lang): string {
   d.poly('STAGE_OUTLINE', stageOutline(scene), true);
   const hw = scene.stage.width / 2;
   if (scene.stage.wings > 0) {
-    d.poly('stage', [{ x: -hw - scene.stage.wings, y: 0 }, { x: -hw, y: 0 }, { x: -hw, y: scene.stage.depth }, { x: -hw - scene.stage.wings, y: scene.stage.depth }], true);
-    d.poly('stage', [{ x: hw, y: 0 }, { x: hw + scene.stage.wings, y: 0 }, { x: hw + scene.stage.wings, y: scene.stage.depth }, { x: hw, y: scene.stage.depth }], true);
+    d.poly(
+      'stage',
+      [
+        { x: -hw - scene.stage.wings, y: 0 },
+        { x: -hw, y: 0 },
+        { x: -hw, y: scene.stage.depth },
+        { x: -hw - scene.stage.wings, y: scene.stage.depth },
+      ],
+      true,
+    );
+    d.poly(
+      'stage',
+      [
+        { x: hw, y: 0 },
+        { x: hw + scene.stage.wings, y: 0 },
+        { x: hw + scene.stage.wings, y: scene.stage.depth },
+        { x: hw, y: scene.stage.depth },
+      ],
+      true,
+    );
   }
   d.text('TEXT', 0, scene.stage.depth + scene.stage.pit + 0.8, 0.3, lang === 'en' ? 'AUDIENCE' : 'PUBBLICO');
   for (const o of scene.objects) {

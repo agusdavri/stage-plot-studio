@@ -83,15 +83,23 @@ export function readXlsx(bytes: Uint8Array, preferred?: string): string[][] {
   if (files['xl/sharedStrings.xml']) {
     const doc = parse('xl/sharedStrings.xml');
     for (const si of Array.from(doc.getElementsByTagName('si')))
-      shared.push(Array.from(si.getElementsByTagName('t')).map((x) => x.textContent ?? '').join(''));
+      shared.push(
+        Array.from(si.getElementsByTagName('t'))
+          .map((x) => x.textContent ?? '')
+          .join(''),
+      );
   }
   let sheetPath = 'xl/worksheets/sheet1.xml';
   if (preferred && files['xl/workbook.xml'] && files['xl/_rels/workbook.xml.rels']) {
     const wb = parse('xl/workbook.xml');
     const rels = parse('xl/_rels/workbook.xml.rels');
-    const sh = Array.from(wb.getElementsByTagName('sheet')).find((s) => (s.getAttribute('name') ?? '').toLowerCase().includes(preferred.toLowerCase()));
+    const sh = Array.from(wb.getElementsByTagName('sheet')).find((s) =>
+      (s.getAttribute('name') ?? '').toLowerCase().includes(preferred.toLowerCase()),
+    );
     if (sh) {
-      const rid = sh.getAttribute('r:id') ?? sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+      const rid =
+        sh.getAttribute('r:id') ??
+        sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
       const rel = Array.from(rels.getElementsByTagName('Relationship')).find((r) => r.getAttribute('Id') === rid);
       if (rel) sheetPath = 'xl/' + (rel.getAttribute('Target') ?? '').replace(/^\/?xl\//, '');
     }
@@ -111,8 +119,11 @@ export function readXlsx(bytes: Uint8Array, preferred?: string): string[][] {
       let col = 0;
       for (const ch of letters) col = col * 26 + (ch.charCodeAt(0) - 64);
       const tType = c.getAttribute('t');
-      let v = '';
-      if (tType === 'inlineStr') v = Array.from(c.getElementsByTagName('t')).map((x) => x.textContent ?? '').join('');
+      let v: string;
+      if (tType === 'inlineStr')
+        v = Array.from(c.getElementsByTagName('t'))
+          .map((x) => x.textContent ?? '')
+          .join('');
       else {
         const vv = c.getElementsByTagName('v')[0]?.textContent ?? '';
         v = tType === 's' ? (shared[Number(vv)] ?? '') : vv;

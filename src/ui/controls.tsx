@@ -186,10 +186,22 @@ export function Dialog({
   }, []);
   return (
     <div class="overlay" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div class={`dialog${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} ref={ref} data-testid={testid}>
+      <div
+        class={`dialog${wide ? ' wide' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        ref={ref}
+        data-testid={testid}
+      >
         <div class="dialog-head">
           <h2>{title}</h2>
-          <button class="btn icon ghost close" onClick={onClose} aria-label={t('common.close')} title={t('common.close')}>
+          <button
+            class="btn icon ghost close"
+            onClick={onClose}
+            aria-label={t('common.close')}
+            title={t('common.close')}
+          >
             <Icon name="x" />
           </button>
         </div>
@@ -200,7 +212,21 @@ export function Dialog({
   );
 }
 
-export function Dropdown({ label, children, right, icon, title, testid }: { label?: ComponentChildren; children: (close: () => void) => ComponentChildren; right?: boolean; icon?: string; title?: string; testid?: string }) {
+export function Dropdown({
+  label,
+  children,
+  right,
+  icon,
+  title,
+  testid,
+}: {
+  label?: ComponentChildren;
+  children: (close: () => void) => ComponentChildren;
+  right?: boolean;
+  icon?: string;
+  title?: string;
+  testid?: string;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -218,7 +244,15 @@ export function Dropdown({ label, children, right, icon, title, testid }: { labe
   }, [open]);
   return (
     <div class="dropdown" ref={ref}>
-      <button class={`btn${label ? '' : ' icon'} ghost`} aria-haspopup="menu" aria-expanded={open} title={title} aria-label={title} onClick={() => setOpen(!open)} data-testid={testid}>
+      <button
+        class={`btn${label ? '' : ' icon'} ghost`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={title}
+        aria-label={title}
+        onClick={() => setOpen(!open)}
+        data-testid={testid}
+      >
         {icon && <Icon name={icon} />}
         {label}
         {label && <Icon name="chevronDown" size={12} />}

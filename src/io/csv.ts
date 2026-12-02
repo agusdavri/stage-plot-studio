@@ -17,7 +17,7 @@ export function detectSeparator(text: string): string {
 
 /** parser CSV RFC 4180 (virgolette, a capo nei campi) */
 export function parseCsv(text: string, sep?: string): string[][] {
-  const s = text.replace(/^﻿/, '');
+  const s = text.replace(/^\uFEFF/, '');
   const d = sep ?? detectSeparator(s);
   const rows: string[][] = [];
   let row: string[] = [];

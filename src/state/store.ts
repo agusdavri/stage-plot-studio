@@ -260,6 +260,12 @@ export const store = new Store();
 /** hook: ri-renderizza il componente a ogni cambiamento dello store */
 export function useStore(): Store {
   const [, force] = useReducer((x: number) => x + 1, 0);
-  useEffect(() => store.subscribe(force), []);
+  const seen = store.version;
+  useEffect(() => {
+    const off = store.subscribe(() => force(1));
+    // eventi emessi tra il render e la sottoscrizione (es. caricamento all'avvio)
+    if (store.version !== seen) force(1);
+    return off;
+  }, []);
   return store;
 }

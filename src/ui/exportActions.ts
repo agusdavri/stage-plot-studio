@@ -22,7 +22,15 @@ export interface ImageOptions {
   view: 'plan' | 'front' | 'side';
 }
 
-export const DEFAULT_IMAGE: ImageOptions = { theme: 'light', scale: 80, labels: true, grid: true, dimensions: true, margin: 1, view: 'plan' };
+export const DEFAULT_IMAGE: ImageOptions = {
+  theme: 'light',
+  scale: 80,
+  labels: true,
+  grid: true,
+  dimensions: true,
+  margin: 1,
+  view: 'plan',
+};
 
 function base(): string {
   const p = store.project;
@@ -48,25 +56,49 @@ function tableById(id: string, project: Project, scene: Scene, truncate = false)
 
 export function exportTable(id: string, fmt: 'csv' | 'xlsx', truncate = false) {
   const tb = tableById(id, store.project, store.scene, truncate);
-  if (fmt === 'csv') downloadBlob(`${base()}-${id}.csv`, toCsv(tb.headers, tb.rows, store.ui.lang === 'it' ? ';' : ','), 'text/csv;charset=utf-8');
-  else downloadBlob(`${base()}-${id}.xlsx`, buildXlsx([tb]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  if (fmt === 'csv')
+    downloadBlob(
+      `${base()}-${id}.csv`,
+      toCsv(tb.headers, tb.rows, store.ui.lang === 'it' ? ';' : ','),
+      'text/csv;charset=utf-8',
+    );
+  else
+    downloadBlob(
+      `${base()}-${id}.xlsx`,
+      buildXlsx([tb]),
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
 }
 
 export function exportAllXlsx() {
-  downloadBlob(`${base()}-liste.xlsx`, allXlsxBytes(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  downloadBlob(
+    `${base()}-liste.xlsx`,
+    allXlsxBytes(),
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  );
 }
 
 function allXlsxBytes(): Uint8Array {
   const p = store.project;
   const tables: Table[] = [];
   for (const s of p.scenes) {
-    for (const tb of allTables(p, s, store.ui.lang)) tables.push(p.scenes.length > 1 ? { ...tb, title: `${tb.title} ${s.name}` } : tb);
+    for (const tb of allTables(p, s, store.ui.lang))
+      tables.push(p.scenes.length > 1 ? { ...tb, title: `${tb.title} ${s.name}` } : tb);
   }
   return buildXlsx(tables);
 }
 
 export function sceneSvg(o: ImageOptions, scene = store.scene) {
-  const opts = { theme: o.theme, lang: store.ui.lang, scale: o.scale, layers: o.layers, labels: o.labels, grid: o.grid, dimensions: o.dimensions, margin: o.margin };
+  const opts = {
+    theme: o.theme,
+    lang: store.ui.lang,
+    scale: o.scale,
+    layers: o.layers,
+    labels: o.labels,
+    grid: o.grid,
+    dimensions: o.dimensions,
+    margin: o.margin,
+  };
   if (o.view === 'plan') return renderPlanSvg(store.project, scene, { ...opts, channelBadges: true });
   return renderElevationSvg(store.project, scene, o.view, opts);
 }
@@ -121,7 +153,11 @@ export function exportProject(fmt: 'spstudio' | 'json' | 'xml') {
 }
 
 export function exportHtml() {
-  downloadBlob(`${safeFileName(store.project.meta.title)}-viewer.html`, buildViewerHtml(store.project, store.ui.lang), 'text/html');
+  downloadBlob(
+    `${safeFileName(store.project.meta.title)}-viewer.html`,
+    buildViewerHtml(store.project, store.ui.lang),
+    'text/html',
+  );
 }
 
 export interface PdfOptions {
@@ -138,7 +174,22 @@ export const DEFAULT_PDF: PdfOptions = {
   orientation: 'landscape',
   allScenes: true,
   margin: 12,
-  sections: { cover: true, plan: true, elevations: true, view3d: true, inputs: true, outputs: true, monitors: true, patch: true, bom: true, cables: true, rider: true, power: true, checklists: false, notes: true },
+  sections: {
+    cover: true,
+    plan: true,
+    elevations: true,
+    view3d: true,
+    inputs: true,
+    outputs: true,
+    monitors: true,
+    patch: true,
+    bom: true,
+    cables: true,
+    rider: true,
+    power: true,
+    checklists: false,
+    notes: true,
+  },
 };
 
 export async function buildPdfBytes(o: PdfOptions): Promise<Uint8Array> {
@@ -148,7 +199,8 @@ export async function buildPdfBytes(o: PdfOptions): Promise<Uint8Array> {
     try {
       const { renderSceneShots } = await import('../three/offscreen');
       const scenes = o.allScenes ? store.project.scenes : [store.scene];
-      for (const s of scenes) shots[s.id] = await renderSceneShots(store.project, s, ['foh', 'top'], 1600, 900, store.ui.lang);
+      for (const s of scenes)
+        shots[s.id] = await renderSceneShots(store.project, s, ['foh', 'top'], 1600, 900, store.ui.lang);
     } catch (e) {
       console.warn('3D non disponibile per il PDF', e);
       shots = {};
@@ -191,10 +243,12 @@ export async function exportZip(onProgress?: (s: string) => void) {
     for (const view of ['plan', 'front', 'side'] as const) {
       const r = sceneSvg({ ...DEFAULT_IMAGE, view }, s);
       files[`${dir}${view}.svg`] = strToU8(r.svg);
-      if (view === 'plan') files[`${dir}${view}.png`] = new Uint8Array(await (await svgToPng(r.svg, r.width, r.height)).arrayBuffer());
+      if (view === 'plan')
+        files[`${dir}${view}.png`] = new Uint8Array(await (await svgToPng(r.svg, r.width, r.height)).arrayBuffer());
     }
     files[`${dir}pianta.dxf`] = strToU8(sceneToDxf(p, s, lang));
-    for (const tb of allTables(p, s, lang)) files[`${dir}csv/${tb.id}.csv`] = strToU8(toCsv(tb.headers, tb.rows, lang === 'it' ? ';' : ','));
+    for (const tb of allTables(p, s, lang))
+      files[`${dir}csv/${tb.id}.csv`] = strToU8(toCsv(tb.headers, tb.rows, lang === 'it' ? ';' : ','));
     try {
       const { exportSceneGlb, renderSceneShots } = await import('../three/offscreen');
       onProgress?.(`3D ${s.name}`);

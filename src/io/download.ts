@@ -1,6 +1,8 @@
 export function downloadBlob(name: string, data: Blob | Uint8Array | string, type = 'application/octet-stream') {
   const blob =
-    data instanceof Blob ? data : new Blob([typeof data === 'string' ? data : (data as Uint8Array<ArrayBuffer>)], { type });
+    data instanceof Blob
+      ? data
+      : new Blob([typeof data === 'string' ? data : (data as Uint8Array<ArrayBuffer>)], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

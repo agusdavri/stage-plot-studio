@@ -22,7 +22,15 @@ export function ItemIcon({ item, size = 28 }: { item: LibraryItem; size?: number
     html = `<g stroke="${color}" stroke-width="0.035" stroke-linecap="round" stroke-linejoin="round">${primsToSvg(prims, color, hexWithAlpha(color, 0.16), pal.bg, 0.035)}</g>`;
     iconCache.set(key, html);
   }
-  return <svg viewBox="-0.5 -0.5 1 1" width={size} height={size} aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />;
+  return (
+    <svg
+      viewBox="-0.5 -0.5 1 1"
+      width={size}
+      height={size}
+      aria-hidden="true"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
 }
 
 export function LibraryPanel() {
@@ -34,8 +42,16 @@ export function LibraryPanel() {
   const results = useMemo(() => searchLibrary(q, custom), [q, st.project.customItems]);
   const byCat = useMemo(() => {
     const m = new Map<string, LibraryItem[]>();
-    if (custom.length) m.set('custom', results.filter((i) => i.id.startsWith('custom:')));
-    for (const c of CATEGORIES) m.set(c, results.filter((i) => i.cat === c && !i.id.startsWith('custom:')));
+    if (custom.length)
+      m.set(
+        'custom',
+        results.filter((i) => i.id.startsWith('custom:')),
+      );
+    for (const c of CATEGORIES)
+      m.set(
+        c,
+        results.filter((i) => i.cat === c && !i.id.startsWith('custom:')),
+      );
     return m;
   }, [results]);
   const searching = q.trim().length > 0;
@@ -59,7 +75,13 @@ export function LibraryPanel() {
           onInput={(e) => st.setUI({ libraryQuery: (e.target as HTMLInputElement).value })}
           data-testid="lib-search"
         />
-        <button class="btn icon" title={t('lib.newCustom')} aria-label={t('lib.newCustom')} disabled={ro} onClick={() => st.setUI({ dialog: 'custom-item' })}>
+        <button
+          class="btn icon"
+          title={t('lib.newCustom')}
+          aria-label={t('lib.newCustom')}
+          disabled={ro}
+          onClick={() => st.setUI({ dialog: 'custom-item' })}
+        >
           <Icon name="plus" />
         </button>
       </div>
@@ -75,7 +97,9 @@ export function LibraryPanel() {
               <button onClick={() => toggle(cat)} aria-expanded={isOpen}>
                 <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} size={12} />
                 {t('cat.' + cat)}
-                <span class="muted" style="margin-left:auto;font-weight:400">{list.length}</span>
+                <span class="muted" style="margin-left:auto;font-weight:400">
+                  {list.length}
+                </span>
               </button>
               {isOpen && (
                 <div class="lib-items">
@@ -105,7 +129,11 @@ export function LibraryPanel() {
             </div>
           );
         })}
-        {!results.length && <p class="muted" style="padding:10px">{t('lib.noResults')}</p>}
+        {!results.length && (
+          <p class="muted" style="padding:10px">
+            {t('lib.noResults')}
+          </p>
+        )}
       </div>
     </aside>
   );

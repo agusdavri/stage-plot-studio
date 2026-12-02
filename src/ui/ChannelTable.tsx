@@ -14,9 +14,27 @@ import { Icon } from './icons';
 import { exportTable } from './exportActions';
 
 export const SCRIBBLE_COLORS = ['', 'red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink', 'white'];
-const CSS_COLOR: Record<string, string> = { red: '#ef4444', orange: '#f97316', yellow: '#eab308', green: '#22c55e', cyan: '#06b6d4', blue: '#3b82f6', purple: '#a855f7', pink: '#ec4899', white: '#e5e7eb' };
+const CSS_COLOR: Record<string, string> = {
+  red: '#ef4444',
+  orange: '#f97316',
+  yellow: '#eab308',
+  green: '#22c55e',
+  cyan: '#06b6d4',
+  blue: '#3b82f6',
+  purple: '#a855f7',
+  pink: '#ec4899',
+  white: '#e5e7eb',
+};
 export const STANDS = ['Dritta', 'Giraffa', 'Giraffa corta', 'Giraffa alta', 'Corta', 'Clip', 'Da tavolo', 'Treppiede'];
-const MIC_MODELS = [...new Set(LIBRARY.filter((i) => i.cat === 'mics' && i.model).map((i) => i.model!))].concat(['DI attiva', 'DI passiva', 'DI stereo', 'DI USB', 'Linea (XLR)', 'Radiomicrofono palmare', 'Bodypack + headset']);
+const MIC_MODELS = [...new Set(LIBRARY.filter((i) => i.cat === 'mics' && i.model).map((i) => i.model!))].concat([
+  'DI attiva',
+  'DI passiva',
+  'DI stereo',
+  'DI USB',
+  'Linea (XLR)',
+  'Radiomicrofono palmare',
+  'Bodypack + headset',
+]);
 
 function updCh(id: string, fn: (c: Channel) => void) {
   store.commit(t('hist.editChannel'), (_p, sc) => {
@@ -36,7 +54,8 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
   const max = Math.min(st.project.settings.scribbleMax, con.scribble);
   const issues = runChecks(st.project, scene);
   const issueBy = new Map<string, string>();
-  for (const i of issues) if (i.channelId && !issueBy.has(i.channelId) && i.severity !== 'info') issueBy.set(i.channelId, i.severity);
+  for (const i of issues)
+    if (i.channelId && !issueBy.has(i.channelId) && i.severity !== 'info') issueBy.set(i.channelId, i.severity);
   const objs = new Map(scene.objects.map((o) => [o.id, o]));
   const outs = new Map(scene.outputs.map((o) => [o.id, o.name]));
 
@@ -49,7 +68,8 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
       const last = scene.channels.findIndex((x) => x.id === st.ui.selectedChannels[st.ui.selectedChannels.length - 1]);
       const [a, b] = [Math.min(last, idx), Math.max(last, idx)];
       store.selectChannels(scene.channels.slice(a, b + 1).map((x) => x.id));
-    } else if (e.metaKey || e.ctrlKey) store.selectChannels(sel.has(c.id) ? [...sel].filter((x) => x !== c.id) : [...sel, c.id]);
+    } else if (e.metaKey || e.ctrlKey)
+      store.selectChannels(sel.has(c.id) ? [...sel].filter((x) => x !== c.id) : [...sel, c.id]);
     else store.selectChannels([c.id]);
   };
 
@@ -63,10 +83,24 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
 
   return (
     <div class="stack" style="gap:0;min-height:0;flex:1">
-      <div class={compact ? 'bottom-head' : 'toolbar'} style={compact ? '' : 'border:1px solid var(--line);border-radius:8px 8px 0 0'}>
+      <div
+        class={compact ? 'bottom-head' : 'toolbar'}
+        style={compact ? '' : 'border:1px solid var(--line);border-radius:8px 8px 0 0'}
+      >
         {compact && <b class="small">{t('tbl.inputs')}</b>}
         <span class="badge">{scene.channels.length}</span>
-        <button class="btn sm" disabled={ro} onClick={() => addChannel(st.ui.selectedChannels.length ? scene.channels.findIndex((c) => c.id === st.ui.selectedChannels[st.ui.selectedChannels.length - 1]) : undefined)} data-testid="add-channel">
+        <button
+          class="btn sm"
+          disabled={ro}
+          onClick={() =>
+            addChannel(
+              st.ui.selectedChannels.length
+                ? scene.channels.findIndex((c) => c.id === st.ui.selectedChannels[st.ui.selectedChannels.length - 1])
+                : undefined,
+            )
+          }
+          data-testid="add-channel"
+        >
           <Icon name="plus" /> {t('ch.add')}
         </button>
         <button class="btn sm" disabled={ro || !sel.size} onClick={() => deleteChannels([...sel])}>
@@ -83,7 +117,10 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                   close();
                 }}
               >
-                {st.ui.lang === 'en' ? tp.en : tp.it} <span class="muted small" style="margin-left:auto">{tp.channels.length} ch</span>
+                {st.ui.lang === 'en' ? tp.en : tp.it}{' '}
+                <span class="muted small" style="margin-left:auto">
+                  {tp.channels.length} ch
+                </span>
               </button>
             ))
           }
@@ -108,7 +145,9 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                 <>
                   <button onClick={() => (close(), exportTable('inputs', 'csv'))}>CSV</button>
                   <button onClick={() => (close(), exportTable('inputs', 'xlsx'))}>Excel (XLSX)</button>
-                  <button onClick={() => (close(), exportTable('inputs', 'csv', true))}>{t('ch.exportConsole', { console: con.name })}</button>
+                  <button onClick={() => (close(), exportTable('inputs', 'csv', true))}>
+                    {t('ch.exportConsole', { console: con.name })}
+                  </button>
                 </>
               )}
             </Dropdown>
@@ -119,7 +158,12 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                 style="width:190px"
                 value={st.project.settings.consoleModel}
                 disabled={ro}
-                onChange={(e) => st.commit(t('hist.settings'), (p) => (p.settings.consoleModel = (e.target as HTMLSelectElement).value))}
+                onChange={(e) =>
+                  st.commit(
+                    t('hist.settings'),
+                    (p) => (p.settings.consoleModel = (e.target as HTMLSelectElement).value),
+                  )
+                }
                 data-testid="console-model"
               >
                 {CONSOLES.map((c) => (
@@ -132,7 +176,14 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
             <label class="row nowrap small">
               {t('ch.scribbleMax')}
               <span style="width:60px">
-                <NumberInput value={st.project.settings.scribbleMax} min={3} max={32} step={1} disabled={ro} onCommit={(v) => st.commit(t('hist.settings'), (p) => (p.settings.scribbleMax = Math.round(v)))} />
+                <NumberInput
+                  value={st.project.settings.scribbleMax}
+                  min={3}
+                  max={32}
+                  step={1}
+                  disabled={ro}
+                  onCommit={(v) => st.commit(t('hist.settings'), (p) => (p.settings.scribbleMax = Math.round(v)))}
+                />
               </span>
             </label>
             <button
@@ -158,7 +209,10 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
           </button>
         )}
       </div>
-      <div class="table-wrap" style={compact ? '' : 'border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px'}>
+      <div
+        class="table-wrap"
+        style={compact ? '' : 'border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px'}
+      >
         <table class="data" aria-label={t('tbl.inputs')} data-testid="channel-table">
           <thead>
             <tr>
@@ -223,14 +277,33 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                       ⋮⋮
                     </span>
                   </td>
-                  <td class="num" title={sev ? t('sev.' + sev) : ''} style={{ color: sev === 'error' ? 'var(--danger)' : sev === 'warning' ? 'var(--warn)' : undefined, borderLeft: c.color ? `3px solid ${CSS_COLOR[c.color] ?? c.color}` : undefined }}>
+                  <td
+                    class="num"
+                    title={sev ? t('sev.' + sev) : ''}
+                    style={{
+                      color: sev === 'error' ? 'var(--danger)' : sev === 'warning' ? 'var(--warn)' : undefined,
+                      borderLeft: c.color ? `3px solid ${CSS_COLOR[c.color] ?? c.color}` : undefined,
+                    }}
+                  >
                     {idx + 1}
                   </td>
                   <td style="min-width:90px">
-                    <TextInput value={c.name} disabled={ro} ariaLabel={`${t('col.name')} ${idx + 1}`} onCommit={(v) => updCh(c.id, (x) => (x.name = v))} class={c.name.length > max ? 'warn' : ''} testid={`ch-name-${idx + 1}`} />
+                    <TextInput
+                      value={c.name}
+                      disabled={ro}
+                      ariaLabel={`${t('col.name')} ${idx + 1}`}
+                      onCommit={(v) => updCh(c.id, (x) => (x.name = v))}
+                      class={c.name.length > max ? 'warn' : ''}
+                      testid={`ch-name-${idx + 1}`}
+                    />
                   </td>
                   <td style="min-width:110px">
-                    <TextInput value={c.source} disabled={ro} ariaLabel={`${t('col.source')} ${idx + 1}`} onCommit={(v) => updCh(c.id, (x) => (x.source = v))} />
+                    <TextInput
+                      value={c.source}
+                      disabled={ro}
+                      ariaLabel={`${t('col.source')} ${idx + 1}`}
+                      onCommit={(v) => updCh(c.id, (x) => (x.source = v))}
+                    />
                   </td>
                   <td style="min-width:110px">
                     <input
@@ -242,24 +315,55 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                     />
                   </td>
                   <td style="min-width:90px">
-                    <input list="stand-types" value={c.stand} disabled={ro} aria-label={`${t('col.stand')} ${idx + 1}`} onChange={(e) => updCh(c.id, (x) => (x.stand = (e.target as HTMLInputElement).value))} />
+                    <input
+                      list="stand-types"
+                      value={c.stand}
+                      disabled={ro}
+                      aria-label={`${t('col.stand')} ${idx + 1}`}
+                      onChange={(e) => updCh(c.id, (x) => (x.stand = (e.target as HTMLInputElement).value))}
+                    />
                   </td>
                   <td style="text-align:center">
-                    <input type="checkbox" checked={c.phantom} disabled={ro} aria-label={`48V ${idx + 1}`} onChange={(e) => updCh(c.id, (x) => (x.phantom = (e.target as HTMLInputElement).checked))} />
+                    <input
+                      type="checkbox"
+                      checked={c.phantom}
+                      disabled={ro}
+                      aria-label={`48V ${idx + 1}`}
+                      onChange={(e) => updCh(c.id, (x) => (x.phantom = (e.target as HTMLInputElement).checked))}
+                    />
                   </td>
                   {!compact && (
                     <td style="text-align:center">
-                      <input type="checkbox" checked={c.pad} disabled={ro} aria-label={`Pad ${idx + 1}`} onChange={(e) => updCh(c.id, (x) => (x.pad = (e.target as HTMLInputElement).checked))} />
+                      <input
+                        type="checkbox"
+                        checked={c.pad}
+                        disabled={ro}
+                        aria-label={`Pad ${idx + 1}`}
+                        onChange={(e) => updCh(c.id, (x) => (x.pad = (e.target as HTMLInputElement).checked))}
+                      />
                     </td>
                   )}
                   {!compact && (
                     <td style="width:70px">
-                      <NumberInput value={c.hpf} min={0} step={10} disabled={ro} ariaLabel={`HPF ${idx + 1}`} onCommit={(v) => updCh(c.id, (x) => (x.hpf = v))} />
+                      <NumberInput
+                        value={c.hpf}
+                        min={0}
+                        step={10}
+                        disabled={ro}
+                        ariaLabel={`HPF ${idx + 1}`}
+                        onCommit={(v) => updCh(c.id, (x) => (x.hpf = v))}
+                      />
                     </td>
                   )}
                   {!compact && (
                     <td style="text-align:center">
-                      <input type="checkbox" checked={c.polarity} disabled={ro} aria-label={`${t('col.polarity')} ${idx + 1}`} onChange={(e) => updCh(c.id, (x) => (x.polarity = (e.target as HTMLInputElement).checked))} />
+                      <input
+                        type="checkbox"
+                        checked={c.polarity}
+                        disabled={ro}
+                        aria-label={`${t('col.polarity')} ${idx + 1}`}
+                        onChange={(e) => updCh(c.id, (x) => (x.polarity = (e.target as HTMLInputElement).checked))}
+                      />
                     </td>
                   )}
                   {!compact && (
@@ -277,9 +381,21 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                       <TextInput value={c.group} disabled={ro} onCommit={(v) => updCh(c.id, (x) => (x.group = v))} />
                     </td>
                   )}
-                  {!compact && <td class="small muted">{c.monitorMixes.map((id) => outs.get(id)).filter(Boolean).join(', ')}</td>}
+                  {!compact && (
+                    <td class="small muted">
+                      {c.monitorMixes
+                        .map((id) => outs.get(id))
+                        .filter(Boolean)
+                        .join(', ')}
+                    </td>
+                  )}
                   <td style="min-width:90px">
-                    <select value={c.patch.stageboxId} disabled={ro} aria-label={`${t('col.stagebox')} ${idx + 1}`} onChange={(e) => updCh(c.id, (x) => (x.patch.stageboxId = (e.target as HTMLSelectElement).value))}>
+                    <select
+                      value={c.patch.stageboxId}
+                      disabled={ro}
+                      aria-label={`${t('col.stagebox')} ${idx + 1}`}
+                      onChange={(e) => updCh(c.id, (x) => (x.patch.stageboxId = (e.target as HTMLSelectElement).value))}
+                    >
                       <option value="">—</option>
                       {scene.stageboxes.map((b) => (
                         <option key={b.id} value={b.id}>
@@ -289,16 +405,36 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                     </select>
                   </td>
                   <td style="width:62px">
-                    <NumberInput value={c.patch.port} min={0} step={1} disabled={ro} ariaLabel={`${t('col.port')} ${idx + 1}`} onCommit={(v) => updCh(c.id, (x) => (x.patch.port = Math.round(v)))} />
+                    <NumberInput
+                      value={c.patch.port}
+                      min={0}
+                      step={1}
+                      disabled={ro}
+                      ariaLabel={`${t('col.port')} ${idx + 1}`}
+                      onCommit={(v) => updCh(c.id, (x) => (x.patch.port = Math.round(v)))}
+                    />
                   </td>
                   {!compact && (
                     <td style="width:62px">
-                      <NumberInput value={c.consoleInput || idx + 1} min={1} step={1} disabled={ro} onCommit={(v) => updCh(c.id, (x) => (x.consoleInput = Math.round(v) === idx + 1 ? 0 : Math.round(v)))} />
+                      <NumberInput
+                        value={c.consoleInput || idx + 1}
+                        min={1}
+                        step={1}
+                        disabled={ro}
+                        onCommit={(v) =>
+                          updCh(c.id, (x) => (x.consoleInput = Math.round(v) === idx + 1 ? 0 : Math.round(v)))
+                        }
+                      />
                     </td>
                   )}
                   {!compact && (
                     <td>
-                      <select value={c.color} disabled={ro} aria-label={`${t('col.color')} ${idx + 1}`} onChange={(e) => updCh(c.id, (x) => (x.color = (e.target as HTMLSelectElement).value))}>
+                      <select
+                        value={c.color}
+                        disabled={ro}
+                        aria-label={`${t('col.color')} ${idx + 1}`}
+                        onChange={(e) => updCh(c.id, (x) => (x.color = (e.target as HTMLSelectElement).value))}
+                      >
                         {SCRIBBLE_COLORS.map((k) => (
                           <option key={k} value={k}>
                             {k ? t('color.' + k) : '—'}
@@ -309,7 +445,12 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                   )}
                   <td class="small" style="max-width:140px;overflow:hidden;text-overflow:ellipsis">
                     {linked ? (
-                      <button class="btn sm ghost" style="max-width:140px;overflow:hidden" onClick={() => store.select([linked.id])} title={t('ch.showOnPlan')}>
+                      <button
+                        class="btn sm ghost"
+                        style="max-width:140px;overflow:hidden"
+                        onClick={() => store.select([linked.id])}
+                        title={t('ch.showOnPlan')}
+                      >
                         {objectName(linked, st.ui.lang, st.project)}
                       </button>
                     ) : (
@@ -418,7 +559,13 @@ export function OutputTable() {
                   <TextInput value={o.name} disabled={ro} onCommit={(v) => updOut(o.id, (x) => (x.name = v))} />
                 </td>
                 <td>
-                  <select value={o.kind} disabled={ro} onChange={(e) => updOut(o.id, (x) => (x.kind = (e.target as HTMLSelectElement).value as OutputKind))}>
+                  <select
+                    value={o.kind}
+                    disabled={ro}
+                    onChange={(e) =>
+                      updOut(o.id, (x) => (x.kind = (e.target as HTMLSelectElement).value as OutputKind))
+                    }
+                  >
                     {OutputKindSchema.options.map((k) => (
                       <option key={k} value={k}>
                         {t('out.' + k)}
@@ -427,10 +574,20 @@ export function OutputTable() {
                   </select>
                 </td>
                 <td style="min-width:110px">
-                  <TextInput value={o.destination} disabled={ro} onCommit={(v) => updOut(o.id, (x) => (x.destination = v))} />
+                  <TextInput
+                    value={o.destination}
+                    disabled={ro}
+                    onCommit={(v) => updOut(o.id, (x) => (x.destination = v))}
+                  />
                 </td>
                 <td>
-                  <select value={o.listenerId ?? ''} disabled={ro} onChange={(e) => updOut(o.id, (x) => (x.listenerId = (e.target as HTMLSelectElement).value || undefined))}>
+                  <select
+                    value={o.listenerId ?? ''}
+                    disabled={ro}
+                    onChange={(e) =>
+                      updOut(o.id, (x) => (x.listenerId = (e.target as HTMLSelectElement).value || undefined))
+                    }
+                  >
                     <option value="">—</option>
                     {people.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -440,10 +597,20 @@ export function OutputTable() {
                   </select>
                 </td>
                 <td style="text-align:center">
-                  <input type="checkbox" checked={o.stereo} disabled={ro} aria-label="Stereo" onChange={(e) => updOut(o.id, (x) => (x.stereo = (e.target as HTMLInputElement).checked))} />
+                  <input
+                    type="checkbox"
+                    checked={o.stereo}
+                    disabled={ro}
+                    aria-label="Stereo"
+                    onChange={(e) => updOut(o.id, (x) => (x.stereo = (e.target as HTMLInputElement).checked))}
+                  />
                 </td>
                 <td>
-                  <select value={o.patch.stageboxId} disabled={ro} onChange={(e) => updOut(o.id, (x) => (x.patch.stageboxId = (e.target as HTMLSelectElement).value))}>
+                  <select
+                    value={o.patch.stageboxId}
+                    disabled={ro}
+                    onChange={(e) => updOut(o.id, (x) => (x.patch.stageboxId = (e.target as HTMLSelectElement).value))}
+                  >
                     <option value="">—</option>
                     {scene.stageboxes.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -453,10 +620,20 @@ export function OutputTable() {
                   </select>
                 </td>
                 <td style="width:62px">
-                  <NumberInput value={o.patch.port} min={0} step={1} disabled={ro} onCommit={(v) => updOut(o.id, (x) => (x.patch.port = Math.round(v)))} />
+                  <NumberInput
+                    value={o.patch.port}
+                    min={0}
+                    step={1}
+                    disabled={ro}
+                    onCommit={(v) => updOut(o.id, (x) => (x.patch.port = Math.round(v)))}
+                  />
                 </td>
                 <td style="width:90px">
-                  <TextInput value={o.consoleOut} disabled={ro} onCommit={(v) => updOut(o.id, (x) => (x.consoleOut = v))} />
+                  <TextInput
+                    value={o.consoleOut}
+                    disabled={ro}
+                    onCommit={(v) => updOut(o.id, (x) => (x.consoleOut = v))}
+                  />
                 </td>
                 <td style="min-width:120px">
                   <TextInput value={o.notes} disabled={ro} onCommit={(v) => updOut(o.id, (x) => (x.notes = v))} />
@@ -497,7 +674,9 @@ export function ChannelsPage() {
   return (
     <div class="page" data-testid="page-channels">
       <h1 class="page-title">{t('tab.channels')}</h1>
-      <p class="muted small" style="margin-top:0">{t('ch.intro')}</p>
+      <p class="muted small" style="margin-top:0">
+        {t('ch.intro')}
+      </p>
       <div style="display:flex;flex-direction:column;min-height:300px">
         <ChannelTable />
       </div>

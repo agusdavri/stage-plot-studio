@@ -46,7 +46,10 @@ export function objectName(o: SceneObject, lang: Lang, project?: Project): strin
 }
 
 function norm(s: string): string {
-  return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
 }
 
 /** ricerca: tutte le parole devono comparire (nome it/en, id, modello, tag) */

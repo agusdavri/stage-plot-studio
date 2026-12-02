@@ -34,8 +34,9 @@ import { buildExampleProject, buildTemplate } from '../templates/projects';
 
 export function addLibraryItem(item: LibraryItem, x?: number, y?: number) {
   const s = store.scene;
-  const px = x ?? 0;
-  const py = y ?? s.stage.depth / 2;
+  let px = x ?? 0;
+  let py = y ?? s.stage.depth / 2;
+  if (x === undefined && y === undefined) [px, py] = freeSpot(px, py, item.w, item.d);
   let newId = '';
   store.commit(t('hist.add', { name: store.ui.lang === 'en' ? item.en : item.it }), (_p, sc) => {
     const r = addItem(sc, item, px, py, true);
@@ -45,6 +46,28 @@ export function addLibraryItem(item: LibraryItem, x?: number, y?: number) {
   if (store.ui.tab !== 'plan') store.setUI({ tab: 'plan' });
 }
 
+/** primo punto libero vicino a (x,y), a spirale su passi di griglia: evita di impilare oggetti aggiunti col clic */
+function freeSpot(x: number, y: number, w: number, d: number): [number, number] {
+  const objs = store.scene.objects.filter((o) => o.kind === 'item' && !o.type.startsWith('riser'));
+  const step = Math.max(0.5, store.scene.grid.size || 0.5);
+  const busy = (cx: number, cy: number) =>
+    objs.some((o) => Math.abs(o.x - cx) < (o.w + w) / 2 - 0.05 && Math.abs(o.y - cy) < (o.d + d) / 2 - 0.05);
+  if (!busy(x, y)) return [x, y];
+  for (let r = 1; r <= 12; r++)
+    for (let i = -r; i <= r; i++)
+      for (const [dx, dy] of [
+        [i, -r],
+        [i, r],
+        [-r, i],
+        [r, i],
+      ]) {
+        const cx = x + dx * step;
+        const cy = y + dy * step;
+        if (!busy(cx, cy)) return [cx, cy];
+      }
+  return [x, y];
+}
+
 export function selectedObjects(): SceneObject[] {
   const set = new Set(store.ui.selection);
   return store.scene.objects.filter((o) => set.has(o.id));
@@ -52,7 +75,11 @@ export function selectedObjects(): SceneObject[] {
 
 export function deleteSelection() {
   const s = store.scene;
-  const ids = new Set(selectedObjects().filter((o) => isObjectEditable(s, o)).map((o) => o.id));
+  const ids = new Set(
+    selectedObjects()
+      .filter((o) => isObjectEditable(s, o))
+      .map((o) => o.id),
+  );
   if (ids.size) {
     store.commit(t('hist.delete', { n: ids.size }), (_p, sc) => removeObjects(sc, ids, true));
     store.setUI({ selection: [], selectedChannels: [] });
@@ -111,10 +138,23 @@ export function paste() {
       sc.objects.push(c);
     }
     for (const ch of clip.channels)
-      sc.channels.push({ ...structuredClone(ch), id: uid('c'), objectId: idMap.get(ch.objectId!), patch: { stageboxId: '', port: 0 }, consoleInput: 0 });
+      sc.channels.push({
+        ...structuredClone(ch),
+        id: uid('c'),
+        objectId: idMap.get(ch.objectId!),
+        patch: { stageboxId: '', port: 0 },
+        consoleInput: 0,
+      });
   });
   // il prossimo incolla si sposta ancora
-  clipboard = { objects: clip.objects.map((o) => { const c = structuredClone(o); translateObject(c, off, off); return c; }), channels: clip.channels };
+  clipboard = {
+    objects: clip.objects.map((o) => {
+      const c = structuredClone(o);
+      translateObject(c, off, off);
+      return c;
+    }),
+    channels: clip.channels,
+  };
   store.select([...idMap.values()]);
 }
 
@@ -135,17 +175,28 @@ export function rotateSelection(deg: number) {
   const ids = new Set(store.ui.selection);
   if (!ids.size) return;
   store.commit(t('hist.rotate'), (_p, sc) => {
-    for (const o of sc.objects) if (ids.has(o.id) && isObjectEditable(sc, o)) o.rotation = (((o.rotation + deg) % 360) + 360) % 360;
+    for (const o of sc.objects)
+      if (ids.has(o.id) && isObjectEditable(sc, o)) o.rotation = (((o.rotation + deg) % 360) + 360) % 360;
   });
 }
 
 export function alignSelection(mode: AlignMode) {
   const ids = new Set(store.ui.selection);
-  store.commit(t('hist.align'), (_p, sc) => alignObjects(sc.objects.filter((o) => ids.has(o.id)), mode));
+  store.commit(t('hist.align'), (_p, sc) =>
+    alignObjects(
+      sc.objects.filter((o) => ids.has(o.id)),
+      mode,
+    ),
+  );
 }
 export function distributeSelection(axis: 'x' | 'y') {
   const ids = new Set(store.ui.selection);
-  store.commit(t('hist.distribute'), (_p, sc) => distributeObjects(sc.objects.filter((o) => ids.has(o.id)), axis));
+  store.commit(t('hist.distribute'), (_p, sc) =>
+    distributeObjects(
+      sc.objects.filter((o) => ids.has(o.id)),
+      axis,
+    ),
+  );
 }
 export function groupSelection() {
   const ids = new Set(store.ui.selection);
