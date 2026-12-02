@@ -216,7 +216,7 @@ export function PlanToolbar() {
       <span class="spacer" />
       {ui.view2d !== 'plan' && <span class="muted small hide-mobile">{t('view.elevationHint')}</span>}
       <button
-        class="btn sm icon ghost hide-mobile"
+        class="btn sm icon ghost"
         aria-pressed={ui.leftOpen}
         title={t('cmd.toggleLibrary')}
         aria-label={t('cmd.toggleLibrary')}
@@ -225,7 +225,7 @@ export function PlanToolbar() {
         <Icon name="panelLeft" size={15} />
       </button>
       <button
-        class="btn sm icon ghost hide-mobile"
+        class="btn sm icon ghost"
         aria-pressed={ui.bottomOpen}
         title={t('cmd.toggleBottom')}
         aria-label={t('cmd.toggleBottom')}
@@ -234,7 +234,7 @@ export function PlanToolbar() {
         <Icon name="panelBottom" size={15} />
       </button>
       <button
-        class="btn sm icon ghost hide-mobile"
+        class="btn sm icon ghost"
         aria-pressed={ui.rightOpen}
         title={t('cmd.toggleProps')}
         aria-label={t('cmd.toggleProps')}

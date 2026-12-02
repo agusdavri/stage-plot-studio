@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'preact/compat';
+import { currentIssues } from './issues';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { countBySeverity, runChecks } from '../calc/checks';
+import { countBySeverity } from '../calc/checks';
 import { LANGS, setLang, t } from '../i18n';
 import { createProject } from '../model/factory';
 import { store, useStore, type Tab } from '../state/store';
@@ -82,7 +83,9 @@ function PlanWorkspace() {
   const st = useStore();
   const ui = st.ui;
   return (
-    <div class={`main${ui.leftOpen && !ui.readOnly ? '' : ' no-left'}${ui.rightOpen ? '' : ' no-right'}`}>
+    <div
+      class={`main${ui.leftOpen && !ui.readOnly ? ' show-left' : ' no-left'}${ui.rightOpen ? ' show-right' : ' no-right'}`}
+    >
       <LibraryPanel />
       <section class="center">
         <PlanToolbar />
@@ -98,7 +101,7 @@ function TopBar() {
   const st = useStore();
   const p = st.project;
   const ui = st.ui;
-  const issues = countBySeverity(runChecks(p, st.scene));
+  const issues = countBySeverity(currentIssues());
   return (
     <header class="topbar">
       <div class="brand">

@@ -34,7 +34,7 @@ store.ui = {
   lang: prefs.lang,
   leftOpen: prefs.leftOpen && !narrow,
   rightOpen: prefs.rightOpen && !narrow,
-  bottomOpen: prefs.bottomOpen && window.innerHeight > 560,
+  bottomOpen: prefs.bottomOpen && window.innerHeight > 560 && window.innerWidth >= 640,
   bottomHeight: prefs.bottomHeight,
 };
 

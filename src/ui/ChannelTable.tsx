@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { currentIssues } from './issues';
 import { t } from '../i18n';
 import { LIBRARY, objectName } from '../library';
 import { CHANNEL_TEMPLATES } from '../library/channelTemplates';
@@ -6,7 +7,6 @@ import { CONSOLES, getConsole, truncateScribble } from '../model/consoles';
 import { createOutput } from '../model/factory';
 import { moveChannels } from '../model/ops';
 import { OutputKindSchema, type Channel, type Output, type OutputKind } from '../model/schema';
-import { runChecks } from '../calc/checks';
 import { store, useStore } from '../state/store';
 import { addChannel, applyChannelTemplate, deleteChannels, importChannels, runAutoPatch } from './commands';
 import { Dropdown, NumberInput, TextInput } from './controls';
@@ -52,7 +52,7 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
   const [overIdx, setOverIdx] = useState<number | null>(null);
   const con = getConsole(st.project.settings.consoleModel);
   const max = Math.min(st.project.settings.scribbleMax, con.scribble);
-  const issues = runChecks(st.project, scene);
+  const issues = currentIssues();
   const issueBy = new Map<string, string>();
   for (const i of issues)
     if (i.channelId && !issueBy.has(i.channelId) && i.severity !== 'info') issueBy.set(i.channelId, i.severity);

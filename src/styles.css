@@ -1546,3 +1546,15 @@ details summary {
   gap: 3px;
   align-items: start;
 }
+/* posizioni esplicite: nascondere un pannello non deve spostare l'area centrale */
+.main > .left {
+  grid-column: 1;
+}
+.main > .center {
+  grid-column: 2;
+  grid-row: 1;
+}
+.main > .right {
+  grid-column: 3;
+  grid-row: 1;
+}

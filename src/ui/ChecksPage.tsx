@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
-import { countBySeverity, runChecks, type Issue, type Severity } from '../calc/checks';
+import { currentIssues } from './issues';
+import { countBySeverity, type Issue, type Severity } from '../calc/checks';
 import { t } from '../i18n';
 import { store, useStore } from '../state/store';
 import { Icon } from './icons';
@@ -17,8 +18,8 @@ export function goToIssue(i: Issue) {
 }
 
 export function ChecksPage() {
-  const st = useStore();
-  const issues = runChecks(st.project, st.scene);
+  useStore();
+  const issues = currentIssues();
   const counts = countBySeverity(issues);
   const [filter, setFilter] = useState<Record<Severity, boolean>>({ error: true, warning: true, info: true });
   const shown = issues.filter((i) => filter[i.severity]);

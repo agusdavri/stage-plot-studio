@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { runChecks } from '../calc/checks';
+import { currentIssues } from './issues';
 import { t } from '../i18n';
 import { createStagebox } from '../model/factory';
 import { effectiveConsoleInput } from '../model/ops';
@@ -30,9 +30,7 @@ export function PatchPage() {
   const scene = st.scene;
   const ro = st.ui.readOnly;
   const [sel, setSel] = useState<Sel | null>(null);
-  const issues = runChecks(st.project, scene).filter((i) =>
-    /^(box|port|unpatched|console|outPort|tooMany)/.test(i.code),
-  );
+  const issues = currentIssues().filter((i) => /^(box|port|unpatched|console|outPort|tooMany)/.test(i.code));
 
   const addBox = () =>
     st.commit(t('hist.addStagebox'), (_p, sc) => {
