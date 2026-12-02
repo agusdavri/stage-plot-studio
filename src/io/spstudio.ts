@@ -2,6 +2,7 @@ import { gunzipSync, gzipSync, strFromU8, strToU8, deflateSync, inflateSync } fr
 import { parseProject, ProjectFormatError } from '../model/migrate';
 import type { Project } from '../model/schema';
 import { projectToXml, xmlToProject } from './xml';
+import { extractProjectFromHtml } from './htmlExtract';
 
 export const EXT = '.spstudio';
 export const MIME = 'application/x-spstudio';
@@ -38,7 +39,10 @@ export function decodeAny(bytes: Uint8Array): Project {
 export function decodeText(text: string): Project {
   const s = text.replace(/^\uFEFF/, '').trimStart();
   let raw: unknown;
-  if (s.startsWith('<')) {
+  if (/^<!doctype html|^<html/i.test(s)) {
+    raw = extractProjectFromHtml(s);
+    if (!raw) throw new ProjectFormatError('Il file HTML non contiene un progetto Stage Plot Studio.');
+  } else if (s.startsWith('<')) {
     try {
       raw = xmlToProject(s);
     } catch (e) {
