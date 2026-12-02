@@ -1,0 +1,40 @@
+{
+  "name": "stage-plot-studio",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Stage plot, input list e schede tecniche per eventi dal vivo",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "lint": "eslint src tests",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "jspdf": "^4.2.1",
+    "preact": "^10.29.8",
+    "svg2pdf.js": "^2.9.0",
+    "three": "^0.187.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.63.0",
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^22.20.7",
+    "@types/three": "^0.187.0",
+    "eslint": "^10.16.0",
+    "fake-indexeddb": "^6.2.8",
+    "jsdom": "^31.0.1",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  }
+}
