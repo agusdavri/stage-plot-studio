@@ -932,4 +932,5 @@ export const it = {
   'v3d.deleteView': 'Elimina vista',
   'menu.context': 'Azioni sulla selezione',
   'key.delete': 'Canc',
+  'pwa.updated': 'È disponibile una nuova versione: ricarica la pagina per usarla.',
 } as const;

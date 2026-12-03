@@ -106,5 +106,16 @@ loadLang(prefs.lang).finally(() => {
   });
 });
 
+// app installabile e utilizzabile offline (solo nel build, non in sviluppo)
+if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) store.toast(t('pwa.updated'), 'info', 8000);
+  });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('service worker', e));
+  });
+}
+
 // hook di test/debug (nessun dato sensibile: solo lo stato dell'editor)
 (window as unknown as { __sps: typeof store }).__sps = store;

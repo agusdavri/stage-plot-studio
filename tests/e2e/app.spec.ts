@@ -290,3 +290,17 @@ test('tablet: pizzico a due dita per lo zoom e dito su spazio vuoto per spostare
   await touch('pointerup', 1, 680, 150);
   expect(await pan()).toBeCloseTo(p0 + 80, 0);
 });
+
+test("offline: dopo la prima visita l'app si apre senza rete, 3D compreso", async ({ page, context }) => {
+  await page.goto('./');
+  await page.getByTestId('welcome-example').click();
+  // il service worker controlla la pagina solo dopo aver salvato tutti i file in cache
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await page.waitForTimeout(1500); // salvataggio automatico del progetto
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByTestId('project-title')).toHaveValue(/Tour estivo/);
+  await page.getByTestId('tab-3d').click();
+  await expect(page.getByTestId('canvas-3d')).toBeVisible({ timeout: 20_000 });
+  await context.setOffline(false);
+});

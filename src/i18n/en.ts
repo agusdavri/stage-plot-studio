@@ -894,4 +894,5 @@ export const en: Dict = {
   'v3d.deleteView': 'Delete view',
   'menu.context': 'Selection actions',
   'key.delete': 'Del',
+  'pwa.updated': 'A new version is available: reload the page to use it.',
 };
