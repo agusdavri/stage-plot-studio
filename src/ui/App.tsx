@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'preact/compat';
 import { currentIssues } from './issues';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { countBySeverity } from '../calc/checks';
-import { LANGS, setLang, t } from '../i18n';
+import { LANGS, onLangLoaded, setLang, t } from '../i18n';
 import { createProject } from '../model/factory';
 import { store, useStore, type Tab } from '../state/store';
 import { CalcPage } from './CalcPage';
@@ -408,6 +408,8 @@ export function App() {
   const [drop, setDrop] = useState(false);
 
   useEffect(() => installKeyboard(), []);
+  const [, setDictTick] = useState(0);
+  useEffect(() => onLangLoaded(() => setDictTick((n) => n + 1)), []);
   useEffect(() => {
     document.documentElement.dataset.theme = ui.theme;
     document.documentElement.lang = ui.lang;

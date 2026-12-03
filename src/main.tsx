@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import './styles.css';
-import { setLang, t } from './i18n';
+import { loadLang, setLang, t } from './i18n';
 import { decodeShare } from './io/spstudio';
 import { addVersion, lastProjectId, loadPrefs, loadProject, saveProject, savePrefs } from './state/persist';
 import { store } from './state/store';
@@ -97,10 +97,13 @@ async function boot() {
   store.setUI({ dialog: 'welcome' });
 }
 
-render(<App />, document.getElementById('app')!);
-boot().catch((e) => {
-  console.error(e);
-  store.toast(t('err.boot'), 'error');
+// la lingua salvata è pronta prima del primo disegno (niente lampo in italiano)
+loadLang(prefs.lang).finally(() => {
+  render(<App />, document.getElementById('app')!);
+  boot().catch((e) => {
+    console.error(e);
+    store.toast(t('err.boot'), 'error');
+  });
 });
 
 // hook di test/debug (nessun dato sensibile: solo lo stato dell'editor)
