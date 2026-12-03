@@ -9,6 +9,7 @@ import {
   objectBounds,
   objectFromItem,
   snap,
+  supportHeight,
   translateObject,
 } from '../model/ops';
 import type { Point, SceneObject } from '../model/schema';
@@ -28,7 +29,9 @@ import {
 import { store, useStore } from '../state/store';
 import { addLibraryItem } from './commands';
 import { ContextMenu, type MenuState } from './ContextMenu';
+import { IconButton } from './controls';
 import { Icon } from './icons';
+import { ItemIcon } from './LibraryPanel';
 
 const HANDLE_PX = 8;
 const symbolCache = new Map<string, string>();
@@ -52,7 +55,8 @@ type Drag =
   | { kind: 'marquee'; start: Point; cur: Point; additive: boolean }
   | { kind: 'pan'; sx: number; sy: number; px: number; py: number }
   | { kind: 'measure'; start: Point; cur: Point }
-  | { kind: 'create'; tool: 'arrow' | 'dimension' | 'callout'; start: Point; cur: Point };
+  | { kind: 'create'; tool: 'arrow' | 'dimension' | 'callout'; start: Point; cur: Point }
+  | { kind: 'elev'; start: Point; id: string; x: number; y: number; z: number };
 
 interface Guide {
   x1: number;
@@ -91,8 +95,17 @@ export function Canvas2D() {
   }, []);
 
   const fit = () => {
-    const b = sceneBounds(scene);
-    const m = 1.2;
+    let b = sceneBounds(scene);
+    // viste frontale e laterale: inquadra il loro disegno, non la pianta
+    const vb =
+      ui.view2d !== 'plan'
+        ? elevation?.svg
+            .match(/viewBox="([^"]+)"/)?.[1]
+            .split(' ')
+            .map(Number)
+        : null;
+    if (vb && vb.length === 4) b = { ...b, minX: vb[0], minY: vb[1], maxX: vb[0] + vb[2], maxY: vb[1] + vb[3] };
+    const m = ui.view2d !== 'plan' ? 0.2 : 1.2;
     const w = b.maxX - b.minX + 2 * m;
     const h = b.maxY - b.minY + 2 * m;
     const z = Math.max(5, Math.min(400, Math.min((size.w - 30) / w, (size.h - 30) / h)));
@@ -136,6 +149,30 @@ export function Canvas2D() {
     return { x: (e.clientX - r.left - ui.panX) / zoom, y: (e.clientY - r.top - ui.panY) / zoom };
   };
   const snapOn = (e?: { altKey: boolean }) => scene.grid.snap && !e?.altKey;
+
+  /** rettangoli degli oggetti nelle viste frontale/laterale (stesse regole del disegno) */
+  const elevBoxes = (view: 'front' | 'side') =>
+    scene.objects
+      .filter((o) => o.kind === 'item' && isObjectVisible(scene, o) && resolveItem(o.type, project)?.shape !== 'zone')
+      .sort((a, b) => (view === 'front' ? a.y - b.y : b.x - a.x))
+      .map((o) => {
+        const b = objectBounds(o);
+        const base = scene.stage.height + supportHeight(scene, o) + o.z;
+        const [a0, a1] = view === 'front' ? [b.minX, b.maxX] : [b.minY, b.maxY];
+        const w = Math.max(a1 - a0, 0.2);
+        const cx = (a0 + a1) / 2;
+        return { o, x0: cx - w / 2, x1: cx + w / 2, y0: -(base + Math.max(o.h, 0.05)), y1: -base };
+      });
+  /** oggetto più vicino all'osservatore sotto il punto (disegnato per ultimo) */
+  const elevHit = (p: Point) => {
+    if (ui.view2d === 'plan') return null;
+    const boxes = elevBoxes(ui.view2d);
+    for (let i = boxes.length - 1; i >= 0; i--) {
+      const b = boxes[i];
+      if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return b.o;
+    }
+    return null;
+  };
   const g = scene.grid.size;
 
   // ---------------------------------------------------- render data
@@ -205,10 +242,53 @@ export function Canvas2D() {
     setDrag({ kind: 'move', start: toWorld(e), primary: o.id, snaps });
   }
 
+  /** pizzico a due dita: zoom attorno al punto medio e spostamento */
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; mx: number; my: number; zoom: number; panX: number; panY: number } | null>(null);
+  const pinchInfo = () => {
+    const [a, b] = [...touches.current.values()];
+    const r = svgRef.current!.getBoundingClientRect();
+    return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top };
+  };
+  function touchDown(e: PointerEvent): boolean {
+    if (e.pointerType !== 'touch') return false;
+    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.current.size !== 2) return false;
+    // il secondo dito annulla ciò che il primo aveva iniziato
+    if (store.inGesture) store.cancelGesture();
+    setDrag(null);
+    pinch.current = { ...pinchInfo(), zoom, panX: ui.panX, panY: ui.panY };
+    return true;
+  }
+  function touchMove(e: PointerEvent): boolean {
+    if (e.pointerType !== 'touch' || !touches.current.has(e.pointerId)) return false;
+    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const st = pinch.current;
+    if (!st || touches.current.size < 2) return false;
+    const { d, mx, my } = pinchInfo();
+    const nz = Math.max(4, Math.min(600, (st.zoom * d) / st.d));
+    const wx = (st.mx - st.panX) / st.zoom;
+    const wy = (st.my - st.panY) / st.zoom;
+    store.setUI({ zoom: nz, panX: mx - wx * nz, panY: my - wy * nz });
+    return true;
+  }
+  function touchUp(e: PointerEvent): boolean {
+    if (e.pointerType !== 'touch') return false;
+    touches.current.delete(e.pointerId);
+    if (!pinch.current) return false;
+    if (touches.current.size < 2) pinch.current = null;
+    return true;
+  }
+
   function onPointerDown(e: PointerEvent) {
     if (e.button === 2) return;
-    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    try {
+      (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    } catch {
+      // puntatore non più attivo (es. dito già sollevato): nessuna cattura
+    }
     setMenu(null);
+    if (touchDown(e)) return;
     const p = toWorld(e);
     const handle = (e.target as Element).closest?.('[data-handle]');
     if ((e.button === 1 || spaceDown || ui.tool === 'pan') && !handle) {
@@ -216,6 +296,15 @@ export function Canvas2D() {
       return;
     }
     if (ui.view2d !== 'plan') {
+      // nelle viste frontale e laterale si sposta un oggetto in larghezza (o profondità) e in altezza
+      const o = !readOnly && ui.tool === 'select' ? elevHit(p) : null;
+      if (o && isObjectEditable(scene, o)) {
+        store.select([o.id]);
+        store.beginGesture();
+        setDrag({ kind: 'elev', start: p, id: o.id, x: o.x, y: o.y, z: o.z });
+        return;
+      }
+      if (o) store.select([o.id]);
       setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, px: ui.panX, py: ui.panY });
       return;
     }
@@ -276,6 +365,11 @@ export function Canvas2D() {
       startMove(e, o);
       return;
     }
+    // col dito, trascinare su uno spazio vuoto sposta la vista invece di selezionare
+    if (e.pointerType === 'touch') {
+      setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, px: ui.panX, py: ui.panY });
+      return;
+    }
     setDrag({ kind: 'marquee', start: p, cur: p, additive: e.shiftKey });
   }
 
@@ -330,6 +424,7 @@ export function Canvas2D() {
   }
 
   function onPointerMove(e: PointerEvent) {
+    if (touchMove(e)) return;
     const p = toWorld(e);
     setHover(p);
     if (!drag) return;
@@ -394,6 +489,28 @@ export function Canvas2D() {
         });
         break;
       }
+      case 'elev': {
+        const front = ui.view2d === 'front';
+        let dh = p.x - drag.start.x;
+        let dz = -(p.y - drag.start.y);
+        // Maiusc: un solo asse, quello del movimento più ampio
+        if (e.shiftKey) {
+          if (Math.abs(dh) > Math.abs(dz)) dz = 0;
+          else dh = 0;
+        }
+        const h0 = front ? drag.x : drag.y;
+        const nh = snapOn(e) ? snap(h0 + dh, g) : h0 + dh;
+        const nz = Math.max(0, snapOn(e) ? snap(drag.z + dz, 0.05) : drag.z + dz);
+        store.gesture((_p, sc) => {
+          const o = sc.objects.find((x) => x.id === drag.id);
+          if (!o) return;
+          o.x = drag.x;
+          o.y = drag.y;
+          translateObject(o, front ? nh - drag.x : 0, front ? 0 : nh - drag.y);
+          o.z = Math.round(nz * 1000) / 1000;
+        });
+        break;
+      }
       case 'resize': {
         const r = (drag.rot * Math.PI) / 180;
         const vx = (p.x - drag.anchor.x) * Math.cos(r) + (p.y - drag.anchor.y) * Math.sin(r);
@@ -437,9 +554,11 @@ export function Canvas2D() {
   }
 
   function onPointerUp(e: PointerEvent) {
+    if (touchUp(e)) return;
     if (!drag) return;
     switch (drag.kind) {
       case 'move':
+      case 'elev':
         store.endGesture(t('hist.move'));
         break;
       case 'resize':
@@ -763,7 +882,7 @@ export function Canvas2D() {
           <line y1={sy} y2={sy} x1={Math.abs(y % 1) < 1e-6 ? 10 : 15} x2={22} stroke="currentColor" stroke-width="1" />
           {Math.abs(y % (step * 2)) < 1e-6 && (
             <text x={2} y={sy - 2} fill="currentColor" font-size="9">
-              {fmtNum(y, 1)}
+              {fmtNum(ui.view2d === 'plan' ? y : -y || 0, 1)}
             </text>
           )}
         </g>,
@@ -781,7 +900,7 @@ export function Canvas2D() {
             {ticksY}
           </svg>
         </div>
-        <div class="ruler-corner" title="m" />
+        <div class="ruler-corner" aria-hidden="true" />
       </>
     );
   };
@@ -799,11 +918,8 @@ export function Canvas2D() {
           ? t('hint.text')
           : ui.tool === 'arrow' || ui.tool === 'dimension' || ui.tool === 'callout'
             ? t('hint.drawLine')
-            : visible.length === 0 && ui.view2d === 'plan' && !readOnly
-              ? t('hint.empty')
-              : ui.view2d !== 'plan'
-                ? t('hint.elevation')
-                : '';
+            : '';
+  const showEmpty = scene.objects.length === 0 && ui.view2d === 'plan' && !readOnly && ui.tool === 'select';
 
   return (
     <div
@@ -821,6 +937,7 @@ export function Canvas2D() {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
         onPointerLeave={() => setHover(null)}
         onContextMenu={onContextMenu}
         onDblClick={(e) => {
@@ -954,41 +1071,57 @@ export function Canvas2D() {
             </>
           ) : (
             elevation && (
-              <g
-                dangerouslySetInnerHTML={{ __html: elevation.svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '') }}
-              />
+              <>
+                <g
+                  dangerouslySetInnerHTML={{ __html: elevation.svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '') }}
+                />
+                {elevBoxes(ui.view2d)
+                  .filter((b) => ui.selection.includes(b.o.id))
+                  .map((b) => (
+                    <g key={b.o.id} class="elev-sel" data-testid="elev-selection">
+                      <rect
+                        x={b.x0}
+                        y={b.y0}
+                        width={b.x1 - b.x0}
+                        height={b.y1 - b.y0}
+                        fill="none"
+                        stroke="var(--accent)"
+                        stroke-width={1.5 / zoom}
+                        stroke-dasharray={`${5 / zoom} ${3 / zoom}`}
+                      />
+                      <text
+                        x={b.x1 + 6 / zoom}
+                        y={b.y0 + 12 / zoom}
+                        font-size={11 / zoom}
+                        fill="var(--accent-text)"
+                        font-family="var(--mono)"
+                      >
+                        {`z ${fmtNum(b.o.z, 2)} m`}
+                      </text>
+                    </g>
+                  ))}
+              </>
             )
           )}
         </g>
       </svg>
       {rulers()}
-      {hint && <div class="canvas-hint">{hint}</div>}
+      {hint && (
+        <div class="canvas-hint" role="status">
+          {hint}
+        </div>
+      )}
+      {showEmpty && <PlanEmpty />}
       <div class="zoom-ctl">
-        <button
-          class="btn sm icon ghost"
-          title={t('cmd.zoomOut')}
-          aria-label={t('cmd.zoomOut')}
-          onClick={() => zoomBy(1 / 1.25)}
-        >
-          <Icon name="zoomOut" />
-        </button>
-        <span class="mono small" style="min-width:44px;text-align:center">
+        <IconButton icon="zoomOut" label={t('cmd.zoomOut')} kbd="−" onClick={() => zoomBy(1 / 1.25)} />
+        <span class="zoom-val" aria-label={t('cmd.zoomLevel')}>
           {Math.round(zoom)} px/m
         </span>
-        <button
-          class="btn sm icon ghost"
-          title={t('cmd.zoomIn')}
-          aria-label={t('cmd.zoomIn')}
-          onClick={() => zoomBy(1.25)}
-        >
-          <Icon name="zoomIn" />
-        </button>
-        <button class="btn sm icon ghost" title={t('cmd.fit')} aria-label={t('cmd.fit')} onClick={fit}>
-          <Icon name="fit" />
-        </button>
+        <IconButton icon="zoomIn" label={t('cmd.zoomIn')} kbd="+" onClick={() => zoomBy(1.25)} />
+        <IconButton icon="fit" label={t('cmd.fit')} kbd="0" onClick={fit} />
       </div>
       {hover && ui.view2d === 'plan' && (
-        <div style="position:absolute;left:30px;bottom:8px" class="mono small muted" data-testid="cursor-pos">
+        <div class="cursor-pos" data-testid="cursor-pos">
           x {fmtNum(hover.x, 2)} · y {fmtNum(hover.y, 2)} m
         </div>
       )}
@@ -1008,4 +1141,38 @@ export function Canvas2D() {
 
 export function objectTitle(o: SceneObject): string {
   return objectName(o, store.ui.lang, store.project);
+}
+
+const EMPTY_SUGGEST = ['drumkit-5', 'vox-lead', 'wedge-12'];
+
+/** pianta vuota: cosa fare e tre elementi da aggiungere con un clic (non blocca la pianta) */
+function PlanEmpty() {
+  const st = useStore();
+  const lang = st.ui.lang;
+  const items = EMPTY_SUGGEST.map((id) => getItem(id)).filter((x) => !!x);
+  return (
+    <div class="plan-empty" data-testid="plan-empty">
+      <div class="card">
+        <Icon name="stage" size={28} class="muted" />
+        <h3>{t('empty.plan.title')}</h3>
+        <p class="secondary small">{t('empty.plan.text')}</p>
+        <div class="suggest">
+          {items.map((it) => (
+            <button key={it!.id} onClick={() => addLibraryItem(it!)} data-testid={`suggest-${it!.id}`}>
+              <ItemIcon item={it!} size={36} />
+              <span>{lang === 'en' ? it!.en : it!.it}</span>
+            </button>
+          ))}
+        </div>
+        <div class="foot">
+          {!st.ui.leftOpen && (
+            <button class="btn sm" onClick={() => store.setUI({ leftOpen: true })}>
+              <Icon name="panelLeft" /> {t('cmd.showLibrary')}
+            </button>
+          )}
+          <span>{t('empty.plan.foot')}</span>
+        </div>
+      </div>
+    </div>
+  );
 }

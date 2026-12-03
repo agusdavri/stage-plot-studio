@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'preact/compat';
 import { currentIssues } from './issues';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { countBySeverity } from '../calc/checks';
-import { LANGS, setLang, t } from '../i18n';
+import { LANGS, onLangLoaded, setLang, t } from '../i18n';
 import { createProject } from '../model/factory';
 import { store, useStore, type Tab } from '../state/store';
 import { CalcPage } from './CalcPage';
@@ -20,7 +20,7 @@ import {
   togglePresentation,
 } from './commands';
 import { Dialogs } from './Dialogs';
-import { Dropdown, TextInput } from './controls';
+import { Dropdown, IconButton, TextInput } from './controls';
 import { ExportPage } from './ExportPage';
 import { Icon, Logo } from './icons';
 import { installKeyboard } from './keyboard';
@@ -31,22 +31,94 @@ import { PlanToolbar } from './PlanToolbar';
 import { ProjectPage } from './ProjectPage';
 import { PropertiesPanel } from './PropertiesPanel';
 import { RiderPage } from './RiderPage';
-import { Tour } from './Tour';
+import { TooltipLayer } from './tooltip';
 
 const View3D = lazy(() => import('./View3D'));
 
-const TABS: { id: Tab; icon: string }[] = [
-  { id: 'plan', icon: 'plan' },
-  { id: '3d', icon: 'cube' },
-  { id: 'channels', icon: 'list' },
-  { id: 'patch', icon: 'link' },
-  { id: 'monitor', icon: 'sun' },
-  { id: 'project', icon: 'file' },
-  { id: 'rider', icon: 'folder' },
-  { id: 'calc', icon: 'ruler' },
-  { id: 'checks', icon: 'alert' },
-  { id: 'export', icon: 'download' },
+type NavItem = { id: Tab; icon: string; kbd: string };
+/** sezioni raggruppate per fase di lavoro: disegno, audio, documento, strumenti */
+const NAV: { group: string; items: NavItem[] }[] = [
+  {
+    group: 'nav.draw',
+    items: [
+      { id: 'plan', icon: 'plan', kbd: '1' },
+      { id: '3d', icon: 'cube', kbd: '2' },
+    ],
+  },
+  {
+    group: 'nav.audio',
+    items: [
+      { id: 'channels', icon: 'channels', kbd: '3' },
+      { id: 'patch', icon: 'patch', kbd: '4' },
+      { id: 'monitor', icon: 'monitor', kbd: '5' },
+    ],
+  },
+  {
+    group: 'nav.doc',
+    items: [
+      { id: 'project', icon: 'project', kbd: '6' },
+      { id: 'rider', icon: 'rider', kbd: '7' },
+      { id: 'checks', icon: 'checks', kbd: '9' },
+    ],
+  },
+  { group: 'nav.tools', items: [{ id: 'calc', icon: 'calc', kbd: '8' }] },
 ];
+
+function NavTabs({ mobile }: { mobile?: boolean }) {
+  const st = useStore();
+  const ui = st.ui;
+  const issues = countBySeverity(currentIssues());
+  return (
+    <nav
+      class={mobile ? 'bottom-nav' : 'tabs'}
+      role="tablist"
+      aria-label={t('a11y.tabs')}
+      data-testid={mobile ? 'bottom-nav' : undefined}
+    >
+      {NAV.map((g) => (
+        <div class="tab-group" role="group" aria-label={t(g.group)} key={g.group}>
+          {g.items.map((tb) => (
+            <button
+              key={tb.id}
+              role="tab"
+              class="tab"
+              aria-selected={ui.tab === tb.id}
+              onClick={() => store.setUI({ tab: tb.id })}
+              data-testid={mobile ? `mtab-${tb.id}` : `tab-${tb.id}`}
+              data-tip={mobile ? undefined : t(`tab.${tb.id}`)}
+              data-kbd={mobile ? undefined : `Alt+${tb.kbd}`}
+            >
+              <Icon name={tb.icon} size={mobile ? 20 : 16} />
+              <span class="tab-label">{t(`tab.${tb.id}`)}</span>
+              {tb.id === 'checks' && (issues.error > 0 || issues.warning > 0) && (
+                <span
+                  class={`badge ${issues.error ? 'error' : 'warning'}`}
+                  aria-label={t('checks.badge', { n: issues.error || issues.warning })}
+                >
+                  {issues.error || issues.warning}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      ))}
+      {mobile && (
+        <div class="tab-group">
+          <button
+            role="tab"
+            class="tab"
+            aria-selected={ui.tab === 'export'}
+            onClick={() => store.setUI({ tab: 'export' })}
+            data-testid="mtab-export"
+          >
+            <Icon name="download" size={20} />
+            <span class="tab-label">{t('tab.export')}</span>
+          </button>
+        </div>
+      )}
+    </nav>
+  );
+}
 
 function BottomPanel() {
   const st = useStore();
@@ -66,7 +138,7 @@ function BottomPanel() {
   };
   if (!st.ui.bottomOpen) return null;
   return (
-    <div class="bottom" style={{ height: st.ui.bottomHeight }} ref={ref} data-tour="channels">
+    <div class="bottom" style={{ height: st.ui.bottomHeight }} ref={ref}>
       <div
         class="resizer"
         onPointerDown={startDrag}
@@ -97,174 +169,174 @@ function PlanWorkspace() {
   );
 }
 
+function MoreMenu() {
+  const st = useStore();
+  const ui = st.ui;
+  return (
+    <Dropdown icon="menu" title={t('menu.more')} right testid="file-menu">
+      {(close) => (
+        <>
+          <div class="menu-label">{t('menu.project')}</div>
+          <button onClick={() => (close(), store.setUI({ dialog: 'welcome' }))}>
+            <Icon name="filePlus" /> {t('cmd.new')}
+          </button>
+          <button onClick={() => (close(), openFileDialog())} data-testid="menu-open">
+            <Icon name="folder" /> {t('cmd.open')} <kbd>Ctrl+O</kbd>
+          </button>
+          <button onClick={() => (close(), saveSpstudio())} data-testid="menu-save">
+            <Icon name="save" /> {t('cmd.save')} <kbd>Ctrl+S</kbd>
+          </button>
+          <button onClick={() => (close(), store.setUI({ dialog: 'projects' }))} data-testid="menu-projects">
+            <Icon name="file" /> {t('cmd.projects')}
+          </button>
+          <button onClick={() => (close(), store.setUI({ dialog: 'templates' }))}>
+            <Icon name="fileText" /> {t('cmd.templates')}
+          </button>
+          <button onClick={() => (close(), store.setUI({ dialog: 'versions' }))}>
+            <Icon name="history" /> {t('cmd.versions')}
+          </button>
+          <hr />
+          <div class="menu-label">{t('menu.share')}</div>
+          <button onClick={() => (close(), store.setUI({ dialog: 'share' }))}>
+            <Icon name="share" /> {t('cmd.share')}
+          </button>
+          <button onClick={() => (close(), togglePresentation())}>
+            <Icon name="presentation" /> {t('cmd.presentation')} <kbd>P</kbd>
+          </button>
+          <button onClick={() => (close(), store.setUI({ readOnly: !ui.readOnly }))}>
+            <Icon name={ui.readOnly ? 'unlock' : 'lock'} /> {ui.readOnly ? t('ro.makeEditable') : t('ro.enable')}
+          </button>
+          <hr />
+          <div class="menu-label">{t('menu.view')}</div>
+          <button
+            onClick={() => (close(), store.setUI({ theme: ui.theme === 'dark' ? 'light' : 'dark' }))}
+            data-testid="theme-toggle"
+          >
+            <Icon name={ui.theme === 'dark' ? 'sun' : 'moon'} />{' '}
+            {ui.theme === 'dark' ? t('cmd.themeLight') : t('cmd.themeDark')}
+          </button>
+          <label class="menu-row">
+            <Icon name="globe" />
+            <span>{t('cmd.lang')}</span>
+            <select
+              class="sm"
+              value={ui.lang}
+              onChange={(e) => store.setUI({ lang: (e.target as HTMLSelectElement).value as 'it' })}
+              data-testid="lang-select"
+            >
+              {LANGS.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <hr />
+          <div class="menu-label">{t('menu.help')}</div>
+          <button onClick={() => (close(), store.setUI({ dialog: 'shortcuts' }))}>
+            <Icon name="keyboard" /> {t('cmd.shortcuts')} <kbd>?</kbd>
+          </button>
+          <button
+            onClick={() => (
+              close(),
+              window.open('https://github.com/agusdavri/stage-plot-studio#readme', '_blank', 'noopener')
+            )}
+          >
+            <Icon name="external" /> {t('cmd.guide')}
+          </button>
+          <button onClick={() => (close(), store.setUI({ dialog: 'about' }))}>
+            <Icon name="info" /> {t('cmd.about')}
+          </button>
+        </>
+      )}
+    </Dropdown>
+  );
+}
+
 function TopBar() {
   const st = useStore();
   const p = st.project;
   const ui = st.ui;
-  const issues = countBySeverity(currentIssues());
   return (
     <header class="topbar">
       <div class="brand">
         <Logo />
-        <span class="hide-mobile">Stage Plot Studio</span>
+        <span class="brand-name">Stage Plot Studio</span>
       </div>
-      <TextInput
-        class="title-input hide-mobile"
-        value={p.meta.title}
-        disabled={ui.readOnly}
-        ariaLabel={t('meta.title')}
-        onCommit={(v) => store.commit(t('hist.editProject'), (d) => (d.meta.title = v))}
-        testid="project-title"
-      />
-      <select
-        aria-label={t('scene.select')}
-        title={t('scene.select')}
-        value={p.activeSceneId}
-        data-testid="scene-select"
-        onChange={(e) => {
-          const v = (e.target as HTMLSelectElement).value;
-          if (v === '__new') addScene();
-          else switchScene(v);
-        }}
-      >
-        {p.scenes.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.name}
-          </option>
-        ))}
-        {!ui.readOnly && <option value="__new">+ {t('meta.addScene')}</option>}
-      </select>
+      <div class="topbar-doc">
+        <TextInput
+          class="title-input"
+          value={p.meta.title}
+          disabled={ui.readOnly}
+          ariaLabel={t('meta.title')}
+          placeholder={t('meta.titlePh')}
+          onCommit={(v) => store.commit(t('hist.editProject'), (d) => (d.meta.title = v))}
+          testid="project-title"
+        />
+        <span class="crumb-sep hide-mobile" aria-hidden="true">
+          /
+        </span>
+        <select
+          class="scene-select"
+          aria-label={t('scene.select')}
+          data-tip={t('scene.select')}
+          value={p.activeSceneId}
+          data-testid="scene-select"
+          onChange={(e) => {
+            const v = (e.target as HTMLSelectElement).value;
+            if (v === '__new') addScene();
+            else switchScene(v);
+          }}
+        >
+          {p.scenes.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+          {!ui.readOnly && <option value="__new">+ {t('meta.addScene')}</option>}
+        </select>
+      </div>
       {ui.readOnly && <span class="readonly-banner">{t('ro.badge')}</span>}
-      <nav class="tabs" role="tablist" aria-label={t('a11y.tabs')} data-tour="tabs">
-        {TABS.map((tb) => (
-          <button
-            key={tb.id}
-            role="tab"
-            class="tab"
-            aria-selected={ui.tab === tb.id}
-            onClick={() => store.setUI({ tab: tb.id })}
-            data-testid={`tab-${tb.id}`}
-          >
-            <Icon name={tb.icon} size={15} />
-            <span class="tab-label">{t(`tab.${tb.id}`)}</span>
-            {tb.id === 'checks' && (issues.error > 0 || issues.warning > 0) && (
-              <span class={`badge ${issues.error ? 'error' : 'warning'}`}>{issues.error || issues.warning}</span>
-            )}
-          </button>
-        ))}
-      </nav>
-      <div class="btn-group hide-mobile">
-        <button
-          class="btn sm icon ghost"
+      <NavTabs />
+      <div class="topbar-actions">
+        <IconButton
+          icon="undo"
+          label={st.canUndo ? `${t('cmd.undo')}: ${st.undoLabel}` : t('cmd.undo')}
+          kbd="Ctrl+Z"
           disabled={!st.canUndo || ui.readOnly}
-          title={`${t('cmd.undo')} ${st.undoLabel} (Ctrl+Z)`}
-          aria-label={t('cmd.undo')}
           onClick={() => store.undo()}
-          data-testid="undo"
-        >
-          <Icon name="undo" />
-        </button>
-        <button
-          class="btn sm icon ghost"
+          testid="undo"
+          class="hide-mobile"
+        />
+        <IconButton
+          icon="redo"
+          label={st.canRedo ? `${t('cmd.redo')}: ${st.redoLabel}` : t('cmd.redo')}
+          kbd="Ctrl+Shift+Z"
           disabled={!st.canRedo || ui.readOnly}
-          title={`${t('cmd.redo')} ${st.redoLabel} (Ctrl+Shift+Z)`}
-          aria-label={t('cmd.redo')}
           onClick={() => store.redo()}
-          data-testid="redo"
+          testid="redo"
+          class="hide-mobile"
+        />
+        <IconButton
+          icon="search"
+          label={t('cmd.palette')}
+          kbd="Ctrl+K"
+          onClick={() => store.setUI({ dialog: 'palette' })}
+          testid="open-palette"
+        />
+        <button
+          class={`btn sm ${ui.tab === 'export' ? 'active' : 'primary'} hide-mobile`}
+          aria-current={ui.tab === 'export' ? 'page' : undefined}
+          onClick={() => store.setUI({ tab: 'export' })}
+          data-tip={t('export.ctaTip')}
+          data-kbd="Alt+0"
+          data-testid="tab-export"
         >
-          <Icon name="redo" />
+          <Icon name="download" />
+          {t('tab.export')}
         </button>
+        <MoreMenu />
       </div>
-      <Dropdown icon="menu" title={t('menu.file')} right testid="file-menu">
-        {(close) => (
-          <>
-            <button onClick={() => (close(), store.setUI({ dialog: 'welcome' }))}>
-              <Icon name="plus" size={14} /> {t('cmd.new')}
-            </button>
-            <button onClick={() => (close(), openFileDialog())} data-testid="menu-open">
-              <Icon name="folder" size={14} /> {t('cmd.open')} <kbd>Ctrl+O</kbd>
-            </button>
-            <button onClick={() => (close(), saveSpstudio())} data-testid="menu-save">
-              <Icon name="save" size={14} /> {t('cmd.save')} <kbd>Ctrl+S</kbd>
-            </button>
-            <button onClick={() => (close(), store.setUI({ dialog: 'projects' }))} data-testid="menu-projects">
-              <Icon name="file" size={14} /> {t('cmd.projects')}
-            </button>
-            <button onClick={() => (close(), store.setUI({ dialog: 'templates' }))}>
-              <Icon name="file" size={14} /> {t('cmd.templates')}
-            </button>
-            <button onClick={() => (close(), store.setUI({ dialog: 'versions' }))}>
-              <Icon name="history" size={14} /> {t('cmd.versions')}
-            </button>
-            <hr />
-            <button onClick={() => (close(), store.setUI({ dialog: 'share' }))}>
-              <Icon name="share" size={14} /> {t('cmd.share')}
-            </button>
-            <button onClick={() => (close(), store.setUI({ tab: 'export' }))}>
-              <Icon name="download" size={14} /> {t('tab.export')}
-            </button>
-            <button onClick={() => (close(), togglePresentation())}>
-              <Icon name="maximize" size={14} /> {t('cmd.presentation')} <kbd>P</kbd>
-            </button>
-            <button onClick={() => (close(), store.setUI({ readOnly: !ui.readOnly }))}>
-              <Icon name={ui.readOnly ? 'unlock' : 'lock'} size={14} />{' '}
-              {ui.readOnly ? t('ro.makeEditable') : t('ro.enable')}
-            </button>
-            <hr />
-            <button onClick={() => (close(), store.setUI({ dialog: 'shortcuts' }))}>
-              <Icon name="command" size={14} /> {t('cmd.shortcuts')} <kbd>?</kbd>
-            </button>
-            <button onClick={() => (close(), store.setUI({ tourStep: 0, tab: 'plan' }))}>
-              <Icon name="help" size={14} /> {t('cmd.tour')}
-            </button>
-            <button
-              onClick={() => (
-                close(),
-                store.setUI({ tab: 'project' }),
-                window.open('https://github.com/agusdavri/stage-plot-studio#readme', '_blank', 'noopener')
-              )}
-            >
-              <Icon name="info" size={14} /> {t('cmd.guide')}
-            </button>
-            <button onClick={() => (close(), store.setUI({ dialog: 'about' }))}>
-              <Icon name="info" size={14} /> {t('cmd.about')}
-            </button>
-          </>
-        )}
-      </Dropdown>
-      <button
-        class="btn sm icon ghost"
-        title={`${t('cmd.palette')} (Ctrl+K)`}
-        aria-label={t('cmd.palette')}
-        onClick={() => store.setUI({ dialog: 'palette' })}
-        data-tour="palette"
-        data-testid="open-palette"
-      >
-        <Icon name="command" />
-      </button>
-      <button
-        class="btn sm icon ghost"
-        title={t('cmd.theme')}
-        aria-label={t('cmd.theme')}
-        onClick={() => store.setUI({ theme: ui.theme === 'dark' ? 'light' : 'dark' })}
-        data-testid="theme-toggle"
-      >
-        <Icon name={ui.theme === 'dark' ? 'sun' : 'moon'} />
-      </button>
-      <select
-        class="sm"
-        value={ui.lang}
-        aria-label={t('cmd.lang')}
-        title={t('cmd.lang')}
-        onChange={(e) => store.setUI({ lang: (e.target as HTMLSelectElement).value as 'it' })}
-        data-testid="lang-select"
-      >
-        {LANGS.map((l) => (
-          <option key={l.id} value={l.id}>
-            {l.id.toUpperCase()}
-          </option>
-        ))}
-      </select>
     </header>
   );
 }
@@ -279,6 +351,7 @@ function StatusBar() {
   return (
     <footer class="statusbar" aria-live="polite">
       <span>
+        <span class="saved-dot" aria-hidden="true" />
         {t('status.saved')} <span class="mono">{saved}</span>
       </span>
       <span>
@@ -300,7 +373,7 @@ function StatusBar() {
         {t('status.history')} <span class="mono">{st.historySize}</span>
       </span>
       <span class="hide-mobile">
-        <kbd>Ctrl+K</kbd> {t('status.paletteHint')}
+        <kbd>Ctrl+K</kbd> {t('status.paletteHint')} · <kbd>?</kbd> {t('status.shortcutsHint')}
       </span>
     </footer>
   );
@@ -311,7 +384,7 @@ function ReadOnlyBar() {
   if (!st.ui.readOnly) return null;
   return (
     <div class="ro-bar" role="status">
-      <Icon name="eye" size={14} /> {t('ro.text')}
+      <Icon name="eye" /> {t('ro.text')}
       <button
         class="btn sm primary"
         onClick={() => {
@@ -335,6 +408,8 @@ export function App() {
   const [drop, setDrop] = useState(false);
 
   useEffect(() => installKeyboard(), []);
+  const [, setDictTick] = useState(0);
+  useEffect(() => onLangLoaded(() => setDictTick((n) => n + 1)), []);
   useEffect(() => {
     document.documentElement.dataset.theme = ui.theme;
     document.documentElement.lang = ui.lang;
@@ -445,11 +520,12 @@ export function App() {
         {page}
         {ui.presentation && (
           <button class="btn sm presentation-exit" onClick={togglePresentation}>
-            <Icon name="x" size={14} /> {t('cmd.exitPresentation')}
+            <Icon name="x" /> {t('cmd.exitPresentation')}
           </button>
         )}
       </div>
       <StatusBar />
+      <NavTabs mobile />
       <div class="toasts" role="status" aria-live="polite">
         {ui.toasts.map((x) => (
           <div class={`toast ${x.kind}`} key={x.id}>
@@ -458,7 +534,7 @@ export function App() {
         ))}
       </div>
       <Dialogs />
-      {ui.tourStep >= 0 && <Tour />}
+      <TooltipLayer />
     </div>
   );
 }

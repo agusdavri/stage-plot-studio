@@ -8,7 +8,7 @@ import { bomTable, cablesTable, type Table } from '../io/tables';
 import type { Project, Rider } from '../model/schema';
 import { store, useStore } from '../state/store';
 import { exportTable } from './exportActions';
-import { Field, NumberInput, TextInput } from './controls';
+import { Field, NumberInput, PageHead, TextInput } from './controls';
 import { Icon } from './icons';
 
 function upRider(fn: (r: Rider, p: Project) => void) {
@@ -49,8 +49,8 @@ function SimpleTable({ tb }: { tb: Table }) {
           ))}
           {!tb.rows.length && (
             <tr>
-              <td colSpan={tb.headers.length} class="muted">
-                —
+              <td colSpan={tb.headers.length} class="muted center-text">
+                {t('rider.emptyTable')}
               </td>
             </tr>
           )}
@@ -77,37 +77,59 @@ export function RiderPage() {
 
   return (
     <div class="page" data-testid="page-rider">
-      <h1 class="page-title">{t('tab.rider')}</h1>
-      <div class="kpi" style="margin-bottom:14px">
+      <PageHead title={t('tab.rider')} desc={t('rider.intro')}>
+        <button class="btn" onClick={() => st.setUI({ tab: 'export' })}>
+          <Icon name="pdf" /> {t('rider.toPdf')}
+        </button>
+      </PageHead>
+      <div class="kpi mb-4">
         <div>
-          <b>{fmtNum(power.kW, 2)} kW</b>
+          <b>
+            {fmtNum(power.kW, 2)}
+            <small>kW</small>
+          </b>
           <span>{t('pw.total')}</span>
         </div>
         <div>
-          <b>{fmtNum(power.ampsSingle, 1)} A</b>
+          <b>
+            {fmtNum(power.ampsSingle, 1)}
+            <small>A</small>
+          </b>
           <span>{t('pw.single')}</span>
         </div>
         <div>
-          <b>{fmtNum(Math.max(power.phaseAmps.L1, power.phaseAmps.L2, power.phaseAmps.L3), 1)} A</b>
+          <b>
+            {fmtNum(Math.max(power.phaseAmps.L1, power.phaseAmps.L2, power.phaseAmps.L3), 1)}
+            <small>A</small>
+          </b>
           <span>{t('pw.maxPhase')}</span>
         </div>
         <div>
-          <b>{fmtNum(weight, 0)} kg</b>
+          <b>
+            {fmtNum(weight, 0)}
+            <small>kg</small>
+          </b>
           <span>{t('rider.totalWeight')}</span>
         </div>
         <div>
-          <b>{fmtNum(cableTotal, 0)} m</b>
+          <b>
+            {fmtNum(cableTotal, 0)}
+            <small>m</small>
+          </b>
           <span>{t('rider.cableTotal')}</span>
         </div>
         <div>
-          <b>{r.setupMinutes + r.soundcheckMinutes}′</b>
+          <b>
+            {r.setupMinutes + r.soundcheckMinutes}
+            <small>min</small>
+          </b>
           <span>{t('rider.setupSoundcheck')}</span>
         </div>
       </div>
 
-      <div class="grid2" style="align-items:start;gap:16px">
-        <section class="section">
-          <h3>{t('rider.requirements')}</h3>
+      <div class="grid2 start gap-4">
+        <section class="card form-card">
+          <h2>{t('rider.requirements')}</h2>
           {TEXT_FIELDS.map((k) => (
             <Field key={k} label={t(`rider.${k}`)}>
               <TextInput
@@ -153,9 +175,9 @@ export function RiderPage() {
           </div>
         </section>
 
-        <div class="stack">
-          <section class="section">
-            <h3>{t('rider.powerTitle')}</h3>
+        <div class="stack sticky-side">
+          <section class="card form-card">
+            <h2>{t('rider.powerTitle')}</h2>
             <div class="grid2">
               <Field label={t('pw.voltage')}>
                 <NumberInput
@@ -180,7 +202,7 @@ export function RiderPage() {
               </Field>
             </div>
             {(['L1', 'L2', 'L3'] as const).map((ph) => (
-              <div key={ph} style="margin:6px 0">
+              <div key={ph} class="mt-2">
                 <div class="row small">
                   <b>{ph}</b>
                   <span class="spacer" />
@@ -193,7 +215,7 @@ export function RiderPage() {
                 </div>
               </div>
             ))}
-            <p class="small muted">
+            <p class="hint mb-3">
               {t('pw.summary', {
                 imb: fmtNum(power.imbalancePct, 0),
                 kva: fmtNum(power.kVA, 2),
@@ -202,12 +224,12 @@ export function RiderPage() {
                 sec: three.section,
               })}
             </p>
-            <div class="table-wrap" style="max-height:300px">
+            <div class="table-wrap scroll-300">
               <table class="data">
                 <thead>
                   <tr>
                     <th>{t('col.item')}</th>
-                    <th>W</th>
+                    <th class="num">W</th>
                     <th>{t('pw.phase')}</th>
                   </tr>
                 </thead>
@@ -253,38 +275,43 @@ export function RiderPage() {
         </div>
       </div>
 
-      <section class="section">
-        <div class="row">
-          <h3 style="margin:0">{t('tbl.bom')}</h3>
+      <section class="card form-card mt-4">
+        <div class="row mb-3">
+          <h2 class="m-0">{t('tbl.bom')}</h2>
           <span class="spacer" />
           <button class="btn sm" onClick={() => exportTable('bom', 'csv')}>
-            <Icon name="download" size={14} /> CSV
+            <Icon name="download" /> CSV
           </button>
           <button class="btn sm" onClick={() => exportTable('bom', 'xlsx')}>
-            <Icon name="download" size={14} /> XLSX
+            <Icon name="download" /> XLSX
           </button>
         </div>
         <SimpleTable tb={bomTable(p, scene, lang)} />
       </section>
 
-      <section class="section">
-        <div class="row">
-          <h3 style="margin:0">{t('tbl.cables')}</h3>
+      <section class="card form-card">
+        <div class="row mb-2">
+          <h2 class="m-0">{t('tbl.cables')}</h2>
           <span class="spacer" />
           <button class="btn sm" onClick={() => exportTable('cables', 'csv')}>
-            <Icon name="download" size={14} /> CSV
+            <Icon name="download" /> CSV
           </button>
         </div>
-        <p class="muted small">{t('pdf.cablesNote')}</p>
+        <p class="hint mb-3">{t('pdf.cablesNote')}</p>
         <SimpleTable tb={cablesTable(scene)} />
       </section>
 
-      <section class="section">
-        <h3>{t('pdf.checklists')}</h3>
-        <div class="grid3" style="align-items:start">
+      <section class="card form-card">
+        <h2>{t('pdf.checklists')}</h2>
+        <div class="grid3 start">
           {(['load', 'setup', 'soundcheck'] as const).map((k) => (
-            <div class="card" key={k}>
-              <h4>{t(`cl.${k}`)}</h4>
+            <div class="scene-row" key={k}>
+              <h3 class="mt-0 mb-2">
+                {t(`cl.${k}`)}{' '}
+                <span class="muted xsmall">
+                  {p.checklists[k].filter((x) => x.done).length}/{p.checklists[k].length}
+                </span>
+              </h3>
               {p.checklists[k].map((it, i) => (
                 <div class={`checklist-item${it.done ? ' done' : ''}`} key={i}>
                   <input
@@ -308,17 +335,16 @@ export function RiderPage() {
                   <button
                     class="btn sm icon ghost"
                     disabled={ro}
-                    aria-label={t('cmd.delete')}
-                    title={t('cmd.delete')}
+                    aria-label={`${t('cmd.delete')}: ${it.text}`}
+                    data-tip={t('cmd.delete')}
                     onClick={() => store.commit(t('hist.checklist'), (pp) => pp.checklists[k].splice(i, 1))}
                   >
-                    <Icon name="x" size={14} />
+                    <Icon name="x" />
                   </button>
                 </div>
               ))}
               <form
-                class="row"
-                style="margin-top:6px"
+                class="row nowrap mt-2"
                 onSubmit={(e) => {
                   e.preventDefault();
                   const v = newItem[k].trim();
@@ -335,8 +361,8 @@ export function RiderPage() {
                   aria-label={t('cl.add')}
                   onInput={(e) => setNewItem({ ...newItem, [k]: (e.target as HTMLInputElement).value })}
                 />
-                <button class="btn sm" type="submit" disabled={ro} aria-label={t('cl.add')}>
-                  <Icon name="plus" size={14} />
+                <button class="btn sm icon" type="submit" disabled={ro} aria-label={t('cl.add')} data-tip={t('cl.add')}>
+                  <Icon name="plus" />
                 </button>
               </form>
             </div>

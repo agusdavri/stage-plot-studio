@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'preact/hooks';
 import { t } from '../i18n';
 import type { Point } from '../model/schema';
 import { store } from '../state/store';
+import { fmtKbd } from './controls';
+import { Icon } from './icons';
 import {
   copySelection,
   deleteSelection,
@@ -32,7 +34,7 @@ export function ContextMenu({ state, onClose }: { state: MenuState; onClose: () 
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('pointerdown', h, true);
     window.addEventListener('keydown', k);
-    ref.current?.querySelector('button')?.focus();
+    ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
     return () => {
       window.removeEventListener('pointerdown', h, true);
       window.removeEventListener('keydown', k);
@@ -45,55 +47,61 @@ export function ContextMenu({ state, onClose }: { state: MenuState; onClose: () 
     fn();
     onClose();
   };
-  const left = Math.min(state.x, window.innerWidth - 230);
-  const top = Math.min(state.y, window.innerHeight - 360);
+  const left = Math.min(state.x, window.innerWidth - 240);
+  const top = Math.min(state.y, window.innerHeight - 420);
+  type Item = { label: string; icon: string; kbd?: string; fn: () => void; off?: boolean; danger?: boolean } | null;
+  const items: Item[] = [
+    { label: t('cmd.cut'), icon: 'copy', kbd: 'Ctrl+X', fn: () => copySelection(true), off: !has || ro },
+    { label: t('cmd.copy'), icon: 'copy', kbd: 'Ctrl+C', fn: () => copySelection(), off: !has },
+    { label: t('cmd.paste'), icon: 'fileText', kbd: 'Ctrl+V', fn: paste, off: ro },
+    { label: t('cmd.duplicate'), icon: 'plus', kbd: 'Ctrl+D', fn: duplicateSelection, off: !has || ro },
+    null,
+    { label: t('cmd.rotate90'), icon: 'rotate', kbd: 'R', fn: () => rotateSelection(90), off: !has || ro },
+    { label: t('cmd.rotate90ccw'), icon: 'rotate', kbd: 'Shift+R', fn: () => rotateSelection(-90), off: !has || ro },
+    { label: t('cmd.group'), icon: 'group', kbd: 'Ctrl+G', fn: groupSelection, off: !multi || ro },
+    { label: t('cmd.ungroup'), icon: 'group', kbd: 'Ctrl+Shift+G', fn: ungroupSelection, off: !has || ro },
+    { label: t('cmd.lock'), icon: 'lock', kbd: 'Ctrl+L', fn: toggleLockSelection, off: !has || ro },
+    null,
+    { label: t('cmd.toFront'), icon: 'layers', kbd: 'Ctrl+]', fn: () => reorderSelection('front'), off: !has || ro },
+    { label: t('cmd.toBack'), icon: 'layers', kbd: 'Ctrl+[', fn: () => reorderSelection('back'), off: !has || ro },
+    { label: t('cmd.genChannels'), icon: 'channels', fn: generateChannelsForSelection, off: !has || ro },
+    null,
+    { label: t('cmd.selectAll'), icon: 'select', kbd: 'Ctrl+A', fn: selectAll },
+    { label: t('cmd.delete'), icon: 'trash', kbd: t('key.delete'), fn: deleteSelection, off: !has || ro, danger: true },
+  ];
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
+    e.preventDefault();
+    const list = [...(ref.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])];
+    if (!list.length) return;
+    const i = list.indexOf(document.activeElement as HTMLButtonElement);
+    const n =
+      e.key === 'Home'
+        ? 0
+        : e.key === 'End'
+          ? list.length - 1
+          : (i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length;
+    list[n].focus();
+  };
   return (
-    <div class="menu" ref={ref} style={{ left, top }} role="menu">
-      <button role="menuitem" disabled={!has || ro} onClick={run(() => copySelection(true))}>
-        {t('cmd.cut')} <kbd>Ctrl+X</kbd>
-      </button>
-      <button role="menuitem" disabled={!has} onClick={run(() => copySelection())}>
-        {t('cmd.copy')} <kbd>Ctrl+C</kbd>
-      </button>
-      <button role="menuitem" disabled={ro} onClick={run(paste)}>
-        {t('cmd.paste')} <kbd>Ctrl+V</kbd>
-      </button>
-      <button role="menuitem" disabled={!has || ro} onClick={run(duplicateSelection)}>
-        {t('cmd.duplicate')} <kbd>Ctrl+D</kbd>
-      </button>
-      <hr />
-      <button role="menuitem" disabled={!has || ro} onClick={run(() => rotateSelection(90))}>
-        {t('cmd.rotate90')} <kbd>R</kbd>
-      </button>
-      <button role="menuitem" disabled={!has || ro} onClick={run(() => rotateSelection(-90))}>
-        {t('cmd.rotate90ccw')} <kbd>Shift+R</kbd>
-      </button>
-      <button role="menuitem" disabled={!multi || ro} onClick={run(groupSelection)}>
-        {t('cmd.group')} <kbd>Ctrl+G</kbd>
-      </button>
-      <button role="menuitem" disabled={!has || ro} onClick={run(ungroupSelection)}>
-        {t('cmd.ungroup')} <kbd>Ctrl+Shift+G</kbd>
-      </button>
-      <button role="menuitem" disabled={!has || ro} onClick={run(toggleLockSelection)}>
-        {t('cmd.lock')} <kbd>Ctrl+L</kbd>
-      </button>
-      <hr />
-      <button role="menuitem" disabled={!has || ro} onClick={run(() => reorderSelection('front'))}>
-        {t('cmd.toFront')} <kbd>Ctrl+]</kbd>
-      </button>
-      <button role="menuitem" disabled={!has || ro} onClick={run(() => reorderSelection('back'))}>
-        {t('cmd.toBack')} <kbd>Ctrl+[</kbd>
-      </button>
-      <button role="menuitem" disabled={!has || ro} onClick={run(generateChannelsForSelection)}>
-        {t('cmd.genChannels')}
-      </button>
-      <hr />
-      <button role="menuitem" onClick={run(selectAll)}>
-        {t('cmd.selectAll')} <kbd>Ctrl+A</kbd>
-      </button>
-      <button role="menuitem" disabled={!has || ro} class="danger" onClick={run(deleteSelection)}>
-        {t('cmd.delete')} <kbd>Canc</kbd>
-      </button>
+    <div class="menu" ref={ref} style={{ left, top }} role="menu" aria-label={t('menu.context')} onKeyDown={onKey}>
+      {items.map((it, k) =>
+        it ? (
+          <button
+            key={k}
+            role="menuitem"
+            disabled={it.off}
+            class={it.danger ? 'danger' : undefined}
+            onClick={run(it.fn)}
+          >
+            <Icon name={it.icon} size={16} />
+            {it.label}
+            {it.kbd && <kbd>{fmtKbd(it.kbd)}</kbd>}
+          </button>
+        ) : (
+          <hr key={k} />
+        ),
+      )}
     </div>
   );
 }

@@ -78,7 +78,6 @@ export const COMMANDS: Command[] = [
   { id: 'theme', label: 'cmd.theme', run: () => store.setUI({ theme: store.ui.theme === 'dark' ? 'light' : 'dark' }) },
   { id: 'lang', label: 'cmd.lang', run: () => store.setUI({ lang: store.ui.lang === 'it' ? 'en' : 'it' }) },
   { id: 'shortcuts', label: 'cmd.shortcuts', keys: '?', run: dialog('shortcuts') },
-  { id: 'tour', label: 'cmd.tour', run: () => store.setUI({ tourStep: 0, dialog: null, tab: 'plan' }) },
   { id: 'about', label: 'cmd.about', run: dialog('about') },
   ...TABS.map((tab, i) => ({
     id: 'tab-' + tab,

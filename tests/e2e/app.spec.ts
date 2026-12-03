@@ -149,8 +149,58 @@ test('palette comandi, scorciatoie e lingua', async ({ page }) => {
   await page.keyboard.press('?');
   await expect(page.getByTestId('dialog-shortcuts')).toBeVisible();
   await page.keyboard.press('Escape');
+  // lingua e tema sono nel menu "Altro"
+  await page.getByTestId('file-menu').click();
   await page.getByTestId('lang-select').selectOption('en');
   await expect(page.getByTestId('tab-channels')).toContainText('Channels');
+});
+
+test('primo utilizzo: palco vuoto, batteria e voce, canali, PDF senza istruzioni', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('./');
+  // 1. benvenuto: la scelta principale è "Nuovo progetto"
+  await page.getByTestId('welcome-new').click();
+  // 2. la pianta vuota dice cosa fare e propone elementi da aggiungere con un clic
+  const empty = page.getByTestId('plan-empty');
+  await expect(empty).toBeVisible();
+  await expect(empty).toContainText('Libreria');
+  await page.getByTestId('suggest-drumkit-5').click();
+  await expect(page.locator('[data-testid=canvas] .obj')).toHaveCount(1);
+  await expect(empty).toHaveCount(0);
+  // 3. la voce dalla libreria (sezione "Più usati" aperta di default)
+  await page.locator('[data-item="vox-lead"]').first().click();
+  await expect(page.locator('[data-testid=canvas] .obj')).toHaveCount(2);
+  // 4. i canali sono già generati: la scheda Canali li mostra
+  await page.getByTestId('tab-channels').click();
+  await expect(rows(page)).toHaveCount(11);
+  // 5. "Esporta" è l'azione primaria sempre visibile; il PDF è in evidenza
+  await page.getByTestId('tab-export').click();
+  await expect(page.getByTestId('export-summary')).toBeVisible();
+  const [d] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-pdf').click()]);
+  expect(d.suggestedFilename()).toMatch(/\.pdf$/);
+  // nessun tour né overlay da chiudere
+  await expect(page.locator('.tour, [data-tour]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('pulsanti solo icona: nome accessibile e tooltip con scorciatoia', async ({ page }) => {
+  await startEmpty(page);
+  const unnamed = await page.$$eval(
+    'button.icon',
+    (els) => els.filter((b) => !b.getAttribute('aria-label') && !b.textContent?.trim()).length,
+  );
+  expect(unnamed).toBe(0);
+  await page.getByTestId('undo').hover();
+  const tip = page.getByTestId('tooltip');
+  await expect(tip).toBeVisible();
+  await expect(tip.locator('kbd')).toContainText('Z');
+  // da tastiera il tooltip compare subito al focus
+  await page.keyboard.press('Escape');
+  await page.getByTestId('open-palette').focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(tip).toBeVisible();
 });
 
 test('template e pagine principali senza errori', async ({ page }) => {
@@ -166,4 +216,126 @@ test('template e pagine principali senza errori', async ({ page }) => {
   await page.getByTestId('calc-delay').locator('input').fill('34.3');
   await expect(page.getByTestId('calc-delay-result')).toContainText('99,8');
   expect(errors).toEqual([]);
+});
+
+test('tastiera: ogni elemento raggiunto con Tab ha il focus visibile', async ({ page }) => {
+  await page.goto('./');
+  await page.getByTestId('welcome-example').click();
+  await expect(page.getByTestId('dialog-welcome')).toBeHidden();
+  const missing: string[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press('Tab');
+    const info = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return null;
+      const cs = getComputedStyle(el);
+      const ring = (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== 'none';
+      const id =
+        el.dataset.testid || el.getAttribute('aria-label') || el.textContent?.trim().slice(0, 30) || el.tagName;
+      return { id, ring };
+    });
+    if (!info) continue;
+    seen.add(info.id);
+    if (!info.ring) missing.push(info.id);
+  }
+  expect(seen.size).toBeGreaterThan(20);
+  expect(missing).toEqual([]);
+});
+
+test('telefono: navigazione tra le pagine dalla barra in basso', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./');
+  await page.getByTestId('welcome-example').click();
+  await page.getByTestId('mtab-channels').click();
+  await expect(page.getByTestId('page-channels')).toBeVisible();
+  await page.getByTestId('mtab-export').click();
+  await expect(page.getByTestId('export-pdf')).toBeInViewport();
+  await page.getByTestId('mtab-plan').click();
+  await expect(page.getByTestId('canvas')).toBeVisible();
+});
+
+test('tablet: pizzico a due dita per lo zoom e dito su spazio vuoto per spostare', async ({ page }) => {
+  await page.goto('./');
+  await page.getByTestId('welcome-new').click();
+  const zoom = () => page.evaluate(() => (window as unknown as { __sps: { ui: { zoom: number } } }).__sps.ui.zoom);
+  const pan = () => page.evaluate(() => (window as unknown as { __sps: { ui: { panX: number } } }).__sps.ui.panX);
+  const touch = (type: string, id: number, x: number, y: number) =>
+    page.evaluate(
+      ([type, id, x, y]) => {
+        const svg = document.querySelector('[data-testid=canvas] svg.editor')!;
+        svg.dispatchEvent(
+          new PointerEvent(type as string, {
+            pointerId: id as number,
+            pointerType: 'touch',
+            clientX: x as number,
+            clientY: y as number,
+            bubbles: true,
+            isPrimary: id === 1,
+          }),
+        );
+      },
+      [type, id, x, y],
+    );
+  const z0 = await zoom();
+  await touch('pointerdown', 1, 600, 300);
+  await touch('pointerdown', 2, 700, 300);
+  await touch('pointermove', 2, 800, 300);
+  await touch('pointerup', 2, 800, 300);
+  await touch('pointerup', 1, 600, 300);
+  expect(await zoom()).toBeCloseTo(z0 * 2, 1);
+  const p0 = await pan();
+  await touch('pointerdown', 1, 600, 150);
+  await touch('pointermove', 1, 680, 150);
+  await touch('pointerup', 1, 680, 150);
+  expect(await pan()).toBeCloseTo(p0 + 80, 0);
+});
+
+test("offline: dopo la prima visita l'app si apre senza rete, 3D compreso", async ({ page, context }) => {
+  await page.goto('./');
+  await page.getByTestId('welcome-example').click();
+  // il service worker controlla la pagina solo dopo aver salvato tutti i file in cache
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await page.waitForTimeout(1500); // salvataggio automatico del progetto
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByTestId('project-title')).toHaveValue(/Tour estivo/);
+  await page.getByTestId('tab-3d').click();
+  await expect(page.getByTestId('canvas-3d')).toBeVisible({ timeout: 20_000 });
+  await context.setOffline(false);
+});
+
+test('vista frontale: trascinare un oggetto cambia posizione e altezza', async ({ page }) => {
+  await page.goto('./');
+  await page.getByTestId('welcome-new').click();
+  await page.getByTestId('suggest-wedge-12').click();
+  const obj = () =>
+    page.evaluate(() => {
+      const s = (window as unknown as { __sps: { scene: { objects: { x: number; z: number }[] } } }).__sps;
+      return { x: s.scene.objects[0].x, z: s.scene.objects[0].z };
+    });
+  const before = await obj();
+  await page.getByTestId('view-front').click();
+  await page.keyboard.press('Escape');
+  // centro dell'oggetto sullo schermo, ricavato dal riquadro di selezione dopo un clic
+  const zoom = await page.evaluate(() => (window as unknown as { __sps: { ui: { zoom: number } } }).__sps.ui.zoom);
+  const box = await page.locator('[data-testid=canvas] svg.editor').boundingBox();
+  const ui = await page.evaluate(
+    () => (window as unknown as { __sps: { ui: { panX: number; panY: number } } }).__sps.ui,
+  );
+  const stageH = await page.evaluate(
+    () => (window as unknown as { __sps: { scene: { stage: { height: number } } } }).__sps.scene.stage.height,
+  );
+  const sx = box!.x + ui.panX + before.x * zoom;
+  const sy = box!.y + ui.panY - (stageH + 0.1) * zoom;
+  await page.mouse.move(sx, sy);
+  await page.mouse.down();
+  await page.mouse.move(sx + 1 * zoom, sy - 0.5 * zoom, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByTestId('elev-selection')).toBeVisible();
+  const after = await obj();
+  expect(after.x).toBeCloseTo(before.x + 1, 1);
+  expect(after.z).toBeCloseTo(before.z + 0.5, 1);
+  await page.keyboard.press('Control+z');
+  expect((await obj()).z).toBeCloseTo(before.z, 2);
 });

@@ -1,6 +1,6 @@
 # Stato del progetto
 
-Ultimo aggiornamento: 2 dicembre 2026.
+Ultimo aggiornamento: 3 dicembre 2026.
 
 ## Completato
 
@@ -18,32 +18,33 @@ Ultimo aggiornamento: 2 dicembre 2026.
 - [x] Rider, corrente per fase, pesi, distinta materiali, cavi stimati, checklist.
 - [x] Calcolatori audio ed elettrici.
 - [x] Export: PDF A4/A3 multipagina, stampa, PNG, SVG, DXF, PNG 3D, GLB, CSV, XLSX, JSON, XML, `.spstudio`, viewer HTML, pacchetto ZIP, link in sola lettura.
+- [x] App installabile (manifest e icone) e utilizzabile offline dopo la prima visita, 3D e PDF compresi; avviso quando è disponibile una nuova versione.
 - [x] Salvataggio automatico, più progetti, cronologia versioni, apertura con trascinamento, ripristino dell'ultimo progetto.
-- [x] Interfaccia IT/EN, tema chiaro/scuro, scorciatoie, palette comandi, benvenuto con esempio e 6 modelli, tour guidato, presentazione, sola lettura.
-- [x] Test: 45 unitari, 7 end-to-end (creazione, elementi, canali, salvataggio e ricarica, export PDF/PNG/SVG/DXF/CSV/.spstudio e riapertura, 3D, link condiviso, palette e lingua, modelli e pagine).
-- [x] Documentazione: README, formato file, scorciatoie, decisioni.
+- [x] Interfaccia IT/EN, tema chiaro/scuro, scorciatoie, palette comandi, benvenuto con esempio e 6 modelli, presentazione, sola lettura.
+- [x] Redesign dell'interfaccia: token, icone a standard unico, tooltip con scorciatoie, schede raggruppate, Esporta come azione primaria, stati vuoti con azione al posto del tour, unità nei campi, pagine con intestazione e sezioni comprimibili, navigazione in basso su telefono (`docs/redesign/`).
+- [x] Test: 45 unitari, 14 end-to-end (creazione, elementi, canali, salvataggio e ricarica, export PDF/PNG/SVG/DXF/CSV/.spstudio e riapertura, 3D, link condiviso, palette e lingua, modelli e pagine, primo utilizzo senza istruzioni, nomi e tooltip dei pulsanti icona, focus visibile da tastiera, navigazione su telefono, pizzico e spostamento col dito, apertura offline, spostamento nella vista frontale). Contrasto AA verificato su tutte le pagine nei due temi (`npm run check:contrast`).
+- [x] Documentazione: README, formato file, scorciatoie, decisioni, sistema visivo e primo utilizzo (`docs/redesign/`).
 
 ## Misure
 
-- Primo caricamento: ~150 kB gzip di JavaScript (Three.js e PDF caricati a richiesta); interfaccia pronta in ~0,3 s in locale.
+- Primo caricamento: 147,7 kB gzip in tutto (JS 119,8 + dizionario della lingua 11,3 + fflate 6,6 + runtime 0,8 + CSS 9,2); Three.js, PDF e l'altra lingua caricati a richiesta. Prima del redesign: 143,6 kB.
 - 254 oggetti in scena: ~22 ms per fotogramma durante il trascinamento in Chromium headless senza GPU.
 
 ## Limiti noti
 
-- Le viste frontale e laterale sono generate e non modificabili direttamente.
+- Nelle viste frontale e laterale si spostano gli oggetti in larghezza (o profondità) e in altezza; dimensioni, rotazione e aggiunta di elementi restano in pianta.
 - Gli oggetti 3D sono forme semplificate per categoria, non modelli dei prodotti reali.
-- Sul telefono l'app è pensata per consultare ed esportare; l'editing comodo richiede tablet o computer. Lo zoom a pizzico sulla pianta non è ancora gestito (si usano i pulsanti di zoom).
+- Sul telefono l'app è pensata per consultare ed esportare; l'editing comodo richiede tablet o computer. Sulla pianta si zooma con due dita e si sposta la vista trascinando uno spazio vuoto.
 - I limiti di caratteri delle console sono indicativi.
 - Corrente, protezioni e lunghezze dei cavi sono stime per la pianificazione.
 - Il PDF usa i font standard: caratteri non latini vengono rimossi.
 - L'import XLSX legge il primo foglio con dati semplici (niente formule calcolate).
 - Il DXF è R12 2D (linee, cerchi, testi su livelli): sufficiente per CAD, senza blocchi.
-- Nessuna modalità offline installabile (PWA) e nessuna collaborazione in tempo reale: la condivisione è un'istantanea in sola lettura.
+- Nessuna collaborazione in tempo reale: la condivisione è un'istantanea in sola lettura.
 
 ## Idee per il futuro
 
-- PWA installabile e funzionante offline.
-- Zoom a pizzico e gesti touch avanzati.
+- Gesti touch avanzati (rotazione a due dita, selezione rettangolare col dito).
 - Import di una planimetria (PDF/immagine/DXF) come sfondo in scala.
 - Export di scene/nomi canale nei formati nativi delle console più diffuse.
 - Modelli 3D più dettagliati per gli elementi principali.

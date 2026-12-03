@@ -4,7 +4,7 @@ import type { Meta, Project, Scene } from '../model/schema';
 import { SceneKindSchema } from '../model/schema';
 import { store, useStore } from '../state/store';
 import { addScene, deleteScene, duplicateScene, switchScene } from './commands';
-import { Field, TextInput } from './controls';
+import { Field, PageHead, TextInput } from './controls';
 import { Icon } from './icons';
 
 function upMeta(fn: (m: Meta, p: Project) => void) {
@@ -45,6 +45,21 @@ async function uploadLogo() {
   upMeta((m) => (m.logo = url));
 }
 
+const SECTIONS: [string, string][] = [
+  ['meta.general', 'general'],
+  ['meta.scheduleTitle', 'schedule'],
+  ['meta.contacts', 'contacts'],
+  ['meta.revisions', 'revisions'],
+  ['meta.scenes', 'scenes'],
+  ['meta.logo', 'logo'],
+  ['meta.notes', 'notes'],
+];
+const jump = (id: string) => {
+  const el = document.getElementById(`sec-${id}`);
+  el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  el?.querySelector<HTMLElement>('input,select,textarea,button')?.focus({ preventScroll: true });
+};
+
 export function ProjectPage() {
   const st = useStore();
   const p = st.project;
@@ -72,9 +87,16 @@ export function ProjectPage() {
   );
   return (
     <div class="page page-narrow" data-testid="page-project">
-      <h1 class="page-title">{t('tab.project')}</h1>
-      <section class="section">
-        <h3>{t('meta.general')}</h3>
+      <PageHead title={t('tab.project')} desc={t('meta.intro')} />
+      <nav class="toc" aria-label={t('meta.toc')}>
+        {SECTIONS.map(([k, id]) => (
+          <a key={id} href={`#sec-${id}`} onClick={(e) => (e.preventDefault(), jump(id))}>
+            {t(k)}
+          </a>
+        ))}
+      </nav>
+      <section class="card form-card" id="sec-general" aria-labelledby="h-general">
+        <h2 id="h-general">{t('meta.general')}</h2>
         <div class="grid2">
           {text('title', t('meta.title'))}
           {text('artist', t('meta.artist'))}
@@ -93,8 +115,8 @@ export function ProjectPage() {
           {text('docVersion', t('meta.docVersion'))}
         </div>
       </section>
-      <section class="section">
-        <h3>{t('meta.scheduleTitle')}</h3>
+      <section class="card form-card" id="sec-schedule" aria-labelledby="h-schedule">
+        <h2 id="h-schedule">{t('meta.scheduleTitle')}</h2>
         <div class="grid3">
           {sched('getIn', t('meta.getIn'))}
           {sched('soundcheck', t('meta.soundcheck'))}
@@ -104,17 +126,13 @@ export function ProjectPage() {
           {sched('getOut', t('meta.getOut'))}
         </div>
       </section>
-      <section class="section">
-        <h3>{t('meta.logo')}</h3>
+      <section class="card form-card" id="sec-logo" aria-labelledby="h-logo">
+        <h2 id="h-logo">{t('meta.logo')}</h2>
         <div class="row">
           {m.logo ? (
-            <img
-              src={m.logo}
-              alt={t('meta.logo')}
-              style="max-height:56px;max-width:220px;background:#fff;border-radius:6px;padding:4px"
-            />
+            <img src={m.logo} alt={t('meta.logo')} class="logo-preview" />
           ) : (
-            <span class="muted small">{t('meta.noLogo')}</span>
+            <span class="hint mt-0">{t('meta.noLogo')}</span>
           )}
           <button class="btn" disabled={ro} onClick={uploadLogo}>
             <Icon name="upload" /> {t('meta.uploadLogo')}
@@ -126,9 +144,10 @@ export function ProjectPage() {
           )}
         </div>
       </section>
-      <section class="section">
-        <h3>{t('meta.contacts')}</h3>
-        <div class="table-wrap">
+      <section class="card form-card" id="sec-contacts" aria-labelledby="h-contacts">
+        <h2 id="h-contacts">{t('meta.contacts')}</h2>
+        {m.contacts.length === 0 && <p class="hint mt-0">{t('meta.noContacts')}</p>}
+        <div class={m.contacts.length ? 'table-wrap' : 'hidden'}>
           <table class="data">
             <thead>
               <tr>
@@ -157,7 +176,7 @@ export function ProjectPage() {
                       class="btn sm icon ghost danger"
                       disabled={ro}
                       aria-label={t('cmd.delete')}
-                      title={t('cmd.delete')}
+                      data-tip={t('cmd.delete')}
                       onClick={() => upMeta((x) => x.contacts.splice(i, 1))}
                     >
                       <Icon name="trash" />
@@ -169,16 +188,15 @@ export function ProjectPage() {
           </table>
         </div>
         <button
-          class="btn sm"
-          style="margin-top:6px"
+          class="btn sm mt-2"
           disabled={ro}
           onClick={() => upMeta((x) => x.contacts.push({ role: '', name: '', phone: '', email: '' }))}
         >
           <Icon name="plus" /> {t('meta.addContact')}
         </button>
       </section>
-      <section class="section">
-        <h3>{t('meta.revisions')}</h3>
+      <section class="card form-card" id="sec-revisions" aria-labelledby="h-revisions">
+        <h2 id="h-revisions">{t('meta.revisions')}</h2>
         <div class="table-wrap">
           <table class="data">
             <thead>
@@ -208,7 +226,7 @@ export function ProjectPage() {
                       class="btn sm icon ghost danger"
                       disabled={ro}
                       aria-label={t('cmd.delete')}
-                      title={t('cmd.delete')}
+                      data-tip={t('cmd.delete')}
                       onClick={() => upMeta((x) => x.revisions.splice(i, 1))}
                     >
                       <Icon name="trash" />
@@ -220,8 +238,7 @@ export function ProjectPage() {
           </table>
         </div>
         <button
-          class="btn sm"
-          style="margin-top:6px"
+          class="btn sm mt-2"
           disabled={ro}
           onClick={() =>
             upMeta((x) => {
@@ -236,13 +253,11 @@ export function ProjectPage() {
           <Icon name="plus" /> {t('meta.addRevision')}
         </button>
       </section>
-      <section class="section">
-        <h3>{t('meta.scenes')}</h3>
-        <p class="muted small" style="margin-top:0">
-          {t('meta.scenesHint')}
-        </p>
+      <section class="card form-card" id="sec-scenes" aria-labelledby="h-scenes">
+        <h2 id="h-scenes">{t('meta.scenes')}</h2>
+        <p class="page-desc mb-3">{t('meta.scenesHint')}</p>
         {p.scenes.map((s) => (
-          <div class="card" key={s.id} style="margin-bottom:8px">
+          <div class="scene-row" key={s.id}>
             <div class="row">
               <TextInput
                 value={s.name}
@@ -267,7 +282,7 @@ export function ProjectPage() {
               <span class="muted small">{t('meta.sceneStats', { obj: s.objects.length, ch: s.channels.length })}</span>
               <span class="spacer" />
               {s.id === p.activeSceneId ? (
-                <span class="badge">{t('meta.active')}</span>
+                <span class="badge accent">{t('meta.active')}</span>
               ) : (
                 <button class="btn sm" onClick={() => switchScene(s.id)}>
                   {t('meta.open')}
@@ -276,7 +291,7 @@ export function ProjectPage() {
               <button
                 class="btn sm icon ghost"
                 disabled={ro}
-                title={t('cmd.duplicate')}
+                data-tip={t('cmd.duplicate')}
                 aria-label={t('cmd.duplicate')}
                 onClick={() => duplicateScene(s.id)}
               >
@@ -285,14 +300,14 @@ export function ProjectPage() {
               <button
                 class="btn sm icon ghost danger"
                 disabled={ro || p.scenes.length < 2}
-                title={t('cmd.delete')}
+                data-tip={t('cmd.delete')}
                 aria-label={t('cmd.delete')}
                 onClick={() => confirm(t('meta.confirmDeleteScene', { name: s.name })) && deleteScene(s.id)}
               >
                 <Icon name="trash" />
               </button>
             </div>
-            <div style="margin-top:6px">
+            <div class="mt-2">
               <TextInput
                 value={s.notes}
                 multiline
@@ -308,8 +323,8 @@ export function ProjectPage() {
           <Icon name="plus" /> {t('meta.addScene')}
         </button>
       </section>
-      <section class="section">
-        <h3>{t('meta.notes')}</h3>
+      <section class="card form-card" id="sec-notes" aria-labelledby="h-notes">
+        <h2 id="h-notes">{t('meta.notes')}</h2>
         <TextInput
           value={m.notes}
           multiline

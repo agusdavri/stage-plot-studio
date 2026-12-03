@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'preact/hooks';
 import { t } from '../i18n';
-import { CATEGORIES, customToItem, itemName, searchLibrary, type LibraryItem } from '../library';
+import { CATEGORIES, customToItem, itemName, LIBRARY_BY_ID, searchLibrary, type LibraryItem } from '../library';
 import { glyphPrims } from '../library/glyphs';
 import { hexWithAlpha, PALETTES, primsToSvg } from '../render/svg';
 import { store, useStore } from '../state/store';
 import { addLibraryItem } from './commands';
+import { IconButton } from './controls';
 import { Icon } from './icons';
 
 const iconCache = new Map<string, string>();
@@ -33,11 +34,46 @@ export function ItemIcon({ item, size = 28 }: { item: LibraryItem; size?: number
   );
 }
 
+/** elementi più usati: aperti all'avvio, prima delle 25 categorie */
+export const SUGGESTED = [
+  'drumkit-5',
+  'vox-lead',
+  'gtr-combo-112',
+  'bass-combo',
+  'stage-piano',
+  'di-active',
+  'wedge-12',
+  'iem-pack',
+];
+
+function LibItem({ item, ro, lang }: { item: LibraryItem; ro: boolean; lang: 'it' | 'en' }) {
+  const name = itemName(item, lang);
+  return (
+    <button
+      class="lib-item"
+      draggable={!ro}
+      disabled={ro}
+      data-tip={`${name} · ${item.w} × ${item.d} × ${item.h} m${item.powerW ? ` · ${item.powerW} W` : ''}`}
+      aria-label={t('lib.addItem', { name })}
+      onDragStart={(e) => {
+        e.dataTransfer!.setData('application/x-sps-item', item.id);
+        e.dataTransfer!.effectAllowed = 'copy';
+      }}
+      onClick={() => addLibraryItem(item)}
+      data-item={item.id}
+    >
+      <ItemIcon item={item} />
+      <span class="name">{name}</span>
+      <Icon name="plus" class="add" />
+    </button>
+  );
+}
+
 export function LibraryPanel() {
   const st = useStore();
   const q = st.ui.libraryQuery;
   const lang = st.ui.lang;
-  const [open, setOpen] = useState<Set<string>>(new Set(['people', 'voices']));
+  const [open, setOpen] = useState<Set<string>>(new Set(['suggested']));
   const custom = st.project.customItems.map(customToItem);
   const results = useMemo(() => searchLibrary(q, custom), [q, st.project.customItems]);
   const byCat = useMemo(() => {
@@ -54,6 +90,10 @@ export function LibraryPanel() {
       );
     return m;
   }, [results]);
+  const suggested = useMemo(
+    () => SUGGESTED.map((id) => LIBRARY_BY_ID.get(id)).filter((x): x is LibraryItem => !!x),
+    [],
+  );
   const searching = q.trim().length > 0;
   const ro = st.ui.readOnly;
 
@@ -63,9 +103,41 @@ export function LibraryPanel() {
     else n.add(c);
     setOpen(n);
   };
+  const cat = (id: string, label: string, list: LibraryItem[]) => {
+    if (!list.length) return null;
+    const isOpen = searching || open.has(id);
+    return (
+      <div class="lib-cat" key={id}>
+        <button onClick={() => toggle(id)} aria-expanded={isOpen} disabled={searching}>
+          <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} size={14} />
+          {label}
+          <span class="count">{list.length}</span>
+        </button>
+        {isOpen && (
+          <div class="lib-items">
+            {list.slice(0, searching ? 80 : 400).map((item) => (
+              <LibItem key={item.id} item={item} ro={ro} lang={lang} />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
-    <aside class="left" aria-label={t('lib.title')} data-tour="library">
+    <aside class="left" aria-label={t('lib.title')}>
+      <div class="panel-head">
+        <h2>
+          {t('lib.title')} <span class="sub">{t('lib.count', { n: results.length })}</span>
+        </h2>
+        <IconButton
+          icon="plus"
+          label={t('lib.newCustom')}
+          disabled={ro}
+          onClick={() => st.setUI({ dialog: 'custom-item' })}
+          testid="lib-new-custom"
+        />
+      </div>
       <div class="lib-search">
         <input
           type="search"
@@ -75,64 +147,34 @@ export function LibraryPanel() {
           onInput={(e) => st.setUI({ libraryQuery: (e.target as HTMLInputElement).value })}
           data-testid="lib-search"
         />
-        <button
-          class="btn icon"
-          title={t('lib.newCustom')}
-          aria-label={t('lib.newCustom')}
-          disabled={ro}
-          onClick={() => st.setUI({ dialog: 'custom-item' })}
-        >
-          <Icon name="plus" />
-        </button>
       </div>
       <div class="panel-scroll">
-        <div class="muted small" style="padding:6px 10px">
-          {t('lib.count', { n: results.length })} · {t('lib.dragHint')}
-        </div>
-        {[...byCat.entries()].map(([cat, list]) => {
-          if (!list.length) return null;
-          const isOpen = searching || open.has(cat);
-          return (
-            <div class="lib-cat" key={cat}>
-              <button onClick={() => toggle(cat)} aria-expanded={isOpen}>
-                <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} size={12} />
-                {t('cat.' + cat)}
-                <span class="muted" style="margin-left:auto;font-weight:400">
-                  {list.length}
-                </span>
+        {!ro && (
+          <div class="lib-hint">
+            <Icon name="info" size={14} />
+            <span>{t('lib.dragHint')}</span>
+          </div>
+        )}
+        {!searching && cat('suggested', t('lib.suggested'), suggested)}
+        {[...byCat.entries()].map(([c, list]) => cat(c, t('cat.' + c), list))}
+        {!results.length && (
+          <div class="empty compact">
+            <div class="empty-ico">
+              <Icon name="search" size={18} />
+            </div>
+            <h3>{t('lib.noResults')}</h3>
+            <p>{t('lib.noResultsHint')}</p>
+            <div class="row">
+              <button class="btn sm" onClick={() => st.setUI({ libraryQuery: '' })}>
+                {t('lib.clearSearch')}
               </button>
-              {isOpen && (
-                <div class="lib-items">
-                  {list.slice(0, searching ? 80 : 400).map((item) => (
-                    <button
-                      key={item.id}
-                      class="lib-item"
-                      draggable={!ro}
-                      disabled={ro}
-                      title={`${itemName(item, lang)} — ${item.w}×${item.d}×${item.h} m${item.powerW ? ` · ${item.powerW} W` : ''}`}
-                      onDragStart={(e) => {
-                        e.dataTransfer!.setData('application/x-sps-item', item.id);
-                        e.dataTransfer!.effectAllowed = 'copy';
-                      }}
-                      onClick={() => addLibraryItem(item)}
-                      data-item={item.id}
-                    >
-                      <ItemIcon item={item} />
-                      <span class="name">{itemName(item, lang)}</span>
-                      <span class="dim">
-                        {item.w}×{item.d}
-                      </span>
-                    </button>
-                  ))}
-                </div>
+              {!ro && (
+                <button class="btn sm" onClick={() => st.setUI({ dialog: 'custom-item' })}>
+                  <Icon name="plus" /> {t('lib.newCustom')}
+                </button>
               )}
             </div>
-          );
-        })}
-        {!results.length && (
-          <p class="muted" style="padding:10px">
-            {t('lib.noResults')}
-          </p>
+          </div>
         )}
       </div>
     </aside>
