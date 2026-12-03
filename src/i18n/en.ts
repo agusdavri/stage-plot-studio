@@ -80,7 +80,8 @@ export const en: Dict = {
   'view.plan': 'Plan',
   'view.front': 'Front',
   'view.side': 'Side',
-  'view.elevationHint': 'View generated from the plan: switch to Plan to edit.',
+  'view.elevationHint':
+    'Drag an object to move it sideways and up or down (Shift: one axis only). Edit everything else on the Plan.',
 
   'hint.cable': 'Click to add points; double-click or Enter to finish, Esc to cancel.',
   'hint.drawLine': 'Drag to draw.',
@@ -800,7 +801,7 @@ export const en: Dict = {
   'checks.badge': '{n} issues to review',
   'status.shortcutsHint': 'shortcuts',
   'welcome.fromTemplate': 'Start from a template',
-  'view.readOnlyShort': 'generated from the plan',
+  'view.readOnlyShort': 'move objects sideways and in height',
   'grid.altHint': 'Hold Alt while dragging to move without snapping.',
   'sel.count': '{n} selected',
   'cmd.showLibrary': 'Show library',

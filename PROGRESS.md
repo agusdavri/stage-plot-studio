@@ -22,17 +22,17 @@ Ultimo aggiornamento: 3 dicembre 2026.
 - [x] Salvataggio automatico, più progetti, cronologia versioni, apertura con trascinamento, ripristino dell'ultimo progetto.
 - [x] Interfaccia IT/EN, tema chiaro/scuro, scorciatoie, palette comandi, benvenuto con esempio e 6 modelli, presentazione, sola lettura.
 - [x] Redesign dell'interfaccia: token, icone a standard unico, tooltip con scorciatoie, schede raggruppate, Esporta come azione primaria, stati vuoti con azione al posto del tour, unità nei campi, pagine con intestazione e sezioni comprimibili, navigazione in basso su telefono (`docs/redesign/`).
-- [x] Test: 45 unitari, 13 end-to-end (creazione, elementi, canali, salvataggio e ricarica, export PDF/PNG/SVG/DXF/CSV/.spstudio e riapertura, 3D, link condiviso, palette e lingua, modelli e pagine, primo utilizzo senza istruzioni, nomi e tooltip dei pulsanti icona, focus visibile da tastiera, navigazione su telefono, pizzico e spostamento col dito, apertura offline). Contrasto AA verificato su tutte le pagine nei due temi (`npm run check:contrast`).
+- [x] Test: 45 unitari, 14 end-to-end (creazione, elementi, canali, salvataggio e ricarica, export PDF/PNG/SVG/DXF/CSV/.spstudio e riapertura, 3D, link condiviso, palette e lingua, modelli e pagine, primo utilizzo senza istruzioni, nomi e tooltip dei pulsanti icona, focus visibile da tastiera, navigazione su telefono, pizzico e spostamento col dito, apertura offline, spostamento nella vista frontale). Contrasto AA verificato su tutte le pagine nei due temi (`npm run check:contrast`).
 - [x] Documentazione: README, formato file, scorciatoie, decisioni, sistema visivo e primo utilizzo (`docs/redesign/`).
 
 ## Misure
 
-- Primo caricamento: 146,5 kB gzip in tutto (JS 118,7 + dizionario della lingua 11,3 + fflate 6,6 + runtime 0,8 + CSS 9,2); Three.js, PDF e l'altra lingua caricati a richiesta. Prima del redesign: 143,6 kB.
+- Primo caricamento: 147,7 kB gzip in tutto (JS 119,8 + dizionario della lingua 11,3 + fflate 6,6 + runtime 0,8 + CSS 9,2); Three.js, PDF e l'altra lingua caricati a richiesta. Prima del redesign: 143,6 kB.
 - 254 oggetti in scena: ~22 ms per fotogramma durante il trascinamento in Chromium headless senza GPU.
 
 ## Limiti noti
 
-- Le viste frontale e laterale sono generate e non modificabili direttamente.
+- Nelle viste frontale e laterale si spostano gli oggetti in larghezza (o profondità) e in altezza; dimensioni, rotazione e aggiunta di elementi restano in pianta.
 - Gli oggetti 3D sono forme semplificate per categoria, non modelli dei prodotti reali.
 - Sul telefono l'app è pensata per consultare ed esportare; l'editing comodo richiede tablet o computer. Sulla pianta si zooma con due dita e si sposta la vista trascinando uno spazio vuoto.
 - I limiti di caratteri delle console sono indicativi.

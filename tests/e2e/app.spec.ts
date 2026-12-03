@@ -304,3 +304,38 @@ test("offline: dopo la prima visita l'app si apre senza rete, 3D compreso", asyn
   await expect(page.getByTestId('canvas-3d')).toBeVisible({ timeout: 20_000 });
   await context.setOffline(false);
 });
+
+test('vista frontale: trascinare un oggetto cambia posizione e altezza', async ({ page }) => {
+  await page.goto('./');
+  await page.getByTestId('welcome-new').click();
+  await page.getByTestId('suggest-wedge-12').click();
+  const obj = () =>
+    page.evaluate(() => {
+      const s = (window as unknown as { __sps: { scene: { objects: { x: number; z: number }[] } } }).__sps;
+      return { x: s.scene.objects[0].x, z: s.scene.objects[0].z };
+    });
+  const before = await obj();
+  await page.getByTestId('view-front').click();
+  await page.keyboard.press('Escape');
+  // centro dell'oggetto sullo schermo, ricavato dal riquadro di selezione dopo un clic
+  const zoom = await page.evaluate(() => (window as unknown as { __sps: { ui: { zoom: number } } }).__sps.ui.zoom);
+  const box = await page.locator('[data-testid=canvas] svg.editor').boundingBox();
+  const ui = await page.evaluate(
+    () => (window as unknown as { __sps: { ui: { panX: number; panY: number } } }).__sps.ui,
+  );
+  const stageH = await page.evaluate(
+    () => (window as unknown as { __sps: { scene: { stage: { height: number } } } }).__sps.scene.stage.height,
+  );
+  const sx = box!.x + ui.panX + before.x * zoom;
+  const sy = box!.y + ui.panY - (stageH + 0.1) * zoom;
+  await page.mouse.move(sx, sy);
+  await page.mouse.down();
+  await page.mouse.move(sx + 1 * zoom, sy - 0.5 * zoom, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByTestId('elev-selection')).toBeVisible();
+  const after = await obj();
+  expect(after.x).toBeCloseTo(before.x + 1, 1);
+  expect(after.z).toBeCloseTo(before.z + 0.5, 1);
+  await page.keyboard.press('Control+z');
+  expect((await obj()).z).toBeCloseTo(before.z, 2);
+});

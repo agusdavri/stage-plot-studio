@@ -83,7 +83,8 @@ export const it = {
   'view.plan': 'Pianta',
   'view.front': 'Frontale',
   'view.side': 'Laterale',
-  'view.elevationHint': 'Vista generata dalla pianta: per modificarla torna su Pianta.',
+  'view.elevationHint':
+    'Trascina un oggetto per spostarlo in larghezza e in altezza (Maiusc: un asse solo). Il resto si modifica in Pianta.',
 
   // suggerimenti area disegno
   'hint.cable': 'Clic per aggiungere punti; doppio clic o Invio per terminare, Esc per annullare.',
@@ -837,7 +838,7 @@ export const it = {
   'checks.badge': '{n} problemi da controllare',
   'status.shortcutsHint': 'scorciatoie',
   'welcome.fromTemplate': 'Parti da un modello',
-  'view.readOnlyShort': 'generata dalla pianta',
+  'view.readOnlyShort': 'sposta oggetti in larghezza e altezza',
   'grid.altHint': 'Tieni premuto Alt mentre trascini per spostare senza aggancio.',
   'sel.count': '{n} selezionati',
   'cmd.showLibrary': 'Mostra libreria',

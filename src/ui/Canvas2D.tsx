@@ -9,6 +9,7 @@ import {
   objectBounds,
   objectFromItem,
   snap,
+  supportHeight,
   translateObject,
 } from '../model/ops';
 import type { Point, SceneObject } from '../model/schema';
@@ -54,7 +55,8 @@ type Drag =
   | { kind: 'marquee'; start: Point; cur: Point; additive: boolean }
   | { kind: 'pan'; sx: number; sy: number; px: number; py: number }
   | { kind: 'measure'; start: Point; cur: Point }
-  | { kind: 'create'; tool: 'arrow' | 'dimension' | 'callout'; start: Point; cur: Point };
+  | { kind: 'create'; tool: 'arrow' | 'dimension' | 'callout'; start: Point; cur: Point }
+  | { kind: 'elev'; start: Point; id: string; x: number; y: number; z: number };
 
 interface Guide {
   x1: number;
@@ -93,8 +95,17 @@ export function Canvas2D() {
   }, []);
 
   const fit = () => {
-    const b = sceneBounds(scene);
-    const m = 1.2;
+    let b = sceneBounds(scene);
+    // viste frontale e laterale: inquadra il loro disegno, non la pianta
+    const vb =
+      ui.view2d !== 'plan'
+        ? elevation?.svg
+            .match(/viewBox="([^"]+)"/)?.[1]
+            .split(' ')
+            .map(Number)
+        : null;
+    if (vb && vb.length === 4) b = { ...b, minX: vb[0], minY: vb[1], maxX: vb[0] + vb[2], maxY: vb[1] + vb[3] };
+    const m = ui.view2d !== 'plan' ? 0.2 : 1.2;
     const w = b.maxX - b.minX + 2 * m;
     const h = b.maxY - b.minY + 2 * m;
     const z = Math.max(5, Math.min(400, Math.min((size.w - 30) / w, (size.h - 30) / h)));
@@ -138,6 +149,30 @@ export function Canvas2D() {
     return { x: (e.clientX - r.left - ui.panX) / zoom, y: (e.clientY - r.top - ui.panY) / zoom };
   };
   const snapOn = (e?: { altKey: boolean }) => scene.grid.snap && !e?.altKey;
+
+  /** rettangoli degli oggetti nelle viste frontale/laterale (stesse regole del disegno) */
+  const elevBoxes = (view: 'front' | 'side') =>
+    scene.objects
+      .filter((o) => o.kind === 'item' && isObjectVisible(scene, o) && resolveItem(o.type, project)?.shape !== 'zone')
+      .sort((a, b) => (view === 'front' ? a.y - b.y : b.x - a.x))
+      .map((o) => {
+        const b = objectBounds(o);
+        const base = scene.stage.height + supportHeight(scene, o) + o.z;
+        const [a0, a1] = view === 'front' ? [b.minX, b.maxX] : [b.minY, b.maxY];
+        const w = Math.max(a1 - a0, 0.2);
+        const cx = (a0 + a1) / 2;
+        return { o, x0: cx - w / 2, x1: cx + w / 2, y0: -(base + Math.max(o.h, 0.05)), y1: -base };
+      });
+  /** oggetto più vicino all'osservatore sotto il punto (disegnato per ultimo) */
+  const elevHit = (p: Point) => {
+    if (ui.view2d === 'plan') return null;
+    const boxes = elevBoxes(ui.view2d);
+    for (let i = boxes.length - 1; i >= 0; i--) {
+      const b = boxes[i];
+      if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return b.o;
+    }
+    return null;
+  };
   const g = scene.grid.size;
 
   // ---------------------------------------------------- render data
@@ -261,6 +296,15 @@ export function Canvas2D() {
       return;
     }
     if (ui.view2d !== 'plan') {
+      // nelle viste frontale e laterale si sposta un oggetto in larghezza (o profondità) e in altezza
+      const o = !readOnly && ui.tool === 'select' ? elevHit(p) : null;
+      if (o && isObjectEditable(scene, o)) {
+        store.select([o.id]);
+        store.beginGesture();
+        setDrag({ kind: 'elev', start: p, id: o.id, x: o.x, y: o.y, z: o.z });
+        return;
+      }
+      if (o) store.select([o.id]);
       setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, px: ui.panX, py: ui.panY });
       return;
     }
@@ -445,6 +489,28 @@ export function Canvas2D() {
         });
         break;
       }
+      case 'elev': {
+        const front = ui.view2d === 'front';
+        let dh = p.x - drag.start.x;
+        let dz = -(p.y - drag.start.y);
+        // Maiusc: un solo asse, quello del movimento più ampio
+        if (e.shiftKey) {
+          if (Math.abs(dh) > Math.abs(dz)) dz = 0;
+          else dh = 0;
+        }
+        const h0 = front ? drag.x : drag.y;
+        const nh = snapOn(e) ? snap(h0 + dh, g) : h0 + dh;
+        const nz = Math.max(0, snapOn(e) ? snap(drag.z + dz, 0.05) : drag.z + dz);
+        store.gesture((_p, sc) => {
+          const o = sc.objects.find((x) => x.id === drag.id);
+          if (!o) return;
+          o.x = drag.x;
+          o.y = drag.y;
+          translateObject(o, front ? nh - drag.x : 0, front ? 0 : nh - drag.y);
+          o.z = Math.round(nz * 1000) / 1000;
+        });
+        break;
+      }
       case 'resize': {
         const r = (drag.rot * Math.PI) / 180;
         const vx = (p.x - drag.anchor.x) * Math.cos(r) + (p.y - drag.anchor.y) * Math.sin(r);
@@ -492,6 +558,7 @@ export function Canvas2D() {
     if (!drag) return;
     switch (drag.kind) {
       case 'move':
+      case 'elev':
         store.endGesture(t('hist.move'));
         break;
       case 'resize':
@@ -815,7 +882,7 @@ export function Canvas2D() {
           <line y1={sy} y2={sy} x1={Math.abs(y % 1) < 1e-6 ? 10 : 15} x2={22} stroke="currentColor" stroke-width="1" />
           {Math.abs(y % (step * 2)) < 1e-6 && (
             <text x={2} y={sy - 2} fill="currentColor" font-size="9">
-              {fmtNum(y, 1)}
+              {fmtNum(ui.view2d === 'plan' ? y : -y || 0, 1)}
             </text>
           )}
         </g>,
@@ -833,7 +900,7 @@ export function Canvas2D() {
             {ticksY}
           </svg>
         </div>
-        <div class="ruler-corner" title="m" />
+        <div class="ruler-corner" aria-hidden="true" />
       </>
     );
   };
@@ -1004,9 +1071,36 @@ export function Canvas2D() {
             </>
           ) : (
             elevation && (
-              <g
-                dangerouslySetInnerHTML={{ __html: elevation.svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '') }}
-              />
+              <>
+                <g
+                  dangerouslySetInnerHTML={{ __html: elevation.svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '') }}
+                />
+                {elevBoxes(ui.view2d)
+                  .filter((b) => ui.selection.includes(b.o.id))
+                  .map((b) => (
+                    <g key={b.o.id} class="elev-sel" data-testid="elev-selection">
+                      <rect
+                        x={b.x0}
+                        y={b.y0}
+                        width={b.x1 - b.x0}
+                        height={b.y1 - b.y0}
+                        fill="none"
+                        stroke="var(--accent)"
+                        stroke-width={1.5 / zoom}
+                        stroke-dasharray={`${5 / zoom} ${3 / zoom}`}
+                      />
+                      <text
+                        x={b.x1 + 6 / zoom}
+                        y={b.y0 + 12 / zoom}
+                        font-size={11 / zoom}
+                        fill="var(--accent-text)"
+                        font-family="var(--mono)"
+                      >
+                        {`z ${fmtNum(b.o.z, 2)} m`}
+                      </text>
+                    </g>
+                  ))}
+              </>
             )
           )}
         </g>
