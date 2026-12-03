@@ -65,14 +65,12 @@ export const it = {
   'cmd.toggleBottom': 'Mostra/nascondi lista canali',
   'cmd.toggleLibrary': 'Mostra/nascondi libreria',
   'cmd.toggleProps': 'Mostra/nascondi proprietà',
-  'cmd.tour': 'Tour guidato',
   'cmd.undo': 'Annulla',
   'cmd.ungroup': 'Separa gruppo',
   'cmd.unlock': 'Sblocca',
   'cmd.versions': 'Cronologia versioni',
   'cmd.zoomIn': 'Ingrandisci',
   'cmd.zoomOut': 'Riduci',
-  'menu.file': 'Menu file',
 
   // strumenti
   'tool.select': 'Seleziona',
@@ -757,7 +755,6 @@ export const it = {
   'welcome.exampleDesc': 'Band rock completa: PA, luci, video, 30+ canali, mix e patch.',
   'welcome.open': 'Apri un file',
   'welcome.openDesc': '.spstudio, JSON, XML o viewer HTML.',
-  'welcome.tour': 'Tour guidato',
   'welcome.privacy': 'Nessun account, nessun server: i progetti sono salvati solo su questo dispositivo.',
   'projects.title': 'I miei progetti',
   'projects.new': 'Nuovo progetto',
@@ -827,28 +824,20 @@ export const it = {
     'Stage Plot Studio è un’app web gratuita e open source per tecnici audio, luci e video: pianta del palco, 3D, liste canali, patch, monitor, rider e scheda tecnica.',
   'about.privacy': 'Funziona interamente nel browser: nessun dato lascia il dispositivo, salvo i file che esporti tu.',
 
-  // tour
-  'tour.title': 'Tour guidato',
-  'tour.step': 'Passo {n} di {total}',
-  'tour.skip': 'Salta',
-  'tour.prev': 'Indietro',
-  'tour.next': 'Avanti',
-  'tour.done': 'Fine',
-  'tour.library.title': 'Libreria',
-  'tour.library.text':
-    'Oltre 590 elementi: strumenti, microfoni, spie, PA, luci, video, pedane. Cerca per nome o modello e trascina sulla pianta.',
-  'tour.canvas.title': 'Pianta',
-  'tour.canvas.text':
-    'Sposta, ruota e ridimensiona con le maniglie. Rotella per lo zoom, spazio + trascina per spostare la vista. Il pubblico è in basso.',
-  'tour.properties.title': 'Proprietà',
-  'tour.properties.text':
-    'Misure, quota, livello, potenza, peso e dati del musicista. Senza selezione qui imposti il palco.',
-  'tour.channels.title': 'Canali collegati',
-  'tour.channels.text':
-    'Gli strumenti generano i loro canali. Seleziona un canale per evidenziare l’oggetto e viceversa; trascina per riordinare.',
-  'tour.tabs.title': 'Sezioni',
-  'tour.tabs.text':
-    '3D, patch, mix monitor, rider con corrente e pesi, calcoli audio, controlli automatici ed esportazioni.',
-  'tour.palette.title': 'Palette comandi',
-  'tour.palette.text': 'Ctrl/Cmd+K per trovare qualsiasi comando o elemento. Premi ? per l’elenco delle scorciatoie.',
+  'nav.draw': 'Disegno',
+  'nav.audio': 'Audio',
+  'nav.doc': 'Documento',
+  'nav.tools': 'Strumenti',
+  'menu.more': 'Altro: file, condivisione, vista, aiuto',
+  'menu.project': 'Progetto',
+  'menu.share': 'Condividi',
+  'menu.view': 'Vista',
+  'menu.help': 'Aiuto',
+  'cmd.themeLight': 'Passa al tema chiaro',
+  'cmd.themeDark': 'Passa al tema scuro',
+  'meta.titlePh': 'Titolo del progetto',
+  'export.ctaTip': 'Esporta PDF, immagini, liste e file',
+  'checks.badge': '{n} problemi da controllare',
+  'status.shortcutsHint': 'scorciatoie',
+  'welcome.fromTemplate': 'Parti da un modello',
 } as const;

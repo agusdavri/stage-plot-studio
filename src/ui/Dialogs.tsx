@@ -67,59 +67,42 @@ function WelcomeDialog({ templatesOnly = false }: { templatesOnly?: boolean }) {
       wide
       testid="dialog-welcome"
     >
-      {!templatesOnly && (
-        <p class="muted" style="margin-top:0">
-          {t('welcome.intro')}
-        </p>
-      )}
-      <div class="welcome-grid">
-        <button class="tpl" onClick={() => newProject()} data-testid="welcome-new">
-          <Icon name="plus" size={22} />
+      {!templatesOnly && <p class="page-desc mb-4">{t('welcome.intro')}</p>}
+      <div class="welcome-main">
+        <button class="tpl big primary" onClick={() => newProject()} data-testid="welcome-new">
+          <Icon name="filePlus" size={24} />
           <b>{t('welcome.empty')}</b>
-          <span class="muted small">{t('welcome.emptyDesc')}</span>
+          <span>{t('welcome.emptyDesc')}</span>
         </button>
-        <button class="tpl" onClick={() => openExample()} data-testid="welcome-example">
-          <Icon name="play" size={22} />
+        <button class="tpl big" onClick={() => openExample()} data-testid="welcome-example">
+          <Icon name="play" size={24} />
           <b>{t('welcome.example')}</b>
-          <span class="muted small">{t('welcome.exampleDesc')}</span>
+          <span>{t('welcome.exampleDesc')}</span>
         </button>
         {!templatesOnly && (
           <button
-            class="tpl"
+            class="tpl big"
             onClick={() => {
               close();
               openFileDialog();
             }}
           >
-            <Icon name="folder" size={22} />
+            <Icon name="folder" size={24} />
             <b>{t('welcome.open')}</b>
-            <span class="muted small">{t('welcome.openDesc')}</span>
+            <span>{t('welcome.openDesc')}</span>
           </button>
         )}
+      </div>
+      <div class="section-label">{t('welcome.fromTemplate')}</div>
+      <div class="welcome-grid">
         {TEMPLATES.map((tp) => (
           <button class="tpl" key={tp.id} onClick={() => openTemplate(tp.id)} data-testid={`tpl-${tp.id}`}>
-            <Icon name="file" size={22} />
             <b>{lang === 'en' ? tp.en : tp.it}</b>
-            <span class="muted small">{lang === 'en' ? tp.descEn : tp.descIt}</span>
+            <span>{lang === 'en' ? tp.descEn : tp.descIt}</span>
           </button>
         ))}
       </div>
-      {!templatesOnly && (
-        <div class="row" style="margin-top:14px">
-          <button
-            class="btn"
-            onClick={() => {
-              openExample();
-              store.setUI({ tourStep: 0 });
-            }}
-            data-testid="start-tour"
-          >
-            <Icon name="help" /> {t('welcome.tour')}
-          </button>
-          <span class="spacer" />
-          <span class="muted small">{t('welcome.privacy')}</span>
-        </div>
-      )}
+      {!templatesOnly && <p class="hint mt-4">{t('welcome.privacy')}</p>}
     </Dialog>
   );
 }
@@ -132,12 +115,12 @@ function ProjectsDialog() {
   }, []);
   return (
     <Dialog title={t('projects.title')} onClose={close} wide testid="dialog-projects">
-      <div class="row" style="margin-bottom:10px">
+      <div class="row mb-3">
         <button class="btn primary" onClick={() => newProject()}>
           <Icon name="plus" /> {t('projects.new')}
         </button>
         <button class="btn" onClick={() => store.setUI({ dialog: 'templates' })}>
-          <Icon name="file" /> {t('welcome.templates')}
+          <Icon name="fileText" /> {t('welcome.templates')}
         </button>
         <button
           class="btn"
@@ -168,14 +151,14 @@ function ProjectsDialog() {
                   <td>
                     <b>{p.title || t('project.untitled')}</b>
                     {p.id === store.project.id && (
-                      <span class="badge" style="margin-left:6px">
+                      <span class="badge accent ml-1">
                         {t('projects.current')}
                       </span>
                     )}
                   </td>
                   <td class="small">{new Date(p.updatedAt).toLocaleString(store.ui.lang)}</td>
                   <td class="small muted">{t('projects.stats', { s: p.scenes, o: p.objects, c: p.channels })}</td>
-                  <td style="white-space:nowrap">
+                  <td class="nowrap-text right-text">
                     <button
                       class="btn sm"
                       onClick={async () => {
@@ -188,7 +171,7 @@ function ProjectsDialog() {
                     <button
                       class="btn sm icon ghost danger"
                       disabled={p.id === store.project.id}
-                      title={t('cmd.delete')}
+                      data-tip={t('cmd.delete')}
                       aria-label={t('cmd.delete')}
                       onClick={async () => {
                         if (!confirm(t('projects.confirmDelete', { name: p.title }))) return;
@@ -218,7 +201,7 @@ function VersionsDialog() {
   }, []);
   return (
     <Dialog title={t('versions.title')} onClose={close} testid="dialog-versions">
-      <p class="muted small" style="margin-top:0">
+      <p class="page-desc mb-3">
         {t('versions.intro')}
       </p>
       <button
@@ -232,10 +215,10 @@ function VersionsDialog() {
         <Icon name="save" /> {t('versions.snapshot')}
       </button>
       {list?.length === 0 && <p class="muted">{t('versions.empty')}</p>}
-      <div style="margin-top:8px">
+      <div class="mt-2">
         {list?.map((v) => (
-          <div class="row" key={v.key} style="border-bottom:1px solid var(--line);padding:6px 0">
-            <Icon name="history" size={14} />
+          <div class="fmt-row" key={v.key}>
+            <Icon name="history" />
             <span class="grow small">
               <b>{v.label}</b> · {new Date(v.savedAt).toLocaleString(store.ui.lang)}
             </span>
@@ -263,7 +246,7 @@ function ShortcutsDialog() {
   const fmt = (k: string) => (mac ? k.replace(/Ctrl/g, '⌘').replace(/Alt/g, '⌥') : k);
   return (
     <Dialog title={t('shortcuts.title')} onClose={close} wide testid="dialog-shortcuts">
-      <div class="grid2" style="align-items:start">
+      <div class="grid2 start">
         {SHORTCUT_GROUPS.map((g) => (
           <div key={g.title}>
             <h4>{t(g.title)}</h4>
@@ -271,7 +254,7 @@ function ShortcutsDialog() {
               <tbody>
                 {g.items.map(([k, label]) => (
                   <tr key={k}>
-                    <td style="white-space:nowrap">
+                    <td class="nowrap-text">
                       <kbd>{fmt(k)}</kbd>
                     </td>
                     <td>{t(label)}</td>
@@ -363,13 +346,17 @@ function CommandPalette() {
               onMouseEnter={() => setIdx(i)}
               onClick={() => exec(i)}
             >
-              {'item' in c && c.item ? <ItemIcon item={c.item} size={20} /> : <Icon name="command" size={16} />}
+              {'item' in c && c.item ? (
+                <ItemIcon item={c.item} size={20} />
+              ) : (
+                <Icon name={c.kind === 'cmd' && c.id.startsWith('tab-') ? 'chevronRight' : 'command'} />
+              )}
               <span class="grow">{c.label}</span>
               {c.hint && <kbd>{c.hint}</kbd>}
             </div>
           ))}
           {!all.length && (
-            <div class="muted small" style="padding:12px">
+            <div class="muted small p-3">
               {t('palette.none')}
             </div>
           )}
@@ -468,8 +455,8 @@ function CustomItemDialog() {
         </>
       }
     >
-      <div class="row" style="align-items:flex-start;gap:16px">
-        <div style="width:96px;height:96px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--canvas)">
+      <div class="row start gap-4">
+        <div class="custom-preview">
           <ItemIcon item={preview} size={80} />
         </div>
         <div class="grow stack">
@@ -531,7 +518,7 @@ function CustomItemDialog() {
                 <button
                   class="btn sm icon ghost"
                   aria-label={t('cmd.delete')}
-                  title={t('cmd.delete')}
+                  data-tip={t('cmd.delete')}
                   onClick={() =>
                     store.commit(
                       t('hist.customItem'),
@@ -556,17 +543,17 @@ function ShareDialog() {
   const kb = (r.length / 1024).toFixed(1);
   return (
     <Dialog title={t('share.title')} onClose={close} testid="dialog-share">
-      <p class="muted small" style="margin-top:0">
+      <p class="page-desc mb-3">
         {t('share.intro')}
       </p>
       {r.tooLong ? (
-        <div class="card" style="border-color:var(--danger)">
+        <div class="card danger row nowrap">
           <Icon name="alert" /> {t('share.tooLong', { kb })}
         </div>
       ) : (
         <>
           {r.warn && (
-            <div class="card" style="border-color:var(--warn);margin-bottom:8px">
+            <div class="card warn row nowrap mb-2">
               <Icon name="alert" /> {t('share.long', { kb })}
             </div>
           )}
@@ -574,11 +561,11 @@ function ShareDialog() {
             readOnly
             rows={4}
             value={r.url}
-            style="width:100%;font-family:var(--mono);font-size:11px"
+            class="mono xsmall"
             data-testid="share-url"
             onFocus={(e) => (e.target as HTMLTextAreaElement).select()}
           />
-          <div class="row" style="margin-top:8px">
+          <div class="row mt-2">
             <button
               class="btn primary"
               onClick={async () => {
