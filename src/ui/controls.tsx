@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Icon } from './icons';
 
@@ -182,7 +182,8 @@ export function Dialog({
   testid?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // layout effect: Esc funziona anche se premuto subito dopo l'apertura
+  useLayoutEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     const k = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {

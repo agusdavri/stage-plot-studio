@@ -149,8 +149,58 @@ test('palette comandi, scorciatoie e lingua', async ({ page }) => {
   await page.keyboard.press('?');
   await expect(page.getByTestId('dialog-shortcuts')).toBeVisible();
   await page.keyboard.press('Escape');
+  // lingua e tema sono nel menu "Altro"
+  await page.getByTestId('file-menu').click();
   await page.getByTestId('lang-select').selectOption('en');
   await expect(page.getByTestId('tab-channels')).toContainText('Channels');
+});
+
+test('primo utilizzo: palco vuoto, batteria e voce, canali, PDF senza istruzioni', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('./');
+  // 1. benvenuto: la scelta principale è "Nuovo progetto"
+  await page.getByTestId('welcome-new').click();
+  // 2. la pianta vuota dice cosa fare e propone elementi da aggiungere con un clic
+  const empty = page.getByTestId('plan-empty');
+  await expect(empty).toBeVisible();
+  await expect(empty).toContainText('Libreria');
+  await page.getByTestId('suggest-drumkit-5').click();
+  await expect(page.locator('[data-testid=canvas] .obj')).toHaveCount(1);
+  await expect(empty).toHaveCount(0);
+  // 3. la voce dalla libreria (sezione "Più usati" aperta di default)
+  await page.locator('[data-item="vox-lead"]').first().click();
+  await expect(page.locator('[data-testid=canvas] .obj')).toHaveCount(2);
+  // 4. i canali sono già generati: la scheda Canali li mostra
+  await page.getByTestId('tab-channels').click();
+  await expect(rows(page)).toHaveCount(11);
+  // 5. "Esporta" è l'azione primaria sempre visibile; il PDF è in evidenza
+  await page.getByTestId('tab-export').click();
+  await expect(page.getByTestId('export-summary')).toBeVisible();
+  const [d] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-pdf').click()]);
+  expect(d.suggestedFilename()).toMatch(/\.pdf$/);
+  // nessun tour né overlay da chiudere
+  await expect(page.locator('.tour, [data-tour]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('pulsanti solo icona: nome accessibile e tooltip con scorciatoia', async ({ page }) => {
+  await startEmpty(page);
+  const unnamed = await page.$$eval(
+    'button.icon',
+    (els) => els.filter((b) => !b.getAttribute('aria-label') && !b.textContent?.trim()).length,
+  );
+  expect(unnamed).toBe(0);
+  await page.getByTestId('undo').hover();
+  const tip = page.getByTestId('tooltip');
+  await expect(tip).toBeVisible();
+  await expect(tip.locator('kbd')).toContainText('Z');
+  // da tastiera il tooltip compare subito al focus
+  await page.keyboard.press('Escape');
+  await page.getByTestId('open-palette').focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(tip).toBeVisible();
 });
 
 test('template e pagine principali senza errori', async ({ page }) => {

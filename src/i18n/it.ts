@@ -345,13 +345,15 @@ export const it = {
   'ch.console': 'Console',
   'ch.consoleGeneric': 'Generica',
   'ch.dragHint': 'Trascina per riordinare',
-  'ch.empty': 'Aggiungi strumenti e voci in pianta: i canali si creano da soli. Oppure parti da un modello o importa una lista.',
+  'ch.empty':
+    'Aggiungi strumenti e voci in pianta: i canali si creano da soli. Oppure parti da un modello o importa una lista.',
   'ch.export': 'Esporta',
   'ch.exportConsole': 'Nomi per {console} (CSV)',
   'ch.import': 'Importa',
   'ch.importAppend': 'Importa CSV/XLSX (aggiungi)',
   'ch.importReplace': 'Importa CSV/XLSX (sostituisci)',
-  'ch.intro': 'Collegata agli oggetti in pianta: aggiungi, rinomina o riordina e ogni modifica vale anche per patch, monitor e PDF.',
+  'ch.intro':
+    'Collegata agli oggetti in pianta: aggiungi, rinomina o riordina e ogni modifica vale anche per patch, monitor e PDF.',
   'ch.openFull': 'Apri a tutta pagina',
   'ch.scribbleMax': 'Caratteri scribble strip',
   'ch.showOnPlan': 'Mostra in pianta',
@@ -434,7 +436,8 @@ export const it = {
   'patch.addBox': 'Aggiungi stagebox',
   'patch.box': 'Stagebox',
   'patch.location': 'Posizione',
-  'patch.intro': 'Clic su una porta per assegnarle un canale o un’uscita. Il patch automatico riempie le porte libere in ordine.',
+  'patch.intro':
+    'Clic su una porta per assegnarle un canale o un’uscita. Il patch automatico riempie le porte libere in ordine.',
   'patch.issues': '{n} problemi di patch',
   'patch.noBoxes': 'Aggiungi una stagebox, poi usa il patch automatico per assegnare i canali alle porte.',
   'patch.usage': '{used}/{total} ingressi usati',
@@ -855,7 +858,8 @@ export const it = {
   'stage.moreSub': 'opzionali',
   'layers.sub': '{n} nascosti',
   'empty.plan.title': 'Il palco è vuoto',
-  'empty.plan.text': 'Trascina uno strumento dalla Libreria a sinistra, oppure aggiungi subito uno di questi. I canali si creano da soli.',
+  'empty.plan.text':
+    'Trascina uno strumento dalla Libreria a sinistra, oppure aggiungi subito uno di questi. I canali si creano da soli.',
   'empty.plan.foot': 'Misure del palco: pannello Proprietà a destra · Ctrl+K per cercare',
   'cmd.zoomLevel': 'Livello di zoom',
   'ch.addTip': 'Aggiungi un canale vuoto sotto quello selezionato',
@@ -870,7 +874,8 @@ export const it = {
   'ch.polarityTip': 'Inversione di polarità',
   'ch.emptyTitle': 'Nessun canale',
   'ch.goPlan': 'Vai alla pianta',
-  'out.emptyText': 'Spie e in-ear aggiunte in pianta creano le uscite da sole. Usa “Aggiungi uscita” per mix, matrici o registrazione.',
+  'out.emptyText':
+    'Spie e in-ear aggiunte in pianta creano le uscite da sole. Usa “Aggiungi uscita” per mix, matrici o registrazione.',
   'out.intro': 'Mix monitor, side fill, matrici e mandate: una riga per uscita della console.',
   'common.more': 'Altre azioni',
   'patch.exportCsv': 'Esporta patch CSV',
@@ -895,16 +900,20 @@ export const it = {
   'meta.intro': 'Dati che finiscono in copertina e nel rider: evento, orari, contatti e revisioni del documento.',
   'meta.toc': 'Sezioni della pagina',
   'meta.noContacts': 'Nessun contatto. Aggiungi almeno tour manager e fonico: compaiono sulla copertina del PDF.',
-  'rider.intro': 'Richieste tecniche per reparto, corrente, pesi, materiali e checklist. Tutto finisce nella scheda PDF.',
+  'rider.intro':
+    'Richieste tecniche per reparto, corrente, pesi, materiali e checklist. Tutto finisce nella scheda PDF.',
   'rider.toPdf': 'Esporta come PDF',
   'rider.emptyTable': 'Si riempie da solo quando aggiungi elementi in pianta.',
-  'calc.intro': 'Calcolatori rapidi per ritardi, livelli, coperture e corrente. I risultati si aggiornano mentre scrivi.',
+  'calc.intro':
+    'Calcolatori rapidi per ritardi, livelli, coperture e corrente. I risultati si aggiornano mentre scrivi.',
   'calc.speedLabel': 'velocità del suono',
-  'calc.tempHint': 'La temperatura dell’aria cambia la velocità del suono e quindi tutti i ritardi e le lunghezze d’onda. Vale anche per lo strumento Misura in pianta.',
+  'calc.tempHint':
+    'La temperatura dell’aria cambia la velocità del suono e quindi tutti i ritardi e le lunghezze d’onda. Vale anche per lo strumento Misura in pianta.',
   'chk.filter': 'Filtra per gravità',
   'chk.allGoodTitle': 'Tutto a posto',
   'chk.filteredOut': 'Nessun problema con i filtri attivi. Riattiva un filtro per vederli.',
-  'exp.intro': 'Il PDF è il documento da mandare al locale e al service. Gli altri formati servono per software CAD, fogli di calcolo e archivio.',
+  'exp.intro':
+    'Il PDF è il documento da mandare al locale e al service. Gli altri formati servono per software CAD, fogli di calcolo e archivio.',
   'exp.summary': 'Cosa conterrà',
   'exp.summaryCount': '{n} sezioni',
   'exp.summaryScenes': '{n} scene',
