@@ -28,7 +28,9 @@ import {
 import { store, useStore } from '../state/store';
 import { addLibraryItem } from './commands';
 import { ContextMenu, type MenuState } from './ContextMenu';
+import { IconButton } from './controls';
 import { Icon } from './icons';
+import { ItemIcon } from './LibraryPanel';
 
 const HANDLE_PX = 8;
 const symbolCache = new Map<string, string>();
@@ -799,11 +801,8 @@ export function Canvas2D() {
           ? t('hint.text')
           : ui.tool === 'arrow' || ui.tool === 'dimension' || ui.tool === 'callout'
             ? t('hint.drawLine')
-            : visible.length === 0 && ui.view2d === 'plan' && !readOnly
-              ? t('hint.empty')
-              : ui.view2d !== 'plan'
-                ? t('hint.elevation')
-                : '';
+            : '';
+  const showEmpty = scene.objects.length === 0 && ui.view2d === 'plan' && !readOnly && ui.tool === 'select';
 
   return (
     <div
@@ -962,33 +961,22 @@ export function Canvas2D() {
         </g>
       </svg>
       {rulers()}
-      {hint && <div class="canvas-hint">{hint}</div>}
+      {hint && (
+        <div class="canvas-hint" role="status">
+          {hint}
+        </div>
+      )}
+      {showEmpty && <PlanEmpty />}
       <div class="zoom-ctl">
-        <button
-          class="btn sm icon ghost"
-          title={t('cmd.zoomOut')}
-          aria-label={t('cmd.zoomOut')}
-          onClick={() => zoomBy(1 / 1.25)}
-        >
-          <Icon name="zoomOut" />
-        </button>
-        <span class="mono small" style="min-width:44px;text-align:center">
+        <IconButton icon="zoomOut" label={t('cmd.zoomOut')} kbd="−" onClick={() => zoomBy(1 / 1.25)} />
+        <span class="zoom-val" aria-label={t('cmd.zoomLevel')}>
           {Math.round(zoom)} px/m
         </span>
-        <button
-          class="btn sm icon ghost"
-          title={t('cmd.zoomIn')}
-          aria-label={t('cmd.zoomIn')}
-          onClick={() => zoomBy(1.25)}
-        >
-          <Icon name="zoomIn" />
-        </button>
-        <button class="btn sm icon ghost" title={t('cmd.fit')} aria-label={t('cmd.fit')} onClick={fit}>
-          <Icon name="fit" />
-        </button>
+        <IconButton icon="zoomIn" label={t('cmd.zoomIn')} kbd="+" onClick={() => zoomBy(1.25)} />
+        <IconButton icon="fit" label={t('cmd.fit')} kbd="0" onClick={fit} />
       </div>
       {hover && ui.view2d === 'plan' && (
-        <div style="position:absolute;left:30px;bottom:8px" class="mono small muted" data-testid="cursor-pos">
+        <div class="cursor-pos" data-testid="cursor-pos">
           x {fmtNum(hover.x, 2)} · y {fmtNum(hover.y, 2)} m
         </div>
       )}
@@ -1008,4 +996,38 @@ export function Canvas2D() {
 
 export function objectTitle(o: SceneObject): string {
   return objectName(o, store.ui.lang, store.project);
+}
+
+const EMPTY_SUGGEST = ['drumkit-5', 'vox-lead', 'wedge-12'];
+
+/** pianta vuota: cosa fare e tre elementi da aggiungere con un clic (non blocca la pianta) */
+function PlanEmpty() {
+  const st = useStore();
+  const lang = st.ui.lang;
+  const items = EMPTY_SUGGEST.map((id) => getItem(id)).filter((x) => !!x);
+  return (
+    <div class="plan-empty" data-testid="plan-empty">
+      <div class="card">
+        <Icon name="stage" size={28} class="muted" />
+        <h3>{t('empty.plan.title')}</h3>
+        <p class="secondary small">{t('empty.plan.text')}</p>
+        <div class="suggest">
+          {items.map((it) => (
+            <button key={it!.id} onClick={() => addLibraryItem(it!)} data-testid={`suggest-${it!.id}`}>
+              <ItemIcon item={it!} size={36} />
+              <span>{lang === 'en' ? it!.en : it!.it}</span>
+            </button>
+          ))}
+        </div>
+        <div class="foot">
+          {!st.ui.leftOpen && (
+            <button class="btn sm" onClick={() => store.setUI({ leftOpen: true })}>
+              <Icon name="panelLeft" /> {t('cmd.showLibrary')}
+            </button>
+          )}
+          <span>{t('empty.plan.foot')}</span>
+        </div>
+      </div>
+    </div>
+  );
 }
