@@ -8,6 +8,7 @@ import { store, useStore } from '../state/store';
 import { buildThreeScene, presetCamera, type Built, type BuildOptions } from '../three/build';
 import { disposeTree, exportSceneGlb } from '../three/offscreen';
 import { Icon } from './icons';
+import { IconButton } from './controls';
 
 interface Opts {
   ortho: boolean;
@@ -268,9 +269,25 @@ export default function View3D() {
     <div class="view3d" data-testid="view-3d">
       <div class="view3d-stage" ref={host}>
         {err && <div class="empty-state">{err}</div>}
-        <div class="view3d-hint muted small">{t('v3d.hint')}</div>
+        <ul class="view3d-hint" aria-label={t('v3d.hintLabel')}>
+          <li>
+            <kbd>{t('v3d.mDrag')}</kbd> {t('v3d.hOrbit')}
+          </li>
+          <li>
+            <kbd>{t('v3d.mWheel')}</kbd> {t('v3d.hZoom')}
+          </li>
+          <li>
+            <kbd>{t('v3d.mRight')}</kbd> {t('v3d.hPan')}
+          </li>
+        </ul>
+        <div class="view3d-tools">
+          <IconButton icon="maximize" label={t('v3d.fullscreen')} variant="default" onClick={fullscreen} />
+        </div>
       </div>
-      <aside class="view3d-side">
+      <aside class="view3d-side" aria-label={t('tab.3d')}>
+        <div class="panel-head">
+          <h2>{t('tab.3d')}</h2>
+        </div>
         <div class="section">
           <h3>{t('v3d.presets')}</h3>
           <div class="btn-grid">
@@ -290,7 +307,7 @@ export default function View3D() {
                   (e.target as HTMLSelectElement).value = '';
                 }}
               >
-                <option value="">—</option>
+                <option value="">{t('v3d.povPick')}</option>
                 {performers.map((o) => (
                   <option value={o.id} key={o.id}>
                     {o.person?.name || o.label || o.person?.role || o.type}
@@ -302,18 +319,19 @@ export default function View3D() {
         </div>
         <div class="section">
           <h3>{t('v3d.camera')}</h3>
-          <div class="seg">
-            <button class={`btn sm${!opts.ortho ? ' active' : ''}`} onClick={() => setOpts({ ...opts, ortho: false })}>
+          <div class="seg block" role="group" aria-label={t('v3d.camera')}>
+            <button class="btn sm" aria-pressed={!opts.ortho} onClick={() => setOpts({ ...opts, ortho: false })}>
               {t('v3d.persp')}
             </button>
-            <button class={`btn sm${opts.ortho ? ' active' : ''}`} onClick={() => setOpts({ ...opts, ortho: true })}>
+            <button class="btn sm" aria-pressed={opts.ortho} onClick={() => setOpts({ ...opts, ortho: true })}>
               {t('v3d.ortho')}
             </button>
           </div>
           {!opts.ortho && (
             <label class="field">
-              <span>
-                {t('v3d.fov')} {opts.fov}°
+              <span class="row">
+                {t('v3d.fov')}
+                <span class="ml-auto mono">{opts.fov}°</span>
               </span>
               <input
                 type="range"
@@ -340,21 +358,14 @@ export default function View3D() {
         </div>
         <div class="section">
           <h3>{t('v3d.saved')}</h3>
-          {scene.views.length === 0 && <p class="muted small">{t('v3d.noSaved')}</p>}
+          {scene.views.length === 0 && <p class="hint m-0">{t('v3d.noSaved')}</p>}
           {scene.views.map((v) => (
             <div class="row" key={v.id}>
               <button class="btn sm ghost grow" onClick={() => loadView(v.id)}>
                 <Icon name="camera" size={14} /> {v.name}
               </button>
               {!st.ui.readOnly && (
-                <button
-                  class="btn sm icon ghost"
-                  title={t('common.delete')}
-                  aria-label={t('common.delete')}
-                  onClick={() => deleteView(v.id)}
-                >
-                  <Icon name="trash" size={14} />
-                </button>
+                <IconButton icon="trash" label={t('v3d.deleteView')} onClick={() => deleteView(v.id)} />
               )}
             </div>
           ))}
@@ -372,9 +383,6 @@ export default function View3D() {
             </button>
             <button class="btn sm" onClick={glb} disabled={busy}>
               <Icon name="download" size={14} /> GLB
-            </button>
-            <button class="btn sm" onClick={fullscreen}>
-              <Icon name="maximize" size={14} /> {t('v3d.fullscreen')}
             </button>
           </div>
         </div>

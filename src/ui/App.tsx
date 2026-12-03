@@ -238,7 +238,8 @@ function MoreMenu() {
           </button>
           <button
             onClick={() => (
-              close(), window.open('https://github.com/agusdavri/stage-plot-studio#readme', '_blank', 'noopener')
+              close(),
+              window.open('https://github.com/agusdavri/stage-plot-studio#readme', '_blank', 'noopener')
             )}
           >
             <Icon name="external" /> {t('cmd.guide')}

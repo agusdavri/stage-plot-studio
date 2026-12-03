@@ -3,6 +3,16 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Icon } from './icons';
 
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+/** Scorciatoia leggibile sulla piattaforma corrente (⌘/⌥ su Mac). */
+export const fmtKbd = (k: string) =>
+  IS_MAC
+    ? k
+        .replace(/Ctrl\+?/g, '⌘')
+        .replace(/Alt\+?/g, '⌥')
+        .replace(/Shift\+?/g, '⇧')
+    : k;
+
 export function Field({ label, children, wide }: { label: string; children: ComponentChildren; wide?: boolean }) {
   return (
     <label class={`field${wide ? ' wide' : ''}`}>
@@ -350,10 +360,7 @@ export function IconButton({
 }
 
 function kbdToAria(k: string) {
-  return k
-    .split(' ')[0]
-    .replace(/Ctrl/g, 'Control')
-    .replace(/Canc/g, 'Delete');
+  return k.split(' ')[0].replace(/Ctrl/g, 'Control').replace(/Canc/g, 'Delete');
 }
 
 /** intestazione di pagina: titolo, descrizione, azione primaria a destra */

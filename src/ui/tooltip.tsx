@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { fmtKbd } from './controls';
 
 interface Tip {
   text: string;
@@ -80,7 +81,7 @@ export function TooltipLayer() {
   return (
     <div class="tooltip" role="tooltip" ref={ref} style="visibility:hidden;left:0;top:0" data-testid="tooltip">
       <span>{tip.text}</span>
-      {tip.kbd && <kbd>{tip.kbd}</kbd>}
+      {tip.kbd && <kbd>{fmtKbd(tip.kbd)}</kbd>}
     </div>
   );
 }

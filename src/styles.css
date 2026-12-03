@@ -2002,6 +2002,22 @@ td.warn input {
   display: flex;
   gap: var(--s-3);
   box-shadow: var(--shadow-sm);
+  margin: 0;
+  list-style: none;
+}
+.view3d-hint li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+.view3d-tools {
+  position: absolute;
+  left: var(--s-3);
+  top: var(--s-3);
+}
+.view3d-side .panel-head h2 {
+  margin: 0;
+  font-size: var(--t-md);
 }
 .btn-grid {
   display: grid;

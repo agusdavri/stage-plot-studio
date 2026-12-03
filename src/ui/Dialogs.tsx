@@ -26,7 +26,7 @@ import {
   shareUrl,
 } from './commands';
 import { COMMANDS, SHORTCUT_GROUPS } from './keyboard';
-import { Dialog } from './controls';
+import { Dialog, fmtKbd } from './controls';
 import { Icon } from './icons';
 import { ItemIcon } from './LibraryPanel';
 
@@ -150,11 +150,7 @@ function ProjectsDialog() {
                 <tr key={p.id}>
                   <td>
                     <b>{p.title || t('project.untitled')}</b>
-                    {p.id === store.project.id && (
-                      <span class="badge accent ml-1">
-                        {t('projects.current')}
-                      </span>
-                    )}
+                    {p.id === store.project.id && <span class="badge accent ml-1">{t('projects.current')}</span>}
                   </td>
                   <td class="small">{new Date(p.updatedAt).toLocaleString(store.ui.lang)}</td>
                   <td class="small muted">{t('projects.stats', { s: p.scenes, o: p.objects, c: p.channels })}</td>
@@ -201,9 +197,7 @@ function VersionsDialog() {
   }, []);
   return (
     <Dialog title={t('versions.title')} onClose={close} testid="dialog-versions">
-      <p class="page-desc mb-3">
-        {t('versions.intro')}
-      </p>
+      <p class="page-desc mb-3">{t('versions.intro')}</p>
       <button
         class="btn"
         disabled={store.ui.readOnly}
@@ -242,8 +236,7 @@ function VersionsDialog() {
 }
 
 function ShortcutsDialog() {
-  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-  const fmt = (k: string) => (mac ? k.replace(/Ctrl/g, '⌘').replace(/Alt/g, '⌥') : k);
+  const fmt = fmtKbd;
   return (
     <Dialog title={t('shortcuts.title')} onClose={close} wide testid="dialog-shortcuts">
       <div class="grid2 start">
@@ -355,11 +348,7 @@ function CommandPalette() {
               {c.hint && <kbd>{c.hint}</kbd>}
             </div>
           ))}
-          {!all.length && (
-            <div class="muted small p-3">
-              {t('palette.none')}
-            </div>
-          )}
+          {!all.length && <div class="muted small p-3">{t('palette.none')}</div>}
         </div>
       </div>
     </div>
@@ -551,9 +540,7 @@ function ShareDialog() {
   const kb = (r.length / 1024).toFixed(1);
   return (
     <Dialog title={t('share.title')} onClose={close} testid="dialog-share">
-      <p class="page-desc mb-3">
-        {t('share.intro')}
-      </p>
+      <p class="page-desc mb-3">{t('share.intro')}</p>
       {r.tooLong ? (
         <div class="card danger row nowrap">
           <Icon name="alert" /> {t('share.tooLong', { kb })}

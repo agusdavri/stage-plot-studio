@@ -130,11 +130,7 @@ export function ProjectPage() {
         <h2 id="h-logo">{t('meta.logo')}</h2>
         <div class="row">
           {m.logo ? (
-            <img
-              src={m.logo}
-              alt={t('meta.logo')}
-              class="logo-preview"
-            />
+            <img src={m.logo} alt={t('meta.logo')} class="logo-preview" />
           ) : (
             <span class="hint mt-0">{t('meta.noLogo')}</span>
           )}

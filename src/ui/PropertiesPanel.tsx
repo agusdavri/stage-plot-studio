@@ -94,12 +94,7 @@ export function PropertiesPanel() {
           {t('props.title')} <span class="sub">· {sub}</span>
         </h2>
         {sel.length > 0 && (
-          <IconButton
-            icon="x"
-            label={t('props.deselect')}
-            kbd="Esc"
-            onClick={() => store.setUI({ selection: [] })}
-          />
+          <IconButton icon="x" label={t('props.deselect')} kbd="Esc" onClick={() => store.setUI({ selection: [] })} />
         )}
       </div>
       <div class="panel-scroll">
@@ -736,7 +731,14 @@ function StageProps() {
       <Section id="stage-more" title={t('stage.more')} sub={t('stage.moreSub')} collapsible defaultOpen={false}>
         <div class="grid3">
           <Mini label={t('stage.wings')}>
-            <NumberInput value={s.wings} suffix="m" min={0} step={0.5} disabled={ro} onCommit={(v) => upd((x) => (x.wings = v))} />
+            <NumberInput
+              value={s.wings}
+              suffix="m"
+              min={0}
+              step={0.5}
+              disabled={ro}
+              onCommit={(v) => upd((x) => (x.wings = v))}
+            />
           </Mini>
           <Mini label={t('stage.proscenium')}>
             <NumberInput
@@ -749,7 +751,14 @@ function StageProps() {
             />
           </Mini>
           <Mini label={t('stage.pit')}>
-            <NumberInput value={s.pit} suffix="m" min={0} step={0.5} disabled={ro} onCommit={(v) => upd((x) => (x.pit = v))} />
+            <NumberInput
+              value={s.pit}
+              suffix="m"
+              min={0}
+              step={0.5}
+              disabled={ro}
+              onCommit={(v) => upd((x) => (x.pit = v))}
+            />
           </Mini>
         </div>
       </Section>

@@ -163,7 +163,8 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
             <Dropdown
               label={
                 <>
-                  <span class="muted">{t('ch.console')}:</span> {con.id === 'generic' ? t('ch.consoleGeneric') : con.name}
+                  <span class="muted">{t('ch.console')}:</span>{' '}
+                  {con.id === 'generic' ? t('ch.consoleGeneric') : con.name}
                 </>
               }
               size="sm"
@@ -326,7 +327,8 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                     class="num"
                     data-tip={sev ? t('sev.' + sev) : undefined}
                     style={{
-                      color: sev === 'error' ? 'var(--danger-text)' : sev === 'warning' ? 'var(--warn-text)' : undefined,
+                      color:
+                        sev === 'error' ? 'var(--danger-text)' : sev === 'warning' ? 'var(--warn-text)' : undefined,
                       borderLeft: c.color ? `3px solid ${CSS_COLOR[c.color] ?? c.color}` : undefined,
                     }}
                   >
