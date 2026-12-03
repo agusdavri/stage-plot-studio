@@ -59,7 +59,7 @@ export function NumberInput({
     setTxt(fmt(c));
   };
   return (
-    <span class="row nowrap" style="gap:3px">
+    <span class="unit-input" style={suffix ? `--unit-w:${Math.max(1, suffix.length)}ch` : undefined}>
       <input
         type="number"
         value={txt}
@@ -82,7 +82,11 @@ export function NumberInput({
           }
         }}
       />
-      {suffix && <span class="muted small">{suffix}</span>}
+      {suffix && (
+        <span class="unit" aria-hidden="true">
+          {suffix}
+        </span>
+      )}
     </span>
   );
 }
@@ -200,7 +204,8 @@ export function Dialog({
             class="btn icon ghost close"
             onClick={onClose}
             aria-label={t('common.close')}
-            title={t('common.close')}
+            data-tip={t('common.close')}
+            data-kbd="Esc"
           >
             <Icon name="x" />
           </button>
@@ -216,16 +221,26 @@ export function Dropdown({
   label,
   children,
   right,
+  up,
   icon,
   title,
+  kbd,
   testid,
+  variant = 'ghost',
+  size,
+  popover,
 }: {
   label?: ComponentChildren;
   children: (close: () => void) => ComponentChildren;
   right?: boolean;
+  up?: boolean;
   icon?: string;
   title?: string;
+  kbd?: string;
   testid?: string;
+  variant?: 'ghost' | 'default' | 'primary';
+  size?: 'sm';
+  popover?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -234,7 +249,20 @@ export function Dropdown({
     const h = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        ref.current?.querySelector<HTMLElement>('[aria-haspopup]')?.focus();
+      }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !popover) {
+        const items = [...(ref.current?.querySelectorAll<HTMLElement>('.menu button:not(:disabled)') ?? [])];
+        if (!items.length) return;
+        e.preventDefault();
+        const i = items.indexOf(document.activeElement as HTMLElement);
+        const n = e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+        items[n].focus();
+      }
+    };
     window.addEventListener('pointerdown', h, true);
     window.addEventListener('keydown', k);
     return () => {
@@ -242,26 +270,139 @@ export function Dropdown({
       window.removeEventListener('keydown', k);
     };
   }, [open]);
+  const cls = ['btn', size, label ? '' : 'icon', variant === 'default' ? '' : variant, open ? 'active' : '']
+    .filter(Boolean)
+    .join(' ');
   return (
     <div class="dropdown" ref={ref}>
       <button
-        class={`btn${label ? '' : ' icon'} ghost`}
-        aria-haspopup="menu"
+        class={cls}
+        aria-haspopup={popover ? 'dialog' : 'menu'}
         aria-expanded={open}
-        title={title}
-        aria-label={title}
+        data-tip={open ? undefined : title}
+        data-kbd={kbd}
+        aria-label={label ? undefined : title}
         onClick={() => setOpen(!open)}
         data-testid={testid}
       >
         {icon && <Icon name={icon} />}
         {label}
-        {label && <Icon name="chevronDown" size={12} />}
+        {label && <Icon name="chevronDown" size={14} class="chev" />}
       </button>
       {open && (
-        <div class={`menu${right ? ' right' : ''}`} role="menu">
+        <div
+          class={`menu${right ? ' right' : ''}${up ? ' up' : ''}${popover ? ' popover' : ''}`}
+          role={popover ? 'dialog' : 'menu'}
+          aria-label={title}
+        >
           {children(() => setOpen(false))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** pulsante solo icona: nome accessibile e tooltip con scorciatoia sono obbligatori */
+export function IconButton({
+  icon,
+  label,
+  kbd,
+  onClick,
+  pressed,
+  disabled,
+  variant = 'ghost',
+  size = 'sm',
+  iconSize,
+  testid,
+  class: extra,
+}: {
+  icon: string;
+  label: string;
+  kbd?: string;
+  onClick?: (e: MouseEvent) => void;
+  pressed?: boolean;
+  disabled?: boolean;
+  variant?: 'ghost' | 'default' | 'danger' | 'primary';
+  size?: 'sm' | 'md';
+  iconSize?: number;
+  testid?: string;
+  class?: string;
+}) {
+  const cls = ['btn', 'icon', size === 'sm' ? 'sm' : '', variant === 'default' ? '' : variant, extra ?? '']
+    .filter(Boolean)
+    .join(' ');
+  return (
+    <button
+      type="button"
+      class={cls}
+      aria-label={label}
+      aria-pressed={pressed}
+      aria-keyshortcuts={kbd ? kbdToAria(kbd) : undefined}
+      data-tip={label}
+      data-kbd={kbd}
+      disabled={disabled}
+      onClick={onClick}
+      data-testid={testid}
+    >
+      <Icon name={icon} size={iconSize ?? 16} />
+    </button>
+  );
+}
+
+function kbdToAria(k: string) {
+  return k
+    .split(' ')[0]
+    .replace(/Ctrl/g, 'Control')
+    .replace(/Canc/g, 'Delete');
+}
+
+/** intestazione di pagina: titolo, descrizione, azione primaria a destra */
+export function PageHead({
+  title,
+  desc,
+  children,
+}: {
+  title: string;
+  desc?: ComponentChildren;
+  children?: ComponentChildren;
+}) {
+  return (
+    <header class="page-head">
+      <div>
+        <h1 class="page-title">{title}</h1>
+        {desc && <p class="page-desc">{desc}</p>}
+      </div>
+      {children && <div class="page-actions">{children}</div>}
+    </header>
+  );
+}
+
+/** stato vuoto: cosa manca, perché serve, pulsante per farlo */
+export function Empty({
+  icon,
+  title,
+  text,
+  children,
+  compact,
+  tone,
+  testid,
+}: {
+  icon: string;
+  title: string;
+  text?: ComponentChildren;
+  children?: ComponentChildren;
+  compact?: boolean;
+  tone?: 'ok';
+  testid?: string;
+}) {
+  return (
+    <div class={`empty${compact ? ' compact' : ''}${tone ? ' ' + tone : ''}`} data-testid={testid}>
+      <div class="empty-ico">
+        <Icon name={icon} size={compact ? 18 : 24} />
+      </div>
+      <h3>{title}</h3>
+      {text && <p>{text}</p>}
+      {children && <div class="row">{children}</div>}
     </div>
   );
 }
