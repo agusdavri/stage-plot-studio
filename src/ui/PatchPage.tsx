@@ -7,7 +7,7 @@ import type { Stagebox } from '../model/schema';
 import { store, useStore } from '../state/store';
 import { runAutoPatch } from './commands';
 import { exportTable } from './exportActions';
-import { NumberInput, TextInput } from './controls';
+import { Dropdown, Empty, NumberInput, PageHead, TextInput } from './controls';
 import { Icon } from './icons';
 
 const KINDS: Stagebox['kind'][] = ['stagebox', 'subsnake', 'splitter', 'console', 'multicore'];
@@ -66,55 +66,97 @@ export function PatchPage() {
     setSel(null);
   };
 
+  const hasBoxes = scene.stageboxes.length > 0;
   return (
     <div class="page" data-testid="page-patch">
-      <h1 class="page-title">{t('tab.patch')}</h1>
-      <p class="muted small" style="margin-top:0">
-        {t('patch.intro')}
-      </p>
-      <div class="row" style="margin-bottom:12px">
-        <button class="btn" onClick={addBox} disabled={ro} data-testid="add-stagebox">
+      <PageHead title={t('tab.patch')} desc={t('patch.intro')}>
+        <button class={`btn${hasBoxes ? '' : ' primary'}`} onClick={addBox} disabled={ro} data-testid="add-stagebox">
           <Icon name="plus" /> {t('patch.addBox')}
         </button>
-        <button
-          class="btn"
-          onClick={() => runAutoPatch(true)}
-          disabled={ro || !scene.stageboxes.length}
-          data-testid="autopatch"
-        >
-          <Icon name="wand" /> {t('patch.autoEmpty')}
-        </button>
-        <button class="btn" onClick={() => runAutoPatch(false)} disabled={ro || !scene.stageboxes.length}>
-          <Icon name="wand" /> {t('patch.autoAll')}
-        </button>
-        <span class="spacer" />
-        <button class="btn" onClick={() => exportTable('patch', 'csv')}>
-          <Icon name="download" /> CSV
-        </button>
-        <button class="btn" onClick={() => exportTable('patch', 'xlsx')}>
-          <Icon name="download" /> XLSX
-        </button>
-      </div>
+        {hasBoxes && (
+          <button
+            class="btn primary"
+            onClick={() => runAutoPatch(true)}
+            disabled={ro}
+            data-testid="autopatch"
+            data-tip={t('ch.autopatchTip')}
+          >
+            <Icon name="wand" /> {t('patch.autoEmpty')}
+          </button>
+        )}
+        <Dropdown icon="more" title={t('common.more')} right variant="default">
+          {(close) => (
+            <>
+              <button onClick={() => (close(), runAutoPatch(false))} disabled={ro || !hasBoxes}>
+                <Icon name="wand" /> {t('patch.autoAll')}
+              </button>
+              <hr />
+              <button onClick={() => (close(), exportTable('patch', 'csv'))}>
+                <Icon name="table" /> {t('patch.exportCsv')}
+              </button>
+              <button onClick={() => (close(), exportTable('patch', 'xlsx'))}>
+                <Icon name="table" /> {t('patch.exportXlsx')}
+              </button>
+            </>
+          )}
+        </Dropdown>
+      </PageHead>
 
       {issues.length > 0 && (
-        <div class="card" style="margin-bottom:12px">
-          <h4>{t('patch.issues', { n: issues.length })}</h4>
+        <div class="card flat mb-3">
+          <div class="card-head p-3 mb-0">
+            <Icon name="alert" class="warn-ico" />
+            <h3>{t('patch.issues', { n: issues.length })}</h3>
+          </div>
           {issues.slice(0, 12).map((i, k) => (
-            <div class="issue" key={k} onClick={() => i.channelId && st.selectChannels([i.channelId])}>
+            <button class="issue" key={k} onClick={() => i.channelId && st.selectChannels([i.channelId])}>
               <span class={`sev ${i.severity}`}>{t(`sev.${i.severity}`)}</span>
               <span>{t(`chk.${i.code}`, i.params)}</span>
-            </div>
+            </button>
           ))}
         </div>
       )}
 
-      {!scene.stageboxes.length && <div class="card muted">{t('patch.noBoxes')}</div>}
+      {!hasBoxes && (
+        <div class="card">
+          <Empty icon="patch" title={t('patch.noBoxesTitle')} text={t('patch.noBoxes')} testid="patch-empty">
+            <button class="btn primary" onClick={addBox} disabled={ro}>
+              <Icon name="plus" /> {t('patch.addBox')}
+            </button>
+          </Empty>
+        </div>
+      )}
+
+      {hasBoxes && (
+        <div class="legend mb-3">
+          <span>
+            <i />
+            {t('patch.legendFree')}
+          </span>
+          <span>
+            <i class="used" />
+            {t('patch.legendIn')}
+          </span>
+          <span>
+            <i class="out" />
+            {t('patch.legendOut')}
+          </span>
+          <span>
+            <i class="dup" />
+            {t('patch.legendDup')}
+          </span>
+          <span class="muted">{t('patch.legendClick')}</span>
+        </div>
+      )}
 
       {scene.stageboxes.map((b) => {
         const ins = new Map<number, string[]>();
         for (const c of scene.channels)
           if (c.patch.stageboxId === b.id && c.patch.port)
-            ins.set(c.patch.port, [...(ins.get(c.patch.port) ?? []), `${effectiveConsoleInput(scene, c)} ${c.name}`]);
+            ins.set(c.patch.port, [
+              ...(ins.get(c.patch.port) ?? []),
+              `${c.name || '—'}\u2002·\u2002ch ${effectiveConsoleInput(scene, c)}`,
+            ]);
         const outs = new Map<number, string[]>();
         for (const o of scene.outputs)
           if (o.patch.stageboxId === b.id && o.patch.port) {
@@ -122,30 +164,36 @@ export function PatchPage() {
             if (o.stereo) outs.set(o.patch.port + 1, [...(outs.get(o.patch.port + 1) ?? []), `${o.name} R`]);
           }
         return (
-          <section class="card" style="margin-bottom:14px" key={b.id}>
-            <div class="row" style="margin-bottom:8px">
-              <TextInput
-                value={b.name}
-                disabled={ro}
-                ariaLabel={t('col.name')}
-                onCommit={(v) => updBox(b.id, (x) => (x.name = v))}
-              />
-              <select
-                value={b.kind}
-                disabled={ro}
-                aria-label={t('col.kind')}
-                onChange={(e) =>
-                  updBox(b.id, (x) => (x.kind = (e.target as HTMLSelectElement).value as Stagebox['kind']))
-                }
-              >
-                {KINDS.map((k) => (
-                  <option value={k} key={k}>
-                    {t(`box.${k}`)}
-                  </option>
-                ))}
-              </select>
+          <section class="card mb-4" key={b.id}>
+            <div class="box-head">
               <label class="mini">
-                <span>In</span>
+                <span>{t('col.name')}</span>
+                <TextInput
+                  value={b.name}
+                  disabled={ro}
+                  ariaLabel={t('col.name')}
+                  onCommit={(v) => updBox(b.id, (x) => (x.name = v))}
+                />
+              </label>
+              <label class="mini">
+                <span>{t('col.kind')}</span>
+                <select
+                  value={b.kind}
+                  disabled={ro}
+                  aria-label={t('col.kind')}
+                  onChange={(e) =>
+                    updBox(b.id, (x) => (x.kind = (e.target as HTMLSelectElement).value as Stagebox['kind']))
+                  }
+                >
+                  {KINDS.map((k) => (
+                    <option value={k} key={k}>
+                      {t(`box.${k}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label class="mini">
+                <span>{t('patch.inputs')}</span>
                 <NumberInput
                   value={b.inputs}
                   min={0}
@@ -156,7 +204,7 @@ export function PatchPage() {
                 />
               </label>
               <label class="mini">
-                <span>Out</span>
+                <span>{t('patch.outputs')}</span>
                 <NumberInput
                   value={b.outputs}
                   min={0}
@@ -170,25 +218,30 @@ export function PatchPage() {
                 <span>{t('patch.location')}</span>
                 <TextInput value={b.location} disabled={ro} onCommit={(v) => updBox(b.id, (x) => (x.location = v))} />
               </label>
-              <span class="spacer" />
-              <span class="muted small">{t('patch.usage', { used: ins.size, total: b.inputs })}</span>
-              <button
-                class="btn sm icon ghost danger"
-                disabled={ro}
-                title={t('cmd.delete')}
-                aria-label={t('cmd.delete')}
-                onClick={() =>
-                  st.commit(t('hist.deleteStagebox'), (_p, sc) => {
-                    sc.stageboxes = sc.stageboxes.filter((x) => x.id !== b.id);
-                    for (const c of sc.channels) if (c.patch.stageboxId === b.id) c.patch = { stageboxId: '', port: 0 };
-                    for (const o of sc.outputs) if (o.patch.stageboxId === b.id) o.patch = { stageboxId: '', port: 0 };
-                  })
-                }
-              >
-                <Icon name="trash" />
-              </button>
+              <div class="row nowrap box-usage">
+                <span class="muted small">{t('patch.usage', { used: ins.size, total: b.inputs })}</span>
+                <button
+                  class="btn sm icon ghost danger"
+                  disabled={ro}
+                  data-tip={t('patch.deleteBox')}
+                  aria-label={`${t('patch.deleteBox')} ${b.name}`}
+                  onClick={() =>
+                    st.commit(t('hist.deleteStagebox'), (_p, sc) => {
+                      sc.stageboxes = sc.stageboxes.filter((x) => x.id !== b.id);
+                      for (const c of sc.channels)
+                        if (c.patch.stageboxId === b.id) c.patch = { stageboxId: '', port: 0 };
+                      for (const o of sc.outputs)
+                        if (o.patch.stageboxId === b.id) o.patch = { stageboxId: '', port: 0 };
+                    })
+                  }
+                >
+                  <Icon name="trash" />
+                </button>
+              </div>
             </div>
-            <h4 class="small muted">{t('patch.inputs')}</h4>
+            <div class="port-section-title">
+              {t('patch.inputs')} <span class="muted">{t('patch.portsCount', { n: b.inputs })}</span>
+            </div>
             <div class="port-grid">
               {Array.from({ length: b.inputs }, (_, i) => i + 1).map((p) => {
                 const u = ins.get(p);
@@ -211,7 +264,9 @@ export function PatchPage() {
             </div>
             {b.outputs > 0 && (
               <>
-                <h4 class="small muted">{t('patch.outputs')}</h4>
+                <div class="port-section-title">
+                  {t('patch.outputs')} <span class="muted">{t('patch.portsCount', { n: b.outputs })}</span>
+                </div>
                 <div class="port-grid">
                   {Array.from({ length: b.outputs }, (_, i) => i + 1).map((p) => {
                     const u = outs.get(p);
@@ -234,8 +289,10 @@ export function PatchPage() {
               </>
             )}
             {sel?.boxId === b.id && (
-              <div class="row" style="margin-top:8px">
-                <span class="small">{t('patch.assignTo', { box: b.name, port: sel.port })}</span>
+              <div class="assign-bar">
+                <span class="small">
+                  <b>{t('patch.assignTo', { box: b.name, port: sel.port })}</b>
+                </span>
                 <select
                   autoFocus
                   aria-label={t('patch.assign')}
@@ -261,7 +318,7 @@ export function PatchPage() {
                         </option>
                       ))}
                 </select>
-                <button class="btn sm" onClick={clear}>
+                <button class="btn sm danger" onClick={clear}>
                   {t('patch.clear')}
                 </button>
                 <button class="btn sm ghost" onClick={() => setSel(null)}>

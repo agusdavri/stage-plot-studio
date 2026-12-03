@@ -2760,3 +2760,112 @@ table.data td.w-link {
 .console-pop {
   width: 280px;
 }
+.box-usage {
+  justify-content: flex-end;
+  align-self: end;
+  min-height: var(--ctl-h);
+}
+.assign-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+  margin-top: var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+}
+.assign-bar select {
+  width: auto;
+  min-width: 200px;
+  flex: 1 1 200px;
+}
+.warn-ico {
+  color: var(--warn-text);
+}
+.hidden {
+  display: none !important;
+}
+.mon-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s-4);
+  align-items: start;
+}
+.mix-sum-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 0 var(--s-3) var(--s-2) calc(var(--s-3) + var(--ctl-h-sm) + var(--s-2));
+  cursor: pointer;
+  margin-top: calc(var(--s-1) * -1);
+}
+.mix-card > header input[type='text'] {
+  font-weight: var(--w-bold);
+}
+.mix-card > header select {
+  width: auto;
+  flex: none;
+}
+@media (max-width: 1100px) {
+  .mon-layout {
+    grid-template-columns: 1fr;
+  }
+  .sticky-side {
+    position: static;
+  }
+}
+
+/* pagine a modulo (progetto, rider) */
+.form-card {
+  margin-bottom: var(--s-4);
+  scroll-margin-top: var(--s-4);
+}
+.form-card > h2 {
+  margin: 0 0 var(--s-3);
+  font-size: var(--t-lg);
+}
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  margin: 0 0 var(--s-4);
+}
+.toc a {
+  color: var(--fg-2);
+  text-decoration: none;
+  font-size: var(--t-sm);
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--bg-1);
+}
+.toc a:hover {
+  color: var(--fg);
+  border-color: var(--line-2);
+}
+.logo-preview {
+  max-height: 56px;
+  max-width: 220px;
+  background: #fff;
+  border-radius: var(--r-md);
+  padding: var(--s-1);
+}
+.scene-row {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: var(--s-3);
+  margin-bottom: var(--s-2);
+  background: var(--bg-2);
+}
+.m-0 {
+  margin: 0 !important;
+}
+.scroll-300 {
+  max-height: 300px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
