@@ -1,0 +1,20 @@
+# Primo utilizzo: dal palco vuoto al PDF
+
+Percorso di un tecnico che apre l'app per la prima volta, senza istruzioni né tour. Ogni passo è coperto dal test E2E `primo utilizzo: palco vuoto, batteria e voce, canali, PDF senza istruzioni` in `tests/e2e/app.spec.ts`.
+
+| #   | Cosa vede                                                                                                                                                                                                   | Clic                                                              | Perché si trova senza istruzioni                                                                                                         |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Benvenuto con tre scelte grandi: **Progetto vuoto** (evidenziato), Progetto di esempio, Apri un file; sotto, i modelli.                                                                                     | 1 · "Progetto vuoto"                                              | È la prima e l'unica scelta evidenziata.                                                                                                 |
+| 2   | Pianta con palco vuoto e un riquadro al centro: "Il palco è vuoto. Trascina uno strumento dalla Libreria a sinistra, oppure aggiungi subito uno di questi" con Batteria 5 pezzi, Voce principale, Spia 12". | 1 · "Batteria 5 pezzi"                                            | Il riquadro dice cosa fare e offre il pulsante per farlo. Il palco si dimensiona dal pannello Proprietà a destra (scritto nel riquadro). |
+| 3   | La batteria è sul palco, il riquadro sparisce; nella Libreria la sezione **Più usati** è aperta con la voce in seconda posizione. Sotto la pianta compaiono già i 10 canali della batteria.                 | 1 · "Voce principale"                                             | La libreria si apre sugli elementi più usati; il suggerimento in cima dice "Clic per aggiungere, oppure trascina".                       |
+| 4   | 11 canali nel pannello sotto la pianta. Scheda **Canali** in alto (gruppo Audio) per la vista completa.                                                                                                     | 1 · "Canali" (opzionale: la lista è già visibile sotto la pianta) | I canali si creano da soli; la scheda ha nome e icona espliciti.                                                                         |
+| 5   | Pulsante **Esporta** pieno, sempre visibile in alto a destra.                                                                                                                                               | 1 · "Esporta"                                                     | È l'unica azione primaria della barra superiore.                                                                                         |
+| 6   | Pagina Esporta: scheda "Scheda tecnica PDF" in evidenza, riepilogo "Cosa conterrà" con le sezioni scelte e il pulsante **Scarica PDF**.                                                                     | 1 · "Scarica PDF"                                                 | Il PDF è in primo piano con un'anteprima del contenuto; gli altri formati sono raggruppati sotto "Altri formati".                        |
+
+Totale: **6 clic** (5 se si salta la scheda Canali), nessun popup da chiudere.
+
+Verificato anche:
+
+- a 390 px la stessa sequenza è possibile con la barra in basso (test `telefono: navigazione tra le pagine dalla barra in basso`);
+- tutti gli elementi raggiunti con Tab hanno il focus visibile (test `tastiera: ...`);
+- ogni pulsante solo icona ha un nome accessibile e il tooltip con la scorciatoia (test `pulsanti solo icona: ...`).

@@ -16,6 +16,7 @@ async function open(browser, width, height, theme, start) {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(BASE);
   await page.getByTestId('dialog-welcome').waitFor();
+  await page.waitForTimeout(400); // fine dell'animazione di apertura
   if (start) {
     await page.getByTestId(start).click();
     await page.getByTestId('dialog-welcome').waitFor({ state: 'detached' });

@@ -1,6 +1,6 @@
 # Stato del progetto
 
-Ultimo aggiornamento: 2 dicembre 2026.
+Ultimo aggiornamento: 3 dicembre 2026.
 
 ## Completato
 
@@ -19,13 +19,14 @@ Ultimo aggiornamento: 2 dicembre 2026.
 - [x] Calcolatori audio ed elettrici.
 - [x] Export: PDF A4/A3 multipagina, stampa, PNG, SVG, DXF, PNG 3D, GLB, CSV, XLSX, JSON, XML, `.spstudio`, viewer HTML, pacchetto ZIP, link in sola lettura.
 - [x] Salvataggio automatico, più progetti, cronologia versioni, apertura con trascinamento, ripristino dell'ultimo progetto.
-- [x] Interfaccia IT/EN, tema chiaro/scuro, scorciatoie, palette comandi, benvenuto con esempio e 6 modelli, tour guidato, presentazione, sola lettura.
-- [x] Test: 45 unitari, 7 end-to-end (creazione, elementi, canali, salvataggio e ricarica, export PDF/PNG/SVG/DXF/CSV/.spstudio e riapertura, 3D, link condiviso, palette e lingua, modelli e pagine).
-- [x] Documentazione: README, formato file, scorciatoie, decisioni.
+- [x] Interfaccia IT/EN, tema chiaro/scuro, scorciatoie, palette comandi, benvenuto con esempio e 6 modelli, presentazione, sola lettura.
+- [x] Redesign dell'interfaccia: token, icone a standard unico, tooltip con scorciatoie, schede raggruppate, Esporta come azione primaria, stati vuoti con azione al posto del tour, unità nei campi, pagine con intestazione e sezioni comprimibili, navigazione in basso su telefono (`docs/redesign/`).
+- [x] Test: 45 unitari, 11 end-to-end (creazione, elementi, canali, salvataggio e ricarica, export PDF/PNG/SVG/DXF/CSV/.spstudio e riapertura, 3D, link condiviso, palette e lingua, modelli e pagine, primo utilizzo senza istruzioni, nomi e tooltip dei pulsanti icona, focus visibile da tastiera, navigazione su telefono). Contrasto AA verificato su tutte le pagine nei due temi (`npm run check:contrast`).
+- [x] Documentazione: README, formato file, scorciatoie, decisioni, sistema visivo e primo utilizzo (`docs/redesign/`).
 
 ## Misure
 
-- Primo caricamento: ~150 kB gzip di JavaScript (Three.js e PDF caricati a richiesta); interfaccia pronta in ~0,3 s in locale.
+- Primo caricamento: 146,5 kB gzip in tutto (JS 118,7 + dizionario della lingua 11,3 + fflate 6,6 + runtime 0,8 + CSS 9,2); Three.js, PDF e l'altra lingua caricati a richiesta. Prima del redesign: 143,6 kB.
 - 254 oggetti in scena: ~22 ms per fotogramma durante il trascinamento in Chromium headless senza GPU.
 
 ## Limiti noti

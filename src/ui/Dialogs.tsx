@@ -67,7 +67,7 @@ function WelcomeDialog({ templatesOnly = false }: { templatesOnly?: boolean }) {
       wide
       testid="dialog-welcome"
     >
-      {!templatesOnly && <p class="page-desc mb-4">{t('welcome.intro')}</p>}
+      {!templatesOnly && <p class="page-desc welcome-intro">{t('welcome.intro')}</p>}
       <div class="welcome-main">
         <button class="tpl big primary" onClick={() => newProject()} data-testid="welcome-new">
           <Icon name="filePlus" size={24} />
