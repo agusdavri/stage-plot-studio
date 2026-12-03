@@ -1,5 +1,5 @@
 import { t, fmtNum } from '../i18n';
-import { itemName, resolveItem } from '../library';
+import { itemName, objectName, resolveItem } from '../library';
 import { isObjectEditable, polylineLength, supportHeight } from '../model/ops';
 import { LAYER_IDS, type LayerId, type Scene, type SceneObject, type StageShape } from '../model/schema';
 import { store, useStore } from '../state/store';
@@ -15,7 +15,8 @@ import {
   toggleLockSelection,
   ungroupSelection,
 } from './commands';
-import { Field, Mini, NumberInput, TextInput } from './controls';
+import type { ComponentChildren } from 'preact';
+import { Field, IconButton, Mini, NumberInput, TextInput } from './controls';
 import { Icon } from './icons';
 
 function updateObj(id: string, label: string, fn: (o: SceneObject, s: Scene) => void) {
@@ -32,12 +33,75 @@ function updateMany(ids: string[], label: string, fn: (o: SceneObject) => void) 
   });
 }
 
+/** sezione del pannello, comprimibile; ricorda se era aperta */
+const openState = new Map<string, boolean>();
+function Section({
+  id,
+  title,
+  sub,
+  children,
+  collapsible,
+  defaultOpen = true,
+}: {
+  id: string;
+  title: ComponentChildren;
+  sub?: ComponentChildren;
+  children: ComponentChildren;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+}) {
+  if (!collapsible)
+    return (
+      <div class="section">
+        <h3>
+          {title}
+          {sub && <span class="sub">{sub}</span>}
+        </h3>
+        {children}
+      </div>
+    );
+  const open = openState.get(id) ?? defaultOpen;
+  return (
+    <details
+      class="section"
+      open={open}
+      onToggle={(e) => openState.set(id, (e.currentTarget as HTMLDetailsElement).open)}
+      data-testid={`section-${id}`}
+    >
+      <summary>
+        {title}
+        {sub && <span class="sub">{sub}</span>}
+      </summary>
+      <div class="section-body">{children}</div>
+    </details>
+  );
+}
+
 export function PropertiesPanel() {
   const st = useStore();
   const scene = st.scene;
   const sel = scene.objects.filter((o) => st.ui.selection.includes(o.id));
+  const sub =
+    sel.length === 0
+      ? t('props.subStage')
+      : sel.length === 1
+        ? objectName(sel[0], st.ui.lang, st.project)
+        : t('props.multi', { n: sel.length });
   return (
-    <aside class="right" aria-label={t('props.title')} data-tour="properties">
+    <aside class="right" aria-label={t('props.title')}>
+      <div class="panel-head">
+        <h2>
+          {t('props.title')} <span class="sub">· {sub}</span>
+        </h2>
+        {sel.length > 0 && (
+          <IconButton
+            icon="x"
+            label={t('props.deselect')}
+            kbd="Esc"
+            onClick={() => store.setUI({ selection: [] })}
+          />
+        )}
+      </div>
       <div class="panel-scroll">
         {sel.length === 0 && <StageProps />}
         {sel.length === 1 && <ObjectProps o={sel[0]} />}
@@ -60,13 +124,7 @@ function ObjectProps({ o }: { o: SceneObject }) {
   const isAnn = o.kind !== 'item';
   return (
     <>
-      <div class="section">
-        <h3>
-          {t('props.object')}
-          <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">
-            · {itemName(item, L)}
-          </span>
-        </h3>
+      <Section id="object" title={t('props.object')} sub={itemName(item, L)}>
         <Field label={t('props.label')}>
           <TextInput
             value={o.label}
@@ -112,17 +170,19 @@ function ObjectProps({ o }: { o: SceneObject }) {
         )}
         {!o.points || o.kind === 'callout' ? (
           <div class="grid3">
-            <Mini label="X (m)">
+            <Mini label="X">
               <NumberInput
                 value={o.x}
+                suffix="m"
                 disabled={ro}
                 onCommit={(v) => upd(t('hist.move'), (x) => (x.x = v))}
                 ariaLabel="X"
               />
             </Mini>
-            <Mini label="Y (m)">
+            <Mini label="Y">
               <NumberInput
                 value={o.y}
+                suffix="m"
                 disabled={ro}
                 onCommit={(v) => upd(t('hist.move'), (x) => (x.y = v))}
                 ariaLabel="Y"
@@ -132,6 +192,7 @@ function ObjectProps({ o }: { o: SceneObject }) {
               <NumberInput
                 value={o.rotation}
                 step={5}
+                suffix="°"
                 disabled={ro}
                 onCommit={(v) => upd(t('hist.rotate'), (x) => (x.rotation = ((v % 360) + 360) % 360))}
                 ariaLabel={t('props.rot')}
@@ -140,6 +201,7 @@ function ObjectProps({ o }: { o: SceneObject }) {
             <Mini label={t('props.w')}>
               <NumberInput
                 value={o.w}
+                suffix="m"
                 min={0.01}
                 step={0.05}
                 disabled={ro}
@@ -150,6 +212,7 @@ function ObjectProps({ o }: { o: SceneObject }) {
             <Mini label={t('props.d')}>
               <NumberInput
                 value={o.d}
+                suffix="m"
                 min={0.01}
                 step={0.05}
                 disabled={ro}
@@ -160,6 +223,7 @@ function ObjectProps({ o }: { o: SceneObject }) {
             <Mini label={t('props.h')}>
               <NumberInput
                 value={o.h}
+                suffix="m"
                 min={0}
                 step={0.05}
                 disabled={ro}
@@ -170,6 +234,7 @@ function ObjectProps({ o }: { o: SceneObject }) {
             <Mini label={t('props.z')}>
               <NumberInput
                 value={o.z}
+                suffix="m"
                 min={0}
                 step={0.1}
                 disabled={ro}
@@ -184,7 +249,7 @@ function ObjectProps({ o }: { o: SceneObject }) {
         {!isAnn && supportHeight(scene, o) > 0 && (
           <p class="small muted">{t('props.onRiser', { h: fmtM(supportHeight(scene, o)) })}</p>
         )}
-        <div class="grid2" style="margin-top:6px">
+        <div class="grid2 mt-2">
           <Mini label={t('props.layer')}>
             <select
               value={o.layer}
@@ -215,11 +280,10 @@ function ObjectProps({ o }: { o: SceneObject }) {
             </span>
           </Mini>
         </div>
-      </div>
+      </Section>
 
       {o.person && (
-        <div class="section">
-          <h3>{t('props.person')}</h3>
+        <Section id="person" title={t('props.person')}>
           <Field label={t('props.personName')}>
             <TextInput
               value={o.person.name}
@@ -250,12 +314,11 @@ function ObjectProps({ o }: { o: SceneObject }) {
               onCommit={(v) => upd(t('hist.edit'), (x) => (x.person!.notes = v))}
             />
           </Field>
-        </div>
+        </Section>
       )}
 
       {!isAnn && (
-        <div class="section">
-          <h3>{t('props.tech')}</h3>
+        <Section id="tech" title={t('props.tech')} sub={t('props.techSub')} collapsible defaultOpen={false}>
           <Field label={t('props.model')}>
             <TextInput
               value={o.model ?? ''}
@@ -326,21 +389,16 @@ function ObjectProps({ o }: { o: SceneObject }) {
               onCommit={(v) => upd(t('hist.edit'), (x) => (x.notes = v))}
             />
           </Field>
-        </div>
+        </Section>
       )}
 
       {!isAnn && (
-        <div class="section">
-          <h3>
-            {t('props.channels')} <span class="badge">{chs.length}</span>
-          </h3>
+        <Section id="channels" title={t('props.channels')} sub={<span class="badge">{chs.length}</span>}>
           {chs.length ? (
-            <ul style="margin:0;padding:0;list-style:none" class="small">
+            <ul class="ch-list small">
               {chs.map(({ c, n }) => (
-                <li key={c.id} class="row nowrap" style="padding:2px 0">
-                  <span class="mono muted" style="width:24px;text-align:right">
-                    {n}
-                  </span>
+                <li key={c.id} class="row nowrap">
+                  <span class="mono muted ch-n">{n}</span>
                   <b>{c.name || '—'}</b>
                   <span class="muted">{c.mic}</span>
                   {c.phantom && <span class="badge">48V</span>}
@@ -350,24 +408,24 @@ function ObjectProps({ o }: { o: SceneObject }) {
           ) : (
             <p class="small muted">{t('props.noChannels')}</p>
           )}
-          <div class="row" style="margin-top:6px">
+          <div class="row mt-2">
             <button class="btn sm" disabled={ro} onClick={generateChannelsForSelection} data-testid="gen-channels">
               <Icon name="wand" /> {t('cmd.genChannels')}
             </button>
-            <button class="btn sm" onClick={() => store.setUI({ tab: 'channels' })}>
-              {t('props.openChannels')}
+            <button class="btn sm ghost" onClick={() => store.setUI({ tab: 'channels' })}>
+              {t('props.openChannels')} <Icon name="chevronRight" />
             </button>
           </div>
           {outs.length > 0 && (
-            <p class="small muted" style="margin-top:8px">
+            <p class="hint mt-2">
               {t('props.outputs')}: {outs.map((x) => x.name).join(', ')}
             </p>
           )}
-        </div>
+        </Section>
       )}
 
       <div class="section row">
-        <button class="btn sm" disabled={ro} onClick={() => rotateSelection(90)} title={t('cmd.rotate90')}>
+        <button class="btn sm" disabled={ro} onClick={() => rotateSelection(90)} data-tip={t('cmd.rotate90')}>
           <Icon name="rotate" /> 90°
         </button>
         <button class="btn sm" disabled={store.ui.readOnly} onClick={duplicateSelection}>
@@ -391,10 +449,8 @@ function MultiProps({ objs }: { objs: SceneObject[] }) {
   return (
     <div class="section">
       <h3>{t('props.multi', { n: objs.length })}</h3>
-      <div class="row" style="margin-bottom:8px">
-        <span class="small muted" style="width:100%">
-          {t('props.align')}
-        </span>
+      <div class="sublabel mt-0">{t('props.align')}</div>
+      <div class="row mb-3 gap-1">
         {(
           [
             ['left', 'alignLeft'],
@@ -405,35 +461,29 @@ function MultiProps({ objs }: { objs: SceneObject[] }) {
             ['bottom', 'alignBottom'],
           ] as const
         ).map(([m, ic]) => (
-          <button
+          <IconButton
             key={m}
-            class="btn sm icon"
+            icon={ic}
+            variant="default"
+            label={t('align.' + m)}
             disabled={ro}
-            title={t('align.' + m)}
-            aria-label={t('align.' + m)}
             onClick={() => alignSelection(m)}
-          >
-            <Icon name={ic} />
-          </button>
+          />
         ))}
-        <button
-          class="btn sm icon"
+        <IconButton
+          icon="distH"
+          variant="default"
+          label={t('cmd.distH')}
           disabled={ro || objs.length < 3}
-          title={t('cmd.distH')}
-          aria-label={t('cmd.distH')}
           onClick={() => distributeSelection('x')}
-        >
-          <Icon name="distH" />
-        </button>
-        <button
-          class="btn sm icon"
+        />
+        <IconButton
+          icon="distV"
+          variant="default"
+          label={t('cmd.distV')}
           disabled={ro || objs.length < 3}
-          title={t('cmd.distV')}
-          aria-label={t('cmd.distV')}
           onClick={() => distributeSelection('y')}
-        >
-          <Icon name="distV" />
-        </button>
+        />
       </div>
       <Field label={t('props.layer')}>
         <select
@@ -492,14 +542,17 @@ function MultiProps({ objs }: { objs: SceneObject[] }) {
 function StageProps() {
   const st = store;
   const s = st.scene.stage;
-  const g = st.scene.grid;
   const ro = st.ui.readOnly;
   const upd = (fn: (x: typeof s) => void) => st.commit(t('hist.stage'), (_p, sc) => fn(sc.stage));
-  const updG = (fn: (x: typeof g) => void) => st.commit(t('hist.grid'), (_p, sc) => fn(sc.grid));
   return (
     <>
-      <div class="section">
-        <h3>{t('stage.title')}</h3>
+      {!ro && (
+        <div class="section-hint">
+          <Icon name="info" size={14} />
+          <span>{t('props.stageHint')}</span>
+        </div>
+      )}
+      <Section id="stage" title={t('stage.title')} sub={t('stage.area', { a: fmtNum(s.width * s.depth, 1) })}>
         <Field label={t('stage.shape')}>
           <select
             value={s.shape}
@@ -518,6 +571,7 @@ function StageProps() {
           <Mini label={t('stage.width')}>
             <NumberInput
               value={s.width}
+              suffix="m"
               min={1}
               step={0.5}
               disabled={ro}
@@ -528,6 +582,7 @@ function StageProps() {
           <Mini label={t('stage.depth')}>
             <NumberInput
               value={s.depth}
+              suffix="m"
               min={1}
               step={0.5}
               disabled={ro}
@@ -538,6 +593,7 @@ function StageProps() {
           <Mini label={t('stage.height')}>
             <NumberInput
               value={s.height}
+              suffix="m"
               min={0}
               step={0.1}
               disabled={ro}
@@ -545,27 +601,13 @@ function StageProps() {
               ariaLabel={t('stage.height')}
             />
           </Mini>
-          <Mini label={t('stage.wings')}>
-            <NumberInput value={s.wings} min={0} step={0.5} disabled={ro} onCommit={(v) => upd((x) => (x.wings = v))} />
-          </Mini>
-          <Mini label={t('stage.proscenium')}>
-            <NumberInput
-              value={s.proscenium}
-              min={0}
-              step={0.1}
-              disabled={ro}
-              onCommit={(v) => upd((x) => (x.proscenium = v))}
-            />
-          </Mini>
-          <Mini label={t('stage.pit')}>
-            <NumberInput value={s.pit} min={0} step={0.5} disabled={ro} onCommit={(v) => upd((x) => (x.pit = v))} />
-          </Mini>
         </div>
         {s.shape === 'L' && (
-          <div class="grid3" style="margin-top:6px">
+          <div class="grid3 mt-2">
             <Mini label={t('stage.cutWidth')}>
               <NumberInput
                 value={s.cutWidth}
+                suffix="m"
                 min={0.5}
                 step={0.5}
                 disabled={ro}
@@ -575,6 +617,7 @@ function StageProps() {
             <Mini label={t('stage.cutDepth')}>
               <NumberInput
                 value={s.cutDepth}
+                suffix="m"
                 min={0.5}
                 step={0.5}
                 disabled={ro}
@@ -594,10 +637,11 @@ function StageProps() {
           </div>
         )}
         {s.shape === 'thrust' && (
-          <div class="grid2" style="margin-top:6px">
+          <div class="grid2 mt-2">
             <Mini label={t('stage.thrustWidth')}>
               <NumberInput
                 value={s.thrustWidth}
+                suffix="m"
                 min={0.5}
                 step={0.5}
                 disabled={ro}
@@ -607,6 +651,7 @@ function StageProps() {
             <Mini label={t('stage.thrustLength')}>
               <NumberInput
                 value={s.thrustLength}
+                suffix="m"
                 min={0.5}
                 step={0.5}
                 disabled={ro}
@@ -616,10 +661,11 @@ function StageProps() {
           </div>
         )}
         {s.shape === 'modular' && (
-          <div class="grid2" style="margin-top:6px">
+          <div class="grid2 mt-2">
             <Mini label={t('stage.moduleW')}>
               <NumberInput
                 value={s.moduleW}
+                suffix="m"
                 min={0.5}
                 step={0.5}
                 disabled={ro}
@@ -629,18 +675,19 @@ function StageProps() {
             <Mini label={t('stage.moduleD')}>
               <NumberInput
                 value={s.moduleD}
+                suffix="m"
                 min={0.5}
                 step={0.5}
                 disabled={ro}
                 onCommit={(v) => upd((x) => (x.moduleD = v))}
               />
             </Mini>
-            <p class="small muted" style="grid-column:1/-1;margin:0">
+            <p class="hint span-all">
               {t('stage.modules', { n: Math.ceil(s.width / s.moduleW) * Math.ceil(s.depth / s.moduleD) })}
             </p>
           </div>
         )}
-        <div class="grid2" style="margin-top:6px">
+        <div class="grid2 mt-2">
           <Mini label={t('stage.stairs')}>
             <select
               value={s.stairs}
@@ -665,7 +712,7 @@ function StageProps() {
             />
           </Mini>
         </div>
-        <div class="row" style="margin-top:8px">
+        <div class="row mt-2">
           <label class="check">
             <input
               type="checkbox"
@@ -685,54 +732,27 @@ function StageProps() {
             {t('stage.ramp')}
           </label>
         </div>
-        <p class="small muted" style="margin:8px 0 0">
-          {t('stage.area', { a: fmtNum(s.width * s.depth, 1) })}
-        </p>
-      </div>
-      <div class="section">
-        <h3>{t('grid.title')}</h3>
-        <div class="grid2">
-          <Mini label={t('grid.size')}>
-            <select
-              value={String(g.size)}
+      </Section>
+      <Section id="stage-more" title={t('stage.more')} sub={t('stage.moreSub')} collapsible defaultOpen={false}>
+        <div class="grid3">
+          <Mini label={t('stage.wings')}>
+            <NumberInput value={s.wings} suffix="m" min={0} step={0.5} disabled={ro} onCommit={(v) => upd((x) => (x.wings = v))} />
+          </Mini>
+          <Mini label={t('stage.proscenium')}>
+            <NumberInput
+              value={s.proscenium}
+              suffix="m"
+              min={0}
+              step={0.1}
               disabled={ro}
-              onChange={(e) => updG((x) => (x.size = Number((e.target as HTMLSelectElement).value)))}
-            >
-              {[0.1, 0.25, 0.5, 1].map((v) => (
-                <option key={v} value={v}>
-                  {fmtNum(v)} m
-                </option>
-              ))}
-            </select>
+              onCommit={(v) => upd((x) => (x.proscenium = v))}
+            />
+          </Mini>
+          <Mini label={t('stage.pit')}>
+            <NumberInput value={s.pit} suffix="m" min={0} step={0.5} disabled={ro} onCommit={(v) => upd((x) => (x.pit = v))} />
           </Mini>
         </div>
-        <div class="row" style="margin-top:6px">
-          <label class="check">
-            <input
-              type="checkbox"
-              checked={g.visible}
-              onChange={(e) => updG((x) => (x.visible = (e.target as HTMLInputElement).checked))}
-            />{' '}
-            {t('grid.visible')}
-          </label>
-          <label class="check">
-            <input
-              type="checkbox"
-              checked={g.snap}
-              onChange={(e) => updG((x) => (x.snap = (e.target as HTMLInputElement).checked))}
-            />{' '}
-            {t('grid.snap')}
-          </label>
-          <label class="check">
-            <input
-              type="checkbox"
-              checked={g.guides}
-              onChange={(e) => updG((x) => (x.guides = (e.target as HTMLInputElement).checked))}
-            />{' '}
-            {t('grid.guides')}
-          </label>
-        </div>
-      </div>
+      </Section>
     </>
   );
 }
@@ -748,36 +768,33 @@ function LayersPanel() {
       if (l) fn(l);
     });
   return (
-    <div class="section" data-tour="layers">
-      <h3>
-        <Icon name="layers" size={13} /> {t('layers.title')}
-      </h3>
+    <Section
+      id="layers"
+      title={t('layers.title')}
+      sub={t('layers.sub', { n: st.scene.layers.filter((l) => !l.visible).length })}
+      collapsible
+      defaultOpen={false}
+    >
       {st.scene.layers.map((l) => (
-        <div key={l.id} class="row nowrap" style="padding:2px 0">
-          <button
-            class="btn sm icon ghost"
-            title={l.visible ? t('layers.hide') : t('layers.show')}
-            aria-label={`${t('layer.' + l.id)}: ${l.visible ? t('layers.hide') : t('layers.show')}`}
-            onClick={() => upd(l.id, (x) => (x.visible = !x.visible))}
-          >
-            <Icon name={l.visible ? 'eye' : 'eyeOff'} />
-          </button>
-          <button
-            class="btn sm icon ghost"
-            disabled={ro}
-            title={l.locked ? t('layers.unlock') : t('layers.lock')}
-            aria-label={`${t('layer.' + l.id)}: ${l.locked ? t('layers.unlock') : t('layers.lock')}`}
-            onClick={() => upd(l.id, (x) => (x.locked = !x.locked))}
-          >
-            <Icon name={l.locked ? 'lock' : 'unlock'} />
-          </button>
+        <div key={l.id} class={`layer-row${l.visible ? '' : ' off'}`}>
           <span class="swatch" style={{ background: PALETTES[st.ui.theme].layers[l.id] }} />
-          <span style={{ opacity: l.visible ? 1 : 0.5 }}>{t('layer.' + l.id)}</span>
-          <span class="muted mono small" style="margin-left:auto">
-            {counts.get(l.id) ?? 0}
-          </span>
+          <span class="grow">{t('layer.' + l.id)}</span>
+          <span class="muted mono xsmall">{counts.get(l.id) ?? 0}</span>
+          <IconButton
+            icon={l.visible ? 'eye' : 'eyeOff'}
+            label={`${l.visible ? t('layers.hide') : t('layers.show')} ${t('layer.' + l.id)}`}
+            pressed={!l.visible}
+            onClick={() => upd(l.id, (x) => (x.visible = !x.visible))}
+          />
+          <IconButton
+            icon={l.locked ? 'lock' : 'unlock'}
+            label={`${l.locked ? t('layers.unlock') : t('layers.lock')} ${t('layer.' + l.id)}`}
+            pressed={l.locked}
+            disabled={ro}
+            onClick={() => upd(l.id, (x) => (x.locked = !x.locked))}
+          />
         </div>
       ))}
-    </div>
+    </Section>
   );
 }

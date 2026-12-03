@@ -398,18 +398,26 @@ function CustomItemDialog() {
     if (addToPlan) addLibraryItem(customToItem(item));
     close();
   };
-  const num = (k: 'w' | 'd' | 'h' | 'powerW' | 'weightKg', label: string, step = 0.1) => (
-    <label class="field">
-      <span>{label}</span>
-      <input
-        type="number"
-        value={d[k]}
-        step={step}
-        min={k === 'h' || k === 'powerW' || k === 'weightKg' ? 0 : 0.05}
-        onInput={(e) => set({ [k]: Math.max(0, parseFloat((e.target as HTMLInputElement).value) || 0) })}
-      />
-    </label>
-  );
+  const num = (k: 'w' | 'd' | 'h' | 'powerW' | 'weightKg', label: string, step = 0.1) => {
+    const unit = k === 'powerW' ? 'W' : k === 'weightKg' ? 'kg' : 'm';
+    return (
+      <label class="field">
+        <span>{label}</span>
+        <span class="unit-input" style={`--unit-w:${unit.length}ch`}>
+          <input
+            type="number"
+            value={d[k]}
+            step={step}
+            min={k === 'h' || k === 'powerW' || k === 'weightKg' ? 0 : 0.05}
+            onInput={(e) => set({ [k]: Math.max(0, parseFloat((e.target as HTMLInputElement).value) || 0) })}
+          />
+          <span class="unit" aria-hidden="true">
+            {unit}
+          </span>
+        </span>
+      </label>
+    );
+  };
   const exportLib = () =>
     downloadBlob(
       'libreria-personalizzata.json',
