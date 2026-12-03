@@ -2537,7 +2537,15 @@ td.warn input {
     flex-basis: 150px;
   }
   .export-hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+  .export-hero .export-summary .summary-list {
+    columns: 1;
+  }
+  /* la barra della pianta va a capo invece di nascondere i comandi a destra */
+  .toolbar {
+    flex-wrap: wrap;
+    row-gap: var(--s-1);
   }
 }
 @media (max-width: 1100px) {
@@ -2546,6 +2554,13 @@ td.warn input {
   }
 }
 @media (max-width: 900px) {
+  /* PDF: riepilogo e "Scarica PDF" prima delle opzioni */
+  .export-hero {
+    grid-template-columns: 1fr;
+  }
+  .export-summary {
+    order: -1;
+  }
   .main {
     --left: 0px;
     --right: 0px;
@@ -2589,6 +2604,14 @@ td.warn input {
   }
   .statusbar {
     display: none;
+  }
+  /* su telefono la barra della pianta scorre su una riga */
+  .toolbar {
+    flex-wrap: nowrap;
+  }
+  /* senza barra di stato la navigazione occupa la terza riga */
+  .app {
+    grid-template-rows: var(--bar-h) minmax(0, 1fr) var(--nav-h);
   }
   .topbar .tabs {
     display: none;
@@ -2952,6 +2975,9 @@ h2.card-title {
   border-radius: var(--r-md);
   background: var(--bg-2);
   border: 1px solid var(--line);
+}
+.export-summary .section-label {
+  margin: 0;
 }
 .export-summary .summary-list {
   columns: 2;
