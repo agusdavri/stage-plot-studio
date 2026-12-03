@@ -22,7 +22,7 @@ import {
 import { lineLoad } from '../calc/power';
 import { fmtNum, t } from '../i18n';
 import { store, useStore } from '../state/store';
-import { NumberInput } from './controls';
+import { NumberInput, PageHead } from './controls';
 
 function Num({
   label,
@@ -40,7 +40,7 @@ function Num({
   return (
     <label class="field">
       <span>{label}</span>
-      <span class="row nowrap" style="gap:4px">
+      <span class="unit-input" style={suffix ? `--unit-w:${suffix.length}ch` : undefined}>
         <input
           type="number"
           value={value}
@@ -50,7 +50,11 @@ function Num({
             if (Number.isFinite(v)) onChange(v);
           }}
         />
-        {suffix && <span class="muted small">{suffix}</span>}
+        {suffix && (
+          <span class="unit" aria-hidden="true">
+            {suffix}
+          </span>
+        )}
       </span>
     </label>
   );
@@ -102,13 +106,19 @@ export function CalcPage() {
 
   return (
     <div class="page" data-testid="page-calc">
-      <h1 class="page-title">{t('tab.calc')}</h1>
-      <div class="row" style="margin-bottom:12px">
-        <label class="mini">
+      <PageHead title={t('tab.calc')} desc={t('calc.intro')} />
+      <div class="card env-card">
+        <label class="mini env-temp">
           <span>{t('calc.temp')}</span>
           <NumberInput value={temp} step={1} min={-30} max={50} suffix="°C" onCommit={setTemp} />
         </label>
-        <span class="muted small">{t('calc.speed', { c: fmtNum(c, 1) })}</span>
+        <div>
+          <div class="result mt-0">
+            {fmtNum(c, 1)} m/s
+            <small>{t('calc.speedLabel')}</small>
+          </div>
+        </div>
+        <p class="hint m-0 grow">{t('calc.tempHint')}</p>
       </div>
       <div class="calc-grid">
         <Card title={t('calc.delay')} formula="t = d / c" testid="calc-delay">
@@ -218,7 +228,7 @@ export function CalcPage() {
               step={100}
               suffix="W"
             />
-            <label class="check" style="align-self:end">
+            <label class="check start">
               <input
                 type="checkbox"
                 checked={line.three}
@@ -249,7 +259,7 @@ export function CalcPage() {
               />
             </label>
           </div>
-          <table class="data" style="margin-top:6px">
+          <table class="data mt-2">
             <thead>
               <tr>
                 <th>{t('calc.distance')}</th>
@@ -293,9 +303,7 @@ export function CalcPage() {
           </div>
         </Card>
       </div>
-      <p class="muted small" style="margin-top:14px">
-        {t('calc.disclaimer')}
-      </p>
+      <p class="hint mt-4">{t('calc.disclaimer')}</p>
     </div>
   );
 }

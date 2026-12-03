@@ -4,6 +4,7 @@ import { countBySeverity, type Issue, type Severity } from '../calc/checks';
 import { t } from '../i18n';
 import { store, useStore } from '../state/store';
 import { Icon } from './icons';
+import { Empty, PageHead } from './controls';
 
 export function goToIssue(i: Issue) {
   if (i.channelId) {
@@ -23,49 +24,49 @@ export function ChecksPage() {
   const counts = countBySeverity(issues);
   const [filter, setFilter] = useState<Record<Severity, boolean>>({ error: true, warning: true, info: true });
   const shown = issues.filter((i) => filter[i.severity]);
+  const where = (i: Issue) =>
+    i.channelId ? t('tab.channels') : i.objectId ? t('tab.plan') : i.outputId ? t('tab.monitor') : '';
   return (
     <div class="page page-narrow" data-testid="page-checks">
-      <h1 class="page-title">{t('tab.checks')}</h1>
-      <p class="muted small" style="margin-top:0">
-        {t('chk.intro')}
-      </p>
-      <div class="row" style="margin-bottom:10px">
-        {(['error', 'warning', 'info'] as const).map((s) => (
-          <button
-            key={s}
-            class={`btn sm${filter[s] ? ' active' : ''}`}
-            aria-pressed={filter[s]}
-            onClick={() => setFilter({ ...filter, [s]: !filter[s] })}
-          >
-            <span class={`sev ${s}`} style="width:auto">
-              {counts[s]}
-            </span>
-            {t(`sev.${s}`)}
-          </button>
-        ))}
-      </div>
-      {issues.length === 0 && (
-        <div class="card" data-testid="checks-ok">
-          <Icon name="check" /> {t('chk.allGood')}
+      <PageHead title={t('tab.checks')} desc={t('chk.intro')}>
+        {issues.length > 0 && (
+          <div class="seg" role="group" aria-label={t('chk.filter')}>
+            {(['error', 'warning', 'info'] as const).map((s) => (
+              <button
+                key={s}
+                class="btn sm"
+                aria-pressed={filter[s]}
+                data-testid={`chk-filter-${s}`}
+                onClick={() => setFilter({ ...filter, [s]: !filter[s] })}
+              >
+                <span class={`sev-dot ${s}`} aria-hidden="true" />
+                {t(`sev.${s}`)}
+                <span class="count">{counts[s]}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </PageHead>
+      {issues.length === 0 ? (
+        <div class="card">
+          <Empty icon="checks" tone="ok" title={t('chk.allGoodTitle')} text={t('chk.allGood')} testid="checks-ok" />
+        </div>
+      ) : (
+        <div class="card p-0">
+          {shown.length === 0 && <p class="hint p-3 m-0">{t('chk.filteredOut')}</p>}
+          {shown.map((i, k) => (
+            <button class="issue" key={k} onClick={() => goToIssue(i)}>
+              <span class={`sev ${i.severity}`}>{t(`sev.${i.severity}`)}</span>
+              <span class="grow start">{t(`chk.${i.code}`, i.params)}</span>
+              {where(i) && (
+                <span class="go small">
+                  {where(i)} <Icon name="chevronRight" size={14} />
+                </span>
+              )}
+            </button>
+          ))}
         </div>
       )}
-      <div class="card" style="padding:0">
-        {shown.map((i, k) => (
-          <div
-            class="issue"
-            key={k}
-            role="button"
-            tabIndex={0}
-            onClick={() => goToIssue(i)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') goToIssue(i);
-            }}
-          >
-            <span class={`sev ${i.severity}`}>{t(`sev.${i.severity}`)}</span>
-            <span>{t(`chk.${i.code}`, i.params)}</span>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

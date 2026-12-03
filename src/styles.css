@@ -2869,3 +2869,82 @@ table.data td.w-link {
   border: 1px solid var(--line);
   border-radius: var(--r-md);
 }
+.env-temp {
+  width: 160px;
+}
+.env-card .hint {
+  max-width: 48ch;
+}
+.sev-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.sev-dot.error {
+  background: var(--danger);
+}
+.sev-dot.warning {
+  background: var(--warn);
+}
+.sev-dot.info {
+  background: var(--info);
+}
+.seg .count {
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-3);
+  font-size: var(--t-xs);
+}
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-md);
+  font-weight: var(--w-bold);
+}
+h2.card-title {
+  font-size: var(--t-lg);
+}
+.card-title svg {
+  color: var(--fg-2);
+}
+.card.featured .card-title svg {
+  color: var(--accent-text);
+}
+.section-title {
+  margin: var(--s-6) 0 var(--s-3);
+  font-size: var(--t-lg);
+  font-weight: var(--w-bold);
+}
+.btn.lg {
+  height: 40px;
+  font-size: var(--t-md);
+  padding: 0 var(--s-4);
+}
+.mt-auto {
+  margin-top: auto;
+}
+.row.wrap {
+  flex-wrap: wrap;
+}
+.export-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+}
+.export-summary .summary-list {
+  columns: 2;
+  column-gap: var(--s-4);
+}
+.warn-link {
+  color: var(--warn-text);
+}
+.export-grid .card {
+  display: flex;
+  flex-direction: column;
+}

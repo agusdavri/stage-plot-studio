@@ -22,6 +22,8 @@ import {
   type PdfOptions,
 } from './exportActions';
 import { Icon } from './icons';
+import { IconButton, PageHead } from './controls';
+import { currentIssues } from './issues';
 
 const PDF_SECTIONS = [
   'cover',
@@ -75,20 +77,25 @@ export function ExportPage() {
     </div>
   );
 
+  const selected = PDF_SECTIONS.filter((k) => pdf.sections[k]);
+  const issues = currentIssues();
+  const errors = issues.filter((i) => i.severity === 'error').length;
+  const scenes = pdf.allScenes ? st.project.scenes.length : 1;
+
   return (
     <div class="page" data-testid="page-export">
-      <h1 class="page-title">{t('tab.export')}</h1>
+      <PageHead title={t('tab.export')} desc={t('exp.intro')} />
       {busy && (
-        <div class="card" role="status" style="margin-bottom:10px">
+        <div class="card mb-3" role="status">
           <span class="spin" /> {t('exp.working', { what: busy })}
         </div>
       )}
-      <div class="export-grid">
-        <section class="card">
-          <h4>
-            <Icon name="file" /> {t('exp.pdfTitle')}
-          </h4>
-          <p class="muted small">{t('exp.pdfDesc')}</p>
+      <section class="card featured export-hero" aria-labelledby="exp-pdf-title">
+        <div>
+          <h2 id="exp-pdf-title" class="card-title">
+            <Icon name="pdf" /> {t('exp.pdfTitle')}
+          </h2>
+          <p class="hint mt-0">{t('exp.pdfDesc')}</p>
           <div class="grid2">
             <label class="field">
               <span>{t('exp.format')}</span>
@@ -121,9 +128,7 @@ export function ExportPage() {
               {t('exp.allScenes')}
             </label>
           )}
-          <div class="small muted" style="margin-top:6px">
-            {t('exp.sections')}
-          </div>
+          <div class="section-label mt-3">{t('exp.sections')}</div>
           <div class="opt-list">
             {PDF_SECTIONS.map((k) => (
               <label class="check small" key={k}>
@@ -138,29 +143,61 @@ export function ExportPage() {
               </label>
             ))}
           </div>
-          <details>
-            <summary class="small">{t('exp.layers')}</summary>
+          <details class="section">
+            <summary>{t('exp.layers')}</summary>
             {layerToggle(pdf.layers, (l) => setPdf({ ...pdf, layers: l }))}
           </details>
-          <div class="row" style="margin-top:8px">
+        </div>
+        <aside class="export-summary" aria-label={t('exp.summary')}>
+          <div class="section-label">{t('exp.summary')}</div>
+          <p class="m-0">
+            <strong>{t('exp.summaryCount', { n: selected.length })}</strong>
+            {scenes > 1 && <span class="muted"> · {t('exp.summaryScenes', { n: scenes })}</span>}
+            <br />
+            <span class="muted small">
+              {pdf.format.toUpperCase()} · {t(pdf.orientation === 'landscape' ? 'exp.landscape' : 'exp.portrait')}
+            </span>
+          </p>
+          <ul class="summary-list" data-testid="export-summary">
+            {selected.map((k) => (
+              <li key={k}>
+                <Icon name="check" size={14} /> {t(`exp.sec.${k}`)}
+              </li>
+            ))}
+            {selected.length === 0 && <li>{t('exp.noSections')}</li>}
+          </ul>
+          {errors > 0 && (
+            <button class="btn ghost sm warn-link start" onClick={() => store.setUI({ tab: 'checks' })}>
+              <Icon name="alert" size={14} /> {t('exp.checksFirst', { n: errors })}
+            </button>
+          )}
+          <div class="row mt-auto">
             <button
-              class="btn primary"
-              disabled={!!busy}
+              class="btn primary lg grow"
+              disabled={!!busy || selected.length === 0}
               onClick={() => run('PDF', () => exportPdf(pdf))}
               data-testid="export-pdf"
             >
-              <Icon name="download" /> PDF
+              <Icon name="download" /> {t('exp.downloadPdf')}
             </button>
-            <button class="btn" disabled={!!busy} onClick={() => run(t('exp.print'), () => printPdf(pdf))}>
-              <Icon name="print" /> {t('exp.print')}
-            </button>
+            <IconButton
+              icon="print"
+              label={t('exp.print')}
+              variant="default"
+              size="md"
+              disabled={!!busy}
+              onClick={() => run(t('exp.print'), () => printPdf(pdf))}
+            />
           </div>
-        </section>
+        </aside>
+      </section>
 
+      <h2 class="section-title">{t('exp.otherFormats')}</h2>
+      <div class="export-grid">
         <section class="card">
-          <h4>
-            <Icon name="plan" /> {t('exp.imageTitle')}
-          </h4>
+          <h3 class="card-title">
+            <Icon name="image" /> {t('exp.imageTitle')}
+          </h3>
           <div class="grid2">
             <label class="field">
               <span>{t('exp.view')}</span>
@@ -221,7 +258,7 @@ export function ExportPage() {
             <summary class="small">{t('exp.layers')}</summary>
             {layerToggle(img.layers, (l) => setImg({ ...img, layers: l }))}
           </details>
-          <div class="row" style="margin-top:8px">
+          <div class="row wrap mt-2">
             <button
               class="btn"
               disabled={!!busy}
@@ -250,9 +287,9 @@ export function ExportPage() {
         </section>
 
         <section class="card">
-          <h4>
+          <h3 class="card-title">
             <Icon name="cube" /> {t('exp.3dTitle')}
-          </h4>
+          </h3>
           <label class="field">
             <span>{t('v3d.presets')}</span>
             <select value={preset} onChange={(e) => setPreset((e.target as HTMLSelectElement).value)}>
@@ -263,7 +300,7 @@ export function ExportPage() {
               ))}
             </select>
           </label>
-          <div class="row" style="margin-top:8px">
+          <div class="row wrap mt-2">
             <button class="btn" disabled={!!busy} onClick={() => run('PNG 3D', () => export3dPng(preset))}>
               <Icon name="download" /> PNG 3D
             </button>
@@ -274,13 +311,13 @@ export function ExportPage() {
         </section>
 
         <section class="card">
-          <h4>
-            <Icon name="list" /> {t('exp.listsTitle')}
-          </h4>
-          <p class="muted small">{t('exp.listsDesc')}</p>
+          <h3 class="card-title">
+            <Icon name="table" /> {t('exp.listsTitle')}
+          </h3>
+          <p class="hint mt-0">{t('exp.listsDesc')}</p>
           {(['inputs', 'outputs', 'patch', 'bom', 'cables'] as const).map((id) => (
-            <div class="row" key={id} style="margin-bottom:4px">
-              <span class="grow small">{t(`tbl.${id}`)}</span>
+            <div class="fmt-row" key={id}>
+              <span class="small">{t(`tbl.${id}`)}</span>
               <button class="btn sm" onClick={() => exportTable(id, 'csv')} data-testid={`export-csv-${id}`}>
                 CSV
               </button>
@@ -289,18 +326,18 @@ export function ExportPage() {
               </button>
             </div>
           ))}
-          <button class="btn" style="margin-top:6px" onClick={() => run('XLSX', () => exportAllXlsx())}>
+          <button class="btn mt-2" onClick={() => run('XLSX', () => exportAllXlsx())}>
             <Icon name="download" /> {t('exp.allXlsx')}
           </button>
         </section>
 
         <section class="card">
-          <h4>
-            <Icon name="save" /> {t('exp.projectTitle')}
-          </h4>
-          <p class="muted small">{t('exp.projectDesc')}</p>
-          <div class="row">
-            <button class="btn primary" onClick={() => saveSpstudio()} data-testid="export-spstudio">
+          <h3 class="card-title">
+            <Icon name="package" /> {t('exp.projectTitle')}
+          </h3>
+          <p class="hint mt-0">{t('exp.projectDesc')}</p>
+          <div class="row wrap">
+            <button class="btn" onClick={() => saveSpstudio()} data-testid="export-spstudio">
               <Icon name="download" /> .spstudio
             </button>
             <button class="btn" onClick={() => exportProject('json')} data-testid="export-json">
@@ -310,18 +347,18 @@ export function ExportPage() {
               XML
             </button>
             <button class="btn" onClick={() => run('HTML', () => exportHtml())} data-testid="export-html">
-              {t('exp.htmlViewer')}
+              <Icon name="code" /> {t('exp.htmlViewer')}
             </button>
           </div>
         </section>
 
         <section class="card">
-          <h4>
+          <h3 class="card-title">
             <Icon name="folder" /> {t('exp.zipTitle')}
-          </h4>
-          <p class="muted small">{t('exp.zipDesc')}</p>
+          </h3>
+          <p class="hint mt-0">{t('exp.zipDesc')}</p>
           <button
-            class="btn primary"
+            class="btn"
             disabled={!!busy}
             onClick={() => run('ZIP', () => exportZip((s) => setBusy(s)))}
             data-testid="export-zip"
@@ -331,10 +368,10 @@ export function ExportPage() {
         </section>
 
         <section class="card">
-          <h4>
+          <h3 class="card-title">
             <Icon name="share" /> {t('exp.shareTitle')}
-          </h4>
-          <p class="muted small">{t('exp.shareDesc')}</p>
+          </h3>
+          <p class="hint mt-0">{t('exp.shareDesc')}</p>
           <button class="btn" onClick={() => store.setUI({ dialog: 'share' })}>
             <Icon name="link" /> {t('exp.shareOpen')}
           </button>
