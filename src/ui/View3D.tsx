@@ -345,16 +345,18 @@ export default function View3D() {
         </div>
         <div class="section">
           <h3>{t('v3d.display')}</h3>
-          {(['wireframe', 'shadows', 'beams', 'labels'] as const).map((k) => (
-            <label class="check" key={k}>
-              <input
-                type="checkbox"
-                checked={opts[k]}
-                onChange={(e) => setOpts({ ...opts, [k]: (e.target as HTMLInputElement).checked })}
-              />
-              {t(`v3d.${k}`)}
-            </label>
-          ))}
+          <div class="opt-list">
+            {(['wireframe', 'shadows', 'beams', 'labels'] as const).map((k) => (
+              <label class="check" key={k}>
+                <input
+                  type="checkbox"
+                  checked={opts[k]}
+                  onChange={(e) => setOpts({ ...opts, [k]: (e.target as HTMLInputElement).checked })}
+                />
+                {t(`v3d.${k}`)}
+              </label>
+            ))}
+          </div>
         </div>
         <div class="section">
           <h3>{t('v3d.saved')}</h3>

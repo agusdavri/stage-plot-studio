@@ -217,3 +217,40 @@ test('template e pagine principali senza errori', async ({ page }) => {
   await expect(page.getByTestId('calc-delay-result')).toContainText('99,8');
   expect(errors).toEqual([]);
 });
+
+test('tastiera: ogni elemento raggiunto con Tab ha il focus visibile', async ({ page }) => {
+  await page.goto('./');
+  await page.getByTestId('welcome-example').click();
+  await expect(page.getByTestId('dialog-welcome')).toBeHidden();
+  const missing: string[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press('Tab');
+    const info = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return null;
+      const cs = getComputedStyle(el);
+      const ring = (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== 'none';
+      const id =
+        el.dataset.testid || el.getAttribute('aria-label') || el.textContent?.trim().slice(0, 30) || el.tagName;
+      return { id, ring };
+    });
+    if (!info) continue;
+    seen.add(info.id);
+    if (!info.ring) missing.push(info.id);
+  }
+  expect(seen.size).toBeGreaterThan(20);
+  expect(missing).toEqual([]);
+});
+
+test('telefono: navigazione tra le pagine dalla barra in basso', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./');
+  await page.getByTestId('welcome-example').click();
+  await page.getByTestId('mtab-channels').click();
+  await expect(page.getByTestId('page-channels')).toBeVisible();
+  await page.getByTestId('mtab-export').click();
+  await expect(page.getByTestId('export-pdf')).toBeInViewport();
+  await page.getByTestId('mtab-plan').click();
+  await expect(page.getByTestId('canvas')).toBeVisible();
+});
