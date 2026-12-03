@@ -207,10 +207,53 @@ export function Canvas2D() {
     setDrag({ kind: 'move', start: toWorld(e), primary: o.id, snaps });
   }
 
+  /** pizzico a due dita: zoom attorno al punto medio e spostamento */
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; mx: number; my: number; zoom: number; panX: number; panY: number } | null>(null);
+  const pinchInfo = () => {
+    const [a, b] = [...touches.current.values()];
+    const r = svgRef.current!.getBoundingClientRect();
+    return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top };
+  };
+  function touchDown(e: PointerEvent): boolean {
+    if (e.pointerType !== 'touch') return false;
+    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.current.size !== 2) return false;
+    // il secondo dito annulla ciò che il primo aveva iniziato
+    if (store.inGesture) store.cancelGesture();
+    setDrag(null);
+    pinch.current = { ...pinchInfo(), zoom, panX: ui.panX, panY: ui.panY };
+    return true;
+  }
+  function touchMove(e: PointerEvent): boolean {
+    if (e.pointerType !== 'touch' || !touches.current.has(e.pointerId)) return false;
+    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const st = pinch.current;
+    if (!st || touches.current.size < 2) return false;
+    const { d, mx, my } = pinchInfo();
+    const nz = Math.max(4, Math.min(600, (st.zoom * d) / st.d));
+    const wx = (st.mx - st.panX) / st.zoom;
+    const wy = (st.my - st.panY) / st.zoom;
+    store.setUI({ zoom: nz, panX: mx - wx * nz, panY: my - wy * nz });
+    return true;
+  }
+  function touchUp(e: PointerEvent): boolean {
+    if (e.pointerType !== 'touch') return false;
+    touches.current.delete(e.pointerId);
+    if (!pinch.current) return false;
+    if (touches.current.size < 2) pinch.current = null;
+    return true;
+  }
+
   function onPointerDown(e: PointerEvent) {
     if (e.button === 2) return;
-    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    try {
+      (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    } catch {
+      // puntatore non più attivo (es. dito già sollevato): nessuna cattura
+    }
     setMenu(null);
+    if (touchDown(e)) return;
     const p = toWorld(e);
     const handle = (e.target as Element).closest?.('[data-handle]');
     if ((e.button === 1 || spaceDown || ui.tool === 'pan') && !handle) {
@@ -278,6 +321,11 @@ export function Canvas2D() {
       startMove(e, o);
       return;
     }
+    // col dito, trascinare su uno spazio vuoto sposta la vista invece di selezionare
+    if (e.pointerType === 'touch') {
+      setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, px: ui.panX, py: ui.panY });
+      return;
+    }
     setDrag({ kind: 'marquee', start: p, cur: p, additive: e.shiftKey });
   }
 
@@ -332,6 +380,7 @@ export function Canvas2D() {
   }
 
   function onPointerMove(e: PointerEvent) {
+    if (touchMove(e)) return;
     const p = toWorld(e);
     setHover(p);
     if (!drag) return;
@@ -439,6 +488,7 @@ export function Canvas2D() {
   }
 
   function onPointerUp(e: PointerEvent) {
+    if (touchUp(e)) return;
     if (!drag) return;
     switch (drag.kind) {
       case 'move':
@@ -820,6 +870,7 @@ export function Canvas2D() {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
         onPointerLeave={() => setHover(null)}
         onContextMenu={onContextMenu}
         onDblClick={(e) => {

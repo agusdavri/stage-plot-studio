@@ -21,7 +21,7 @@ Ultimo aggiornamento: 3 dicembre 2026.
 - [x] Salvataggio automatico, più progetti, cronologia versioni, apertura con trascinamento, ripristino dell'ultimo progetto.
 - [x] Interfaccia IT/EN, tema chiaro/scuro, scorciatoie, palette comandi, benvenuto con esempio e 6 modelli, presentazione, sola lettura.
 - [x] Redesign dell'interfaccia: token, icone a standard unico, tooltip con scorciatoie, schede raggruppate, Esporta come azione primaria, stati vuoti con azione al posto del tour, unità nei campi, pagine con intestazione e sezioni comprimibili, navigazione in basso su telefono (`docs/redesign/`).
-- [x] Test: 45 unitari, 11 end-to-end (creazione, elementi, canali, salvataggio e ricarica, export PDF/PNG/SVG/DXF/CSV/.spstudio e riapertura, 3D, link condiviso, palette e lingua, modelli e pagine, primo utilizzo senza istruzioni, nomi e tooltip dei pulsanti icona, focus visibile da tastiera, navigazione su telefono). Contrasto AA verificato su tutte le pagine nei due temi (`npm run check:contrast`).
+- [x] Test: 45 unitari, 12 end-to-end (creazione, elementi, canali, salvataggio e ricarica, export PDF/PNG/SVG/DXF/CSV/.spstudio e riapertura, 3D, link condiviso, palette e lingua, modelli e pagine, primo utilizzo senza istruzioni, nomi e tooltip dei pulsanti icona, focus visibile da tastiera, navigazione su telefono, pizzico e spostamento col dito). Contrasto AA verificato su tutte le pagine nei due temi (`npm run check:contrast`).
 - [x] Documentazione: README, formato file, scorciatoie, decisioni, sistema visivo e primo utilizzo (`docs/redesign/`).
 
 ## Misure
@@ -33,7 +33,7 @@ Ultimo aggiornamento: 3 dicembre 2026.
 
 - Le viste frontale e laterale sono generate e non modificabili direttamente.
 - Gli oggetti 3D sono forme semplificate per categoria, non modelli dei prodotti reali.
-- Sul telefono l'app è pensata per consultare ed esportare; l'editing comodo richiede tablet o computer. Lo zoom a pizzico sulla pianta non è ancora gestito (si usano i pulsanti di zoom).
+- Sul telefono l'app è pensata per consultare ed esportare; l'editing comodo richiede tablet o computer. Sulla pianta si zooma con due dita e si sposta la vista trascinando uno spazio vuoto.
 - I limiti di caratteri delle console sono indicativi.
 - Corrente, protezioni e lunghezze dei cavi sono stime per la pianificazione.
 - Il PDF usa i font standard: caratteri non latini vengono rimossi.
@@ -44,7 +44,7 @@ Ultimo aggiornamento: 3 dicembre 2026.
 ## Idee per il futuro
 
 - PWA installabile e funzionante offline.
-- Zoom a pizzico e gesti touch avanzati.
+- Gesti touch avanzati (rotazione a due dita, selezione rettangolare col dito).
 - Import di una planimetria (PDF/immagine/DXF) come sfondo in scala.
 - Export di scene/nomi canale nei formati nativi delle console più diffuse.
 - Modelli 3D più dettagliati per gli elementi principali.

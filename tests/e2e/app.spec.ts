@@ -254,3 +254,39 @@ test('telefono: navigazione tra le pagine dalla barra in basso', async ({ page }
   await page.getByTestId('mtab-plan').click();
   await expect(page.getByTestId('canvas')).toBeVisible();
 });
+
+test('tablet: pizzico a due dita per lo zoom e dito su spazio vuoto per spostare', async ({ page }) => {
+  await page.goto('./');
+  await page.getByTestId('welcome-new').click();
+  const zoom = () => page.evaluate(() => (window as unknown as { __sps: { ui: { zoom: number } } }).__sps.ui.zoom);
+  const pan = () => page.evaluate(() => (window as unknown as { __sps: { ui: { panX: number } } }).__sps.ui.panX);
+  const touch = (type: string, id: number, x: number, y: number) =>
+    page.evaluate(
+      ([type, id, x, y]) => {
+        const svg = document.querySelector('[data-testid=canvas] svg.editor')!;
+        svg.dispatchEvent(
+          new PointerEvent(type as string, {
+            pointerId: id as number,
+            pointerType: 'touch',
+            clientX: x as number,
+            clientY: y as number,
+            bubbles: true,
+            isPrimary: id === 1,
+          }),
+        );
+      },
+      [type, id, x, y],
+    );
+  const z0 = await zoom();
+  await touch('pointerdown', 1, 600, 300);
+  await touch('pointerdown', 2, 700, 300);
+  await touch('pointermove', 2, 800, 300);
+  await touch('pointerup', 2, 800, 300);
+  await touch('pointerup', 1, 600, 300);
+  expect(await zoom()).toBeCloseTo(z0 * 2, 1);
+  const p0 = await pan();
+  await touch('pointerdown', 1, 600, 150);
+  await touch('pointermove', 1, 680, 150);
+  await touch('pointerup', 1, 680, 150);
+  expect(await pan()).toBeCloseTo(p0 + 80, 0);
+});
