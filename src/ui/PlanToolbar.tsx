@@ -14,9 +14,13 @@ import {
 import { Dropdown, IconButton } from './controls';
 import { Icon } from './icons';
 
+/** strumenti sempre visibili */
 const TOOLS: { id: Tool; icon: string; key: string }[] = [
   { id: 'select', icon: 'select', key: 'V' },
   { id: 'pan', icon: 'hand', key: 'H' },
+];
+/** strumenti di annotazione, raccolti in un solo menu */
+const ANNOTATE: { id: Tool; icon: string; key: string }[] = [
   { id: 'measure', icon: 'ruler', key: 'M' },
   { id: 'text', icon: 'text', key: 'T' },
   { id: 'arrow', icon: 'arrow', key: 'A' },
@@ -39,6 +43,40 @@ const ALIGN: { id: AlignMode; icon: string }[] = [
   { id: 'centerY', icon: 'alignCenterV' },
   { id: 'bottom', icon: 'alignBottom' },
 ];
+
+function AnnotateMenu() {
+  const st = useStore();
+  const cur = ANNOTATE.find((a) => a.id === st.ui.tool);
+  return (
+    <div class={`annotate${cur ? ' on' : ''}`}>
+      <Dropdown
+        icon={cur?.icon ?? 'edit'}
+        label={<span class="label-wide">{cur ? t(`tool.${cur.id}`) : t('tool.annotate')}</span>}
+        title={t('tool.annotate')}
+        size="sm"
+        testid="annotate-menu"
+      >
+        {(close) => (
+          <>
+            {ANNOTATE.map((a) => (
+              <button
+                key={a.id}
+                aria-current={st.ui.tool === a.id ? 'true' : undefined}
+                onClick={() => {
+                  setTool(a.id);
+                  close();
+                }}
+                data-testid={`tool-${a.id}`}
+              >
+                <Icon name={a.icon} /> {t(`tool.${a.id}`)} <kbd>{a.key}</kbd>
+              </button>
+            ))}
+          </>
+        )}
+      </Dropdown>
+    </div>
+  );
+}
 
 export function PlanToolbar() {
   const st = useStore();
@@ -78,6 +116,7 @@ export function PlanToolbar() {
               testid={`tool-${tl.id}`}
             />
           ))}
+          <AnnotateMenu />
         </div>
       )}
       {plan && (

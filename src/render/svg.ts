@@ -29,10 +29,10 @@ export const PALETTES: Record<Theme, Palette> = {
     bg: '#ffffff',
     ink: '#111827',
     muted: '#6b7280',
-    stage: '#f3f4f6',
-    stageStroke: '#111827',
-    grid: '#e5e7eb',
-    gridMajor: '#d1d5db',
+    stage: '#f4f4f6',
+    stageStroke: '#3a3a3f',
+    grid: '#ececef',
+    gridMajor: '#dcdce0',
     objFill: '#ffffff',
     accent: '#d97706',
     layers: {
@@ -56,14 +56,14 @@ export const PALETTES: Record<Theme, Palette> = {
     },
   },
   dark: {
-    bg: '#14161a',
-    ink: '#e5e7eb',
-    muted: '#9ca3af',
-    stage: '#1f232a',
-    stageStroke: '#9ca3af',
-    grid: '#23272f',
-    gridMajor: '#2d323c',
-    objFill: '#1a1d23',
+    bg: '#1a1a1c',
+    ink: '#ececf0',
+    muted: '#a1a1a8',
+    stage: '#252528',
+    stageStroke: '#8e8e95',
+    grid: '#232326',
+    gridMajor: '#2e2e32',
+    objFill: '#1e1e20',
     accent: '#f59e0b',
     layers: {
       stage: '#cbd5e1',
@@ -457,6 +457,20 @@ export function objectLabelSvg(
   const name = objectName(o, lang, project);
   const b = objectBounds(o);
   let s = '';
+  const glyph = resolveItem(o.type, project)?.glyph;
+  // aree (tappeti, zone, pedane): etichetta discreta nell'angolo in alto a sinistra,
+  // così non si sovrappone a quella degli oggetti appoggiati sopra
+  if (glyph === 'zone' || glyph === 'riser') {
+    const fz = Math.max(0.12, Math.min(0.18, Math.min(o.w, o.d) * 0.12));
+    if (!name) return '';
+    return `<text x="${f2(b.minX + fz * 0.6)}" y="${f2(b.minY + fz * 1.3)}" font-size="${f2(fz)}" fill="${pal.muted}" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="600" paint-order="stroke" stroke="${pal.bg}" stroke-width="${f2(fz * 0.25)}">${esc(name)}</text>`;
+  }
+  // elementi lunghi e sottili (americane, LED wall, schermi): etichetta all'estremo sinistro, sopra
+  if (Math.max(b.maxX - b.minX, b.maxY - b.minY) > 5 * Math.max(0.05, Math.min(b.maxX - b.minX, b.maxY - b.minY))) {
+    const fz = 0.17;
+    if (!name) return '';
+    return `<text x="${f2(b.minX)}" y="${f2(b.minY - fz * 0.45)}" font-size="${f2(fz)}" fill="${pal.muted}" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="600" paint-order="stroke" stroke="${pal.bg}" stroke-width="${f2(fz * 0.25)}">${esc(name)}</text>`;
+  }
   const fs = Math.max(0.14, Math.min(0.22, Math.max(o.w, o.d) * 0.18));
   let y = b.maxY + fs * 0.9;
   const sub: string[] = [];

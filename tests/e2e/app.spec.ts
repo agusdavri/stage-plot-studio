@@ -277,7 +277,14 @@ test('tablet: pizzico a due dita per lo zoom e dito su spazio vuoto per spostare
       },
       [type, id, x, y],
     );
-  const z0 = await zoom();
+  // la pianta si adatta alla finestra dopo la chiusura del benvenuto: aspetta che lo zoom sia stabile
+  let z0 = await zoom();
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(100);
+    const z = await zoom();
+    if (z === z0) break;
+    z0 = z;
+  }
   await touch('pointerdown', 1, 600, 300);
   await touch('pointerdown', 2, 700, 300);
   await touch('pointermove', 2, 800, 300);

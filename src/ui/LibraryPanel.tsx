@@ -62,9 +62,10 @@ function LibItem({ item, ro, lang }: { item: LibraryItem; ro: boolean; lang: 'it
       onClick={() => addLibraryItem(item)}
       data-item={item.id}
     >
-      <ItemIcon item={item} />
+      <span class="tile">
+        <ItemIcon item={item} size={40} />
+      </span>
       <span class="name">{name}</span>
-      <Icon name="plus" class="add" />
     </button>
   );
 }
@@ -127,9 +128,7 @@ export function LibraryPanel() {
   return (
     <aside class="left" aria-label={t('lib.title')}>
       <div class="panel-head">
-        <h2>
-          {t('lib.title')} <span class="sub">{t('lib.count', { n: results.length })}</span>
-        </h2>
+        <h2>{t('lib.title')}</h2>
         <IconButton
           icon="plus"
           label={t('lib.newCustom')}
@@ -138,7 +137,8 @@ export function LibraryPanel() {
           testid="lib-new-custom"
         />
       </div>
-      <div class="lib-search">
+      <div class="lib-search" title={ro ? undefined : t('lib.dragHint')}>
+        <Icon name="search" size={14} class="lib-search-ico" />
         <input
           type="search"
           placeholder={t('lib.search')}
@@ -149,12 +149,6 @@ export function LibraryPanel() {
         />
       </div>
       <div class="panel-scroll">
-        {!ro && (
-          <div class="lib-hint">
-            <Icon name="info" size={14} />
-            <span>{t('lib.dragHint')}</span>
-          </div>
-        )}
         {!searching && cat('suggested', t('lib.suggested'), suggested)}
         {[...byCat.entries()].map(([c, list]) => cat(c, t('cat.' + c), list))}
         {!results.length && (

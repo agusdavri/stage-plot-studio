@@ -70,6 +70,7 @@ export const it = {
   'cmd.zoomOut': 'Riduci',
 
   // strumenti
+  'tool.annotate': 'Annota',
   'tool.select': 'Seleziona e sposta',
   'tool.pan': 'Sposta la vista',
   'tool.measure': 'Misura distanza e ritardo',
