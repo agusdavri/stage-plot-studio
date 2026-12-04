@@ -6,11 +6,11 @@ Regole introdotte dal redesign di dicembre 2026. I valori sono in `src/styles.cs
 
 | Gruppo     | Token                                                                        | Valori                             | Uso                                                                                                                          |
 | ---------- | ---------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Testo      | `--t-xs/sm/md/lg/xl`                                                         | 11 / 12 / 13 / 15 / 18 px          | didascalie e badge / controlli compatti e tabelle / testo base / titoli di sezione e dialoghi / titoli di pagina e risultati |
+| Testo      | `--t-xs/sm/md/lg/xl`                                                         | 11 / 12 / 13 / 15 / 22 px          | didascalie e badge / controlli compatti e tabelle / testo base / titoli di sezione e dialoghi / titoli di pagina e risultati |
 | Peso       | `--w-regular/medium/bold`                                                    | 400 / 500 / 600                    |                                                                                                                              |
 | Spaziatura | `--s-half`, `--s-1`…`--s-10`                                                 | 2, 4, 8, 12, 16, 20, 24, 32, 40 px | base 4 px; utility `mt-*`, `mb-*`, `gap-*`, `p-*`                                                                            |
-| Raggi      | `--r-sm/md/lg`                                                               | 4 / 6 / 10 px                      | badge e kbd / controlli e voci di menu / schede, dialoghi, pannelli fluttuanti                                               |
-| Altezze    | `--ctl-h`, `--ctl-h-sm`, `--bar-h`                                           | 32 / 28 / 48 px                    | controlli, controlli compatti, barra superiore                                                                               |
+| Raggi      | `--r-sm/md/lg/xl`                                                            | 6 / 8 / 12 / 16 px                 | badge e kbd / controlli e voci di menu / schede e pannelli fluttuanti / dialoghi                                             |
+| Altezze    | `--ctl-h`, `--ctl-h-sm`, `--bar-h`                                           | 32 / 28 / 52 px                    | controlli, controlli compatti, barra superiore                                                                               |
 | Superfici  | `--bg`, `--bg-1`…`--bg-4`                                                    |                                    | fondo, pannelli e schede, campi e pulsanti, hover, premuto                                                                   |
 | Testo      | `--fg`, `--fg-2`, `--fg-3`                                                   |                                    | primario, secondario, terziario: tutti AA (≥ 4,5:1) sulle superfici                                                          |
 | Accento    | `--accent`, `--accent-fg`, `--accent-text`, `--accent-soft`, `--accent-line` | ambra invariata                    | riempimento del pulsante primario, testo sopra l'accento, accento usato come testo (AA), sfondi e bordi tenui                |
@@ -18,6 +18,19 @@ Regole introdotte dal redesign di dicembre 2026. I valori sono in `src/styles.cs
 | Focus      | `--focus`, `--focus-ring`                                                    | doppio anello 2 + 2 px             | visibile su qualsiasi superficie, anche dentro tabelle e su pulsanti accento                                                 |
 
 Stati dei controlli: hover `--bg-3`, premuto `--bg-4` o `aria-pressed` (neutro, non accento), disabilitato opacità 0,45 e cursore "not-allowed", focus solo con `:focus-visible`.
+
+## Stile "Apple" (dicembre 2026)
+
+- Superfici: grigi di sistema; bordi `--line`/`--line-2` quasi trasparenti; ombre leggere con un filo da 0,5 px.
+- Controlli segmentati (`--seg-bg` binario, `--seg-on` segmento attivo con ombra): navigazione principale, viste Pianta/Frontale/Laterale, strumenti, gruppi di pulsanti. Lo stato attivo è neutro, non ambra.
+- Vetro (`--glass` + `backdrop-filter`): menu, popover, controllo dello zoom.
+- Pulsanti pieni senza bordo con ombra sottile; un solo pulsante ambra per schermata.
+- Libreria a riquadri 56 px con il simbolo a 40 px.
+- Il blocco sta in fondo a `styles.css`, prima delle regole responsive, che continuano a vincere.
+
+## Simboli della pianta
+
+`src/library/glyphs.ts`, vista dall'alto in metri, +y verso il pubblico. Un colore per oggetto, declinato in toni: `soft` (corpo), `mid` (parti in rilievo), `strong` (dettagli scuri), `solid`, `bg` (fori e superfici chiare). `sw` moltiplica il tratto (0 = senza contorno). Niente testo dentro i simboli. Il simbolo specifico per elemento è in `src/library/glyphMap.ts`; le tinte per famiglia in `PALETTES[theme].cats`.
 
 ## Gerarchia
 
@@ -44,7 +57,7 @@ Ogni pulsante solo icona usa `IconButton`, che imposta `aria-label`, `aria-keysh
 | Larghezza | Comportamento                                                                                                            |
 | --------- | ------------------------------------------------------------------------------------------------------------------------ |
 | ≥ 1480    | tutto visibile                                                                                                           |
-| ≤ 1360    | schede con sola icona tranne quella attiva                                                                               |
+| ≤ 1400    | schede con sola icona tranne quella attiva                                                                               |
 | ≤ 1180    | pannelli laterali più stretti, barra della pianta su due righe se serve, riepilogo PDF a colonna stretta                 |
 | ≤ 900     | libreria e proprietà diventano fogli sopra la pianta; riepilogo PDF sopra le opzioni                                     |
 | ≤ 640     | barra di navigazione in basso scorrevole, niente barra di stato, titolo nascosto: consultazione e spostamento tra pagine |
