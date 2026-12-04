@@ -2,7 +2,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { CATEGORIES, customToItem, itemName, LIBRARY_BY_ID, searchLibrary, type LibraryItem } from '../library';
 import { glyphPrims } from '../library/glyphs';
-import { hexWithAlpha, PALETTES, primsToSvg } from '../render/svg';
+import { itemColor, PALETTES, primsToSvg } from '../render/svg';
 import { store, useStore } from '../state/store';
 import { addLibraryItem } from './commands';
 import { IconButton } from './controls';
@@ -18,9 +18,9 @@ export function ItemIcon({ item, size = 28 }: { item: LibraryItem; size?: number
     const k = 0.8 / Math.max(item.w, item.d);
     const w = item.w * k;
     const d = item.d * k;
-    const color = item.color ?? pal.layers[item.layer];
+    const color = itemColor(item, pal);
     const prims = glyphPrims(item.glyph, w, d);
-    html = `<g stroke="${color}" stroke-width="0.035" stroke-linecap="round" stroke-linejoin="round">${primsToSvg(prims, color, hexWithAlpha(color, 0.16), pal.bg, 0.035)}</g>`;
+    html = `<g stroke="${color}" stroke-width="0.022" stroke-linecap="round" stroke-linejoin="round">${primsToSvg(prims, color, pal.bg, 0.022)}</g>`;
     iconCache.set(key, html);
   }
   return (

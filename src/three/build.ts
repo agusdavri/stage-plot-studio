@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { objectName, resolveItem, type Lang } from '../library';
 import { isObjectVisible, pointInPolygon, stageOutline, supportHeight } from '../model/ops';
 import type { Project, Scene, SceneObject } from '../model/schema';
-import { PALETTES, type Theme } from '../render/svg';
+import { itemColor, PALETTES, type Theme } from '../render/svg';
 
 export interface BuildOptions {
   theme: Theme;
@@ -351,7 +351,7 @@ function objectMesh(
 ): THREE.Object3D | null {
   const pal = PALETTES[opts.theme === 'dark' ? 'dark' : 'light'];
   const item = resolveItem(o.type, project);
-  const color = o.color ?? item?.color ?? pal.layers[o.layer];
+  const color = o.color ?? (item ? itemColor(item, pal, o.layer) : pal.layers[o.layer]);
   const shape = item?.shape ?? 'box';
   switch (shape) {
     case 'person':
