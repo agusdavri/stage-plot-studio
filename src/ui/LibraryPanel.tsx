@@ -2,7 +2,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { CATEGORIES, customToItem, itemName, LIBRARY_BY_ID, searchLibrary, type LibraryItem } from '../library';
 import { glyphPrims } from '../library/glyphs';
-import { hexWithAlpha, PALETTES, primsToSvg } from '../render/svg';
+import { itemColor, PALETTES, primsToSvg } from '../render/svg';
 import { store, useStore } from '../state/store';
 import { addLibraryItem } from './commands';
 import { IconButton } from './controls';
@@ -18,9 +18,9 @@ export function ItemIcon({ item, size = 28 }: { item: LibraryItem; size?: number
     const k = 0.8 / Math.max(item.w, item.d);
     const w = item.w * k;
     const d = item.d * k;
-    const color = item.color ?? pal.layers[item.layer];
+    const color = itemColor(item, pal);
     const prims = glyphPrims(item.glyph, w, d);
-    html = `<g stroke="${color}" stroke-width="0.035" stroke-linecap="round" stroke-linejoin="round">${primsToSvg(prims, color, hexWithAlpha(color, 0.16), pal.bg, 0.035)}</g>`;
+    html = `<g stroke="${color}" stroke-width="0.022" stroke-linecap="round" stroke-linejoin="round">${primsToSvg(prims, color, pal.bg, 0.022)}</g>`;
     iconCache.set(key, html);
   }
   return (
@@ -62,9 +62,10 @@ function LibItem({ item, ro, lang }: { item: LibraryItem; ro: boolean; lang: 'it
       onClick={() => addLibraryItem(item)}
       data-item={item.id}
     >
-      <ItemIcon item={item} />
+      <span class="tile">
+        <ItemIcon item={item} size={40} />
+      </span>
       <span class="name">{name}</span>
-      <Icon name="plus" class="add" />
     </button>
   );
 }
@@ -127,9 +128,7 @@ export function LibraryPanel() {
   return (
     <aside class="left" aria-label={t('lib.title')}>
       <div class="panel-head">
-        <h2>
-          {t('lib.title')} <span class="sub">{t('lib.count', { n: results.length })}</span>
-        </h2>
+        <h2>{t('lib.title')}</h2>
         <IconButton
           icon="plus"
           label={t('lib.newCustom')}
@@ -138,7 +137,8 @@ export function LibraryPanel() {
           testid="lib-new-custom"
         />
       </div>
-      <div class="lib-search">
+      <div class="lib-search" title={ro ? undefined : t('lib.dragHint')}>
+        <Icon name="search" size={14} class="lib-search-ico" />
         <input
           type="search"
           placeholder={t('lib.search')}
@@ -149,12 +149,6 @@ export function LibraryPanel() {
         />
       </div>
       <div class="panel-scroll">
-        {!ro && (
-          <div class="lib-hint">
-            <Icon name="info" size={14} />
-            <span>{t('lib.dragHint')}</span>
-          </div>
-        )}
         {!searching && cat('suggested', t('lib.suggested'), suggested)}
         {[...byCat.entries()].map(([c, list]) => cat(c, t('cat.' + c), list))}
         {!results.length && (

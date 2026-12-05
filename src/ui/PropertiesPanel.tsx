@@ -3,7 +3,7 @@ import { itemName, objectName, resolveItem } from '../library';
 import { isObjectEditable, polylineLength, supportHeight } from '../model/ops';
 import { LAYER_IDS, type LayerId, type Scene, type SceneObject, type StageShape } from '../model/schema';
 import { store, useStore } from '../state/store';
-import { fmtM, PALETTES } from '../render/svg';
+import { fmtM, objectColor, PALETTES } from '../render/svg';
 import {
   alignSelection,
   deleteSelection,
@@ -262,7 +262,12 @@ function ObjectProps({ o }: { o: SceneObject }) {
             <span class="row nowrap">
               <input
                 type="color"
-                value={o.color || '#888888'}
+                value={
+                  o.color ||
+                  (/^#[0-9a-f]{6}$/i.test(objectColor(o, PALETTES[st.ui.theme], st.project))
+                    ? objectColor(o, PALETTES[st.ui.theme], st.project)
+                    : '#888888')
+                }
                 disabled={ro}
                 aria-label={t('props.color')}
                 onChange={(e) => upd(t('hist.edit'), (x) => (x.color = (e.target as HTMLInputElement).value))}

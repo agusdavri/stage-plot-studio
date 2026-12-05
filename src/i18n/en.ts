@@ -68,6 +68,7 @@ export const en: Dict = {
   'cmd.zoomIn': 'Zoom in',
   'cmd.zoomOut': 'Zoom out',
 
+  'tool.annotate': 'Annotate',
   'tool.select': 'Select and move',
   'tool.pan': 'Pan the view',
   'tool.measure': 'Measure distance and delay',

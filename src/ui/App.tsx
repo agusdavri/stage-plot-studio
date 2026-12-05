@@ -5,10 +5,8 @@ import { countBySeverity } from '../calc/checks';
 import { LANGS, onLangLoaded, setLang, t } from '../i18n';
 import { createProject } from '../model/factory';
 import { store, useStore, type Tab } from '../state/store';
-import { CalcPage } from './CalcPage';
 import { Canvas2D } from './Canvas2D';
 import { ChannelsPage, ChannelTable } from './ChannelTable';
-import { ChecksPage } from './ChecksPage';
 import {
   addScene,
   openFile,
@@ -21,19 +19,22 @@ import {
 } from './commands';
 import { Dialogs } from './Dialogs';
 import { Dropdown, IconButton, TextInput } from './controls';
-import { ExportPage } from './ExportPage';
 import { Icon, Logo } from './icons';
 import { installKeyboard } from './keyboard';
 import { LibraryPanel } from './LibraryPanel';
-import { MonitorPage } from './MonitorPage';
-import { PatchPage } from './PatchPage';
 import { PlanToolbar } from './PlanToolbar';
-import { ProjectPage } from './ProjectPage';
 import { PropertiesPanel } from './PropertiesPanel';
-import { RiderPage } from './RiderPage';
 import { TooltipLayer } from './tooltip';
 
 const View3D = lazy(() => import('./View3D'));
+// pagine secondarie caricate a richiesta: il primo avvio scarica solo pianta e canali
+const PatchPage = lazy(() => import('./PatchPage').then((m) => ({ default: m.PatchPage })));
+const MonitorPage = lazy(() => import('./MonitorPage').then((m) => ({ default: m.MonitorPage })));
+const ProjectPage = lazy(() => import('./ProjectPage').then((m) => ({ default: m.ProjectPage })));
+const RiderPage = lazy(() => import('./RiderPage').then((m) => ({ default: m.RiderPage })));
+const CalcPage = lazy(() => import('./CalcPage').then((m) => ({ default: m.CalcPage })));
+const ChecksPage = lazy(() => import('./ChecksPage').then((m) => ({ default: m.ChecksPage })));
+const ExportPage = lazy(() => import('./ExportPage').then((m) => ({ default: m.ExportPage })));
 
 type NavItem = { id: Tab; icon: string; kbd: string };
 /** sezioni raggruppate per fase di lavoro: disegno, audio, documento, strumenti */
@@ -136,7 +137,8 @@ function BottomPanel() {
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
   };
-  if (!st.ui.bottomOpen) return null;
+  // a palco vuoto la lista ingressi non serve: la pianta ha già il suo invito a iniziare
+  if (!st.ui.bottomOpen || (!st.scene.objects.length && !st.scene.channels.length)) return null;
   return (
     <div class="bottom" style={{ height: st.ui.bottomHeight }} ref={ref}>
       <div
@@ -370,10 +372,7 @@ function StatusBar() {
       )}
       <span class="spacer" />
       <span class="hide-mobile">
-        {t('status.history')} <span class="mono">{st.historySize}</span>
-      </span>
-      <span class="hide-mobile">
-        <kbd>Ctrl+K</kbd> {t('status.paletteHint')} · <kbd>?</kbd> {t('status.shortcutsHint')}
+        <kbd>Ctrl+K</kbd> {t('status.paletteHint')}
       </span>
     </footer>
   );
@@ -517,7 +516,7 @@ export function App() {
       <TopBar />
       <div class="workspace">
         <ReadOnlyBar />
-        {page}
+        <Suspense fallback={<div class="empty-state" />}>{page}</Suspense>
         {ui.presentation && (
           <button class="btn sm presentation-exit" onClick={togglePresentation}>
             <Icon name="x" /> {t('cmd.exitPresentation')}

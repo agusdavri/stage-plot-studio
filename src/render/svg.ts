@@ -3,7 +3,7 @@
  * dagli export SVG/PNG/PDF e dal viewer HTML autonomo.
  */
 import { glyphPrims, type Prim } from '../library/glyphs';
-import { objectName, resolveItem, type Lang } from '../library';
+import { objectName, resolveItem, type CategoryId, type Lang, type LibraryItem } from '../library';
 import { isObjectVisible, objectBounds, polylineLength, stageOutline, supportHeight } from '../model/ops';
 import type { LayerId, Project, Scene, SceneObject } from '../model/schema';
 
@@ -20,6 +20,8 @@ export interface Palette {
   objFill: string;
   accent: string;
   layers: Record<LayerId, string>;
+  /** tinte per famiglia di strumenti (stesso livello backline, colori diversi) */
+  cats: Partial<Record<CategoryId, string>>;
 }
 
 export const PALETTES: Record<Theme, Palette> = {
@@ -27,10 +29,10 @@ export const PALETTES: Record<Theme, Palette> = {
     bg: '#ffffff',
     ink: '#111827',
     muted: '#6b7280',
-    stage: '#f3f4f6',
-    stageStroke: '#111827',
-    grid: '#e5e7eb',
-    gridMajor: '#d1d5db',
+    stage: '#f4f4f6',
+    stageStroke: '#3a3a3f',
+    grid: '#ececef',
+    gridMajor: '#dcdce0',
     objFill: '#ffffff',
     accent: '#d97706',
     layers: {
@@ -44,16 +46,24 @@ export const PALETTES: Record<Theme, Palette> = {
       cables: '#0e7490',
       notes: '#4b5563',
     },
+    cats: {
+      guitars: '#c2410c',
+      drums: '#be185d',
+      percussion: '#7e22ce',
+      keys: '#0f766e',
+      orchestra: '#a16207',
+      electronic: '#4338ca',
+    },
   },
   dark: {
-    bg: '#14161a',
-    ink: '#e5e7eb',
-    muted: '#9ca3af',
-    stage: '#1f232a',
-    stageStroke: '#9ca3af',
-    grid: '#23272f',
-    gridMajor: '#2d323c',
-    objFill: '#1a1d23',
+    bg: '#1a1a1c',
+    ink: '#ececf0',
+    muted: '#a1a1a8',
+    stage: '#252528',
+    stageStroke: '#8e8e95',
+    grid: '#232326',
+    gridMajor: '#2e2e32',
+    objFill: '#1e1e20',
     accent: '#f59e0b',
     layers: {
       stage: '#cbd5e1',
@@ -66,36 +76,63 @@ export const PALETTES: Record<Theme, Palette> = {
       cables: '#22d3ee',
       notes: '#9ca3af',
     },
+    cats: {
+      guitars: '#fb923c',
+      drums: '#f472b6',
+      percussion: '#c084fc',
+      keys: '#2dd4bf',
+      orchestra: '#e0b973',
+      electronic: '#818cf8',
+    },
   },
 };
+
+/** colore predefinito di un elemento di catalogo (tinta di famiglia o del livello) */
+export function itemColor(item: LibraryItem, pal: Palette, layer: LayerId = item.layer): string {
+  if (item.color) return item.color;
+  if (layer === item.layer && pal.cats[item.cat]) return pal.cats[item.cat]!;
+  return pal.layers[layer];
+}
 
 export function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 const f2 = (n: number) => (Math.round(n * 1000) / 1000).toString();
 
-export function primsToSvg(prims: Prim[], stroke: string, soft: string, bg: string, sw: number): string {
-  const fillOf = (f?: string) => (f === 'soft' ? soft : f === 'solid' ? stroke : f === 'bg' ? bg : 'none');
-  const dash = (d?: boolean) => (d ? ` stroke-dasharray="${f2(sw * 4)} ${f2(sw * 3)}"` : '');
+/** opacità dei toni di riempimento dei simboli */
+export const GLYPH_TONES = { soft: 0.14, mid: 0.34, strong: 0.62 } as const;
+
+export function primsToSvg(prims: Prim[], stroke: string, bg: string, sw: number): string {
+  const fillOf = (f?: string) =>
+    f === 'soft' || f === 'mid' || f === 'strong'
+      ? hexWithAlpha(stroke, GLYPH_TONES[f])
+      : f === 'solid'
+        ? stroke
+        : f === 'bg'
+          ? bg
+          : 'none';
+  const st = (p: { sw?: number; dash?: boolean }) =>
+    (p.sw === 0 ? ' stroke="none"' : p.sw !== undefined && p.sw !== 1 ? ` stroke-width="${f2(sw * p.sw)}"` : '') +
+    (p.dash ? ` stroke-dasharray="${f2(sw * 4)} ${f2(sw * 3)}"` : '');
   let s = '';
   for (const p of prims) {
     switch (p.t) {
       case 'rect':
-        s += `<rect x="${f2(p.x)}" y="${f2(p.y)}" width="${f2(p.w)}" height="${f2(p.h)}"${p.rx ? ` rx="${f2(p.rx)}"` : ''} fill="${fillOf(p.f)}"${dash(p.dash)}/>`;
+        s += `<rect x="${f2(p.x)}" y="${f2(p.y)}" width="${f2(p.w)}" height="${f2(p.h)}"${p.rx ? ` rx="${f2(p.rx)}"` : ''} fill="${fillOf(p.f)}"${st(p)}/>`;
         break;
       case 'circle':
-        s += `<circle cx="${f2(p.cx)}" cy="${f2(p.cy)}" r="${f2(Math.max(p.r, 0.001))}" fill="${fillOf(p.f)}"${dash(p.dash)}/>`;
+        s += `<circle cx="${f2(p.cx)}" cy="${f2(p.cy)}" r="${f2(Math.max(p.r, 0.001))}" fill="${fillOf(p.f)}"${st(p)}/>`;
         break;
       case 'ellipse':
-        s += `<ellipse cx="${f2(p.cx)}" cy="${f2(p.cy)}" rx="${f2(p.rx)}" ry="${f2(p.ry)}" fill="${fillOf(p.f)}"/>`;
+        s += `<ellipse cx="${f2(p.cx)}" cy="${f2(p.cy)}" rx="${f2(p.rx)}" ry="${f2(p.ry)}" fill="${fillOf(p.f)}"${st(p)}/>`;
         break;
       case 'line':
-        s += `<line x1="${f2(p.x1)}" y1="${f2(p.y1)}" x2="${f2(p.x2)}" y2="${f2(p.y2)}"${dash(p.dash)}/>`;
+        s += `<line x1="${f2(p.x1)}" y1="${f2(p.y1)}" x2="${f2(p.x2)}" y2="${f2(p.y2)}"${st(p)}/>`;
         break;
       case 'poly': {
         const pts = [];
         for (let i = 0; i < p.pts.length; i += 2) pts.push(`${f2(p.pts[i])},${f2(p.pts[i + 1])}`);
-        s += `<${p.closed === false ? 'polyline' : 'polygon'} points="${pts.join(' ')}" fill="${p.closed === false ? 'none' : fillOf(p.f)}"/>`;
+        s += `<${p.closed === false ? 'polyline' : 'polygon'} points="${pts.join(' ')}" fill="${p.closed === false ? 'none' : fillOf(p.f)}"${st(p)}/>`;
         break;
       }
       case 'text':
@@ -115,16 +152,16 @@ export function hexWithAlpha(hex: string, a: number): string {
 export function objectColor(o: SceneObject, pal: Palette, project?: Project): string {
   if (o.color) return o.color;
   const item = resolveItem(o.type, project);
-  return item?.color ?? pal.layers[o.layer];
+  return item ? itemColor(item, pal, o.layer) : pal.layers[o.layer];
 }
 
 /** SVG del simbolo di un oggetto, centrato sull'origine, non ruotato */
 export function objectSymbolSvg(o: SceneObject, pal: Palette, project?: Project): string {
   const item = resolveItem(o.type, project);
   const color = objectColor(o, pal, project);
-  const sw = Math.max(0.012, Math.min(0.03, Math.min(o.w, o.d) * 0.04));
+  const sw = Math.max(0.008, Math.min(0.022, Math.min(o.w, o.d) * 0.035));
   const prims = glyphPrims(item?.glyph ?? 'box', o.w, o.d);
-  return `<g stroke="${color}" stroke-width="${f2(sw)}" stroke-linejoin="round" stroke-linecap="round">${primsToSvg(prims, color, hexWithAlpha(color, 0.12), pal.bg, sw)}</g>`;
+  return `<g stroke="${color}" stroke-width="${f2(sw)}" stroke-linejoin="round" stroke-linecap="round">${primsToSvg(prims, color, pal.bg, sw)}</g>`;
 }
 
 export function compressRanges(nums: number[]): string {
@@ -420,6 +457,20 @@ export function objectLabelSvg(
   const name = objectName(o, lang, project);
   const b = objectBounds(o);
   let s = '';
+  const glyph = resolveItem(o.type, project)?.glyph;
+  // aree (tappeti, zone, pedane): etichetta discreta nell'angolo in alto a sinistra,
+  // così non si sovrappone a quella degli oggetti appoggiati sopra
+  if (glyph === 'zone' || glyph === 'riser') {
+    const fz = Math.max(0.12, Math.min(0.18, Math.min(o.w, o.d) * 0.12));
+    if (!name) return '';
+    return `<text x="${f2(b.minX + fz * 0.6)}" y="${f2(b.minY + fz * 1.3)}" font-size="${f2(fz)}" fill="${pal.muted}" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="600" paint-order="stroke" stroke="${pal.bg}" stroke-width="${f2(fz * 0.25)}">${esc(name)}</text>`;
+  }
+  // elementi lunghi e sottili (americane, LED wall, schermi): etichetta all'estremo sinistro, sopra
+  if (Math.max(b.maxX - b.minX, b.maxY - b.minY) > 5 * Math.max(0.05, Math.min(b.maxX - b.minX, b.maxY - b.minY))) {
+    const fz = 0.17;
+    if (!name) return '';
+    return `<text x="${f2(b.minX)}" y="${f2(b.minY - fz * 0.45)}" font-size="${f2(fz)}" fill="${pal.muted}" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="600" paint-order="stroke" stroke="${pal.bg}" stroke-width="${f2(fz * 0.25)}">${esc(name)}</text>`;
+  }
   const fs = Math.max(0.14, Math.min(0.22, Math.max(o.w, o.d) * 0.18));
   let y = b.maxY + fs * 0.9;
   const sub: string[] = [];

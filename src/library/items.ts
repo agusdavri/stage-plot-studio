@@ -1,4 +1,5 @@
 import type { LayerId, ObjectKind } from '../model/schema';
+import { GLYPH_BY_ITEM } from './glyphMap';
 
 export type Shape3D =
   | 'box'
@@ -253,7 +254,7 @@ const techs: [string, string, string][] = [
   ['camera-op', 'Cameraman', 'Camera operator'],
 ];
 for (const [id, it, en] of techs)
-  add('people', `tech-${id}`, it, en, 0.55, 0.4, 1.75, 'person', {
+  add('people', `tech-${id}`, it, en, 0.55, 0.4, 1.75, 'tech', {
     shape: 'person',
     person: { role: it },
     color: '#64748b',
@@ -1792,6 +1793,8 @@ add('annotations', 'note-audience', 'Freccia «Pubblico»', '“Audience” arro
 });
 add('annotations', 'note-north', 'Nord', 'North arrow', 0.8, 0.8, 0, 'box', { kind: 'arrow', shape: 'zone' });
 add('annotations', 'note-zone', 'Area evidenziata', 'Highlighted area', 3, 2, 0, 'zone', { shape: 'zone' });
+
+for (const i of items) i.glyph = GLYPH_BY_ITEM.get(i.id) ?? i.glyph;
 
 export const LIBRARY: LibraryItem[] = items;
 export const LIBRARY_BY_ID: Map<string, LibraryItem> = new Map(items.map((i) => [i.id, i]));
