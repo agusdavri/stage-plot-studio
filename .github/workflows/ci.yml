@@ -27,6 +27,8 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
+      - name: Budget di peso al primo caricamento
+        run: npm run check:size
       - name: Installa browser Playwright
         run: npx playwright install --with-deps chromium
       - name: Test end-to-end

@@ -16,6 +16,11 @@ Rules:
 - Max 3 subagents in parallel. Launch independent ones in the same turn.
 - Each subagent gets: exact file/dir scope, the deliverable, and a "done when" check. No open-ended exploration.
 - Subagents MUST NOT edit the same file. If two tracks touch one file, run them sequentially.
-- The main session alone merges results and runs the checks once at the end: `npm run lint`, `npm run format:check`, `npm test`, `npm run build` (and `npm run test:e2e` only when UI flows changed).
+- The main session alone merges results and runs the checks once at the end: `npm run lint`, `npm run format:check`, `npm test`, `npm run build`, `npm run check:size` (and `npm run test:e2e` only when UI flows changed).
 - Report at the end: which agents ran, which model, what each changed.
 - Stop and ask before adding dependencies, deleting files, or changing more than 10 files.
+
+## Performance budget
+
+- First load (everything downloaded before the first paint: entry JS, preloads, CSS, language dictionary, brand models catalogue) must stay at or under **250 kB gzip**. `npm run check:size` enforces it after `npm run build`, and CI runs it (DECISIONS.md, point 54).
+- Heavy code that the first paint does not need (Three.js, 3D graphics and textures, PDF, secondary pages, dialogs) stays in lazy chunks loaded on demand. Raising the budget is not a reason to put it in the first load.
