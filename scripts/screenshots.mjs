@@ -49,6 +49,18 @@ for (const theme of ['dark', 'light']) {
     await go(x.page, tab);
     await shot(x.page, `1440-${theme}-${tab}`);
   }
+  // viste frontale e laterale e pianta con gerarchia spenta (confronto)
+  await go(x.page, 'plan');
+  for (const v of ['front', 'side']) {
+    await x.page.getByTestId(`view-${v}`).click();
+    await x.page.waitForTimeout(400);
+    await shot(x.page, `1440-${theme}-plan-${v}`);
+  }
+  await x.page.getByTestId('view-plan').click();
+  await x.page.getByTestId('hierarchy-toggle').click();
+  await x.page.waitForTimeout(400);
+  await shot(x.page, `1440-${theme}-plan-flat`);
+  await x.page.getByTestId('hierarchy-toggle').click();
   problems.push(...x.errors, ...e.errors, ...w.errors);
   await x.page.close();
 }

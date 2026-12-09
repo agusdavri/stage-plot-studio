@@ -7,6 +7,7 @@ import { objectName, resolveItem, type Lang } from '../library';
 import { isObjectVisible, pointInPolygon, stageOutline, supportHeight } from '../model/ops';
 import type { Project, Scene, SceneObject } from '../model/schema';
 import { itemColor, PALETTES, type Theme } from '../render/svg';
+import { TIER_ORDER, TIER_STYLE, visualTier, type VisualTier } from '../render/tier';
 
 export interface BuildOptions {
   theme: Theme;
@@ -15,6 +16,8 @@ export interface BuildOptions {
   beams: boolean;
   labels: boolean;
   lang: Lang;
+  /** gerarchia visiva: contesto e sfondo semitrasparenti */
+  hierarchy?: boolean;
 }
 
 export const DEFAULT_BUILD: BuildOptions = {
@@ -24,7 +27,38 @@ export const DEFAULT_BUILD: BuildOptions = {
   beams: true,
   labels: true,
   lang: 'it',
+  hierarchy: true,
 };
+
+const fadeCache = new Map<string, THREE.Material>();
+
+/** materiale attenuato per il piano visivo (contesto/sfondo); lo sfondo non scrive la profondità */
+function fadedMaterial(m: THREE.Material, tier: VisualTier): THREE.Material {
+  const key = `${m.uuid}|${tier}`;
+  let f = fadeCache.get(key);
+  if (!f) {
+    f = m.clone();
+    f.transparent = true;
+    f.opacity = m.opacity * TIER_STYLE[tier].opacity;
+    f.depthWrite = tier !== 'bg';
+    fadeCache.set(key, f);
+  }
+  return f;
+}
+
+/** applica il piano visivo a un oggetto già costruito */
+function applyTier(obj: THREE.Object3D, tier: VisualTier) {
+  if (tier === 'fg') return;
+  obj.traverse((c) => {
+    const m = c as THREE.Mesh;
+    if (!m.material || c instanceof THREE.Sprite) return;
+    m.material = Array.isArray(m.material)
+      ? m.material.map((x) => fadedMaterial(x, tier))
+      : fadedMaterial(m.material, tier);
+    c.renderOrder = TIER_ORDER[tier];
+    if (tier === 'bg') c.castShadow = false;
+  });
+}
 
 const matCache = new Map<string, THREE.Material>();
 
@@ -574,6 +608,7 @@ export function buildThreeScene(project: Project, scene: Scene, opts: BuildOptio
         new THREE.TubeGeometry(curve, Math.max(8, pts.length * 12), 0.02, 6),
         mat(o.color ?? pal.layers[o.layer], opts),
       );
+      if (opts.hierarchy) applyTier(tube, 'bg');
       root.add(tube);
       continue;
     }
@@ -581,6 +616,7 @@ export function buildThreeScene(project: Project, scene: Scene, opts: BuildOptio
     const base = baseElevation(scene, o, outline);
     const obj = objectMesh(project, scene, o, opts, base);
     if (!obj) continue;
+    if (opts.hierarchy) applyTier(obj, visualTier(o, resolveItem(o.type, project)));
     const holder = new THREE.Group();
     holder.add(obj);
     holder.position.set(o.x, base + o.z, o.y);

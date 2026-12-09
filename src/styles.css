@@ -1345,6 +1345,10 @@ details:not(.section) > summary {
 .obj.locked {
   cursor: not-allowed;
 }
+/* gerarchia visiva: l'oggetto attenuato torna al 100% sotto il mouse */
+.obj.dim:hover {
+  opacity: 1;
+}
 .ruler {
   position: absolute;
   background: var(--bg-1);

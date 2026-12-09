@@ -36,6 +36,10 @@ Stati dei controlli: hover `--bg-3`, premuto `--bg-4` o `aria-pressed` (neutro, 
 
 `src/library/glyphs.ts`, vista dall'alto in metri, +y verso il pubblico. Un colore per oggetto, declinato in toni: `soft` (corpo), `mid` (parti in rilievo), `strong` (dettagli scuri), `solid`, `bg` (fori e superfici chiare). `sw` moltiplica il tratto (0 = senza contorno). Niente testo dentro i simboli. Il simbolo specifico per elemento è in `src/library/glyphMap.ts`; le tinte per famiglia in `PALETTES[theme].cats`.
 
+## Gerarchia visiva dei disegni
+
+`visualTier()` in `src/render/tier.ts` (stili in `TIER_STYLE`): primo piano 100 % (persone, strumenti, microfoni e aste, DI, spie), contesto 62 % (pedane, PA, stagebox, luci, video, safety), sfondo 30 % (americane, zone, tappeti, cavi, corrente). Ordine di disegno sfondo → contesto → primo piano; selezionati e hover al 100 %; spessore del tratto ed etichette seguono il piano. Vale in pianta, frontale/laterale, 3D ed export; interruttore "Gerarchia" nella barra della pianta.
+
 ## Gerarchia
 
 - Una sola azione primaria (`.btn.primary`) per schermata: "Esporta" nella barra superiore, "Scarica PDF" nella pagina Esporta, "+ Canale" in Canali, "Patch automatico" in Patch, "Aggiungi mix" in Monitor.
