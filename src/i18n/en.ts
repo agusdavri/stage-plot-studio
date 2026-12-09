@@ -854,7 +854,6 @@ export const en: Dict = {
   'patch.legendIn': 'Input in use',
   'patch.legendOut': 'Output in use',
   'patch.legendDup': 'Used twice',
-  'patch.legendClick': 'Click a port to change it',
   'patch.deleteBox': 'Delete stagebox',
   'patch.portsCount': '{n} ports',
   'mon.addMix': 'Add mix',

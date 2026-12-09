@@ -206,7 +206,7 @@ export function RiderPage() {
                 <div class="row small">
                   <b>{ph}</b>
                   <span class="spacer" />
-                  <span class="mono">
+                  <span class="num">
                     {fmtNum(power.phases[ph], 0)} W · {fmtNum(power.phaseAmps[ph], 1)} A
                   </span>
                 </div>

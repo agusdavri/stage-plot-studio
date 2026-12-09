@@ -342,7 +342,7 @@ export default function View3D() {
             <label class="field">
               <span class="row">
                 {t('v3d.fov')}
-                <span class="ml-auto mono">{opts.fov}°</span>
+                <span class="ml-auto num">{opts.fov}°</span>
               </span>
               <input
                 type="range"

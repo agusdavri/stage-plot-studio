@@ -892,7 +892,6 @@ export const it = {
   'patch.legendIn': 'Ingresso usato',
   'patch.legendOut': 'Uscita usata',
   'patch.legendDup': 'Usata due volte',
-  'patch.legendClick': 'Clic su una porta per cambiarla',
   'patch.deleteBox': 'Elimina stagebox',
   'patch.portsCount': '{n} porte',
   'mon.addMix': 'Aggiungi mix',
