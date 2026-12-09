@@ -17,6 +17,7 @@ const groups: Record<string, string[]> = {
     'mic-ksm9',
     'mic-kms105',
     'mic-e965',
+    'mic-sm86',
   ],
   micLD: [
     'mic-c414',
@@ -31,7 +32,7 @@ const groups: Record<string, string[]> = {
   ],
   micKick: ['mic-beta52a', 'mic-d112', 'mic-d6', 'mic-e602'],
   micBoundary: ['mic-beta91a', 'mic-pcc160'],
-  micClip: ['mic-e604', 'mic-e904', 'mic-dpa4099', 'mic-beta98', 'mic-e908', 'mic-atm350'],
+  micClip: ['mic-beta56a', 'mic-e604', 'mic-e904', 'mic-dpa4099', 'mic-beta98', 'mic-e908', 'mic-atm350'],
   micLav: ['mic-dpa4061', 'mic-b6', 'mic-mke2', 'wl-lavalier'],
   micHead: ['mic-dpa4088', 'wl-headset'],
   micShotgun: ['mic-mkh416'],

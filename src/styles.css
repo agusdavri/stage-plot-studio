@@ -3013,6 +3013,144 @@ textarea:focus-visible {
   display: none;
 }
 
+/* wizard "Nuovo progetto": preset | anteprima | dettagli */
+.np {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 300px;
+  gap: var(--s-4);
+  align-items: start;
+}
+.np-presets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  max-height: 60vh;
+  overflow: auto;
+  padding-right: var(--s-1);
+}
+.np-preset {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  transition:
+    background var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+.np-preset:hover {
+  background: var(--bg-2);
+}
+.np-preset[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+.np-preset b {
+  font-weight: var(--w-medium);
+}
+.np-preset span {
+  color: var(--fg-2);
+  font-size: var(--t-xs);
+}
+.np-preview {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  position: sticky;
+  top: 0;
+}
+.np-svg {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-2);
+}
+.np-svg svg {
+  width: 100%;
+  height: 100%;
+}
+.np-preview figcaption {
+  text-align: center;
+  color: var(--fg-2);
+  font-size: var(--t-sm);
+}
+.np-details .section-label {
+  margin-top: var(--s-4);
+}
+.np-error {
+  margin: calc(var(--s-1) * -1) 0 var(--s-2);
+  color: var(--danger-text);
+  font-size: var(--t-sm);
+}
+.np-targets {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.np-targets legend {
+  padding: 0;
+}
+.np-target {
+  display: flex;
+  gap: var(--s-2);
+  align-items: flex-start;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.np-target:has(input:checked) {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+.np-target input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+.np-target span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.np-target small {
+  color: var(--fg-2);
+  font-size: var(--t-xs);
+}
+
+/* barra di stato: dove è salvato il progetto */
+.statusbar .save-where {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  color: var(--fg-2);
+  max-width: 28ch;
+}
+.statusbar .save-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.statusbar .saved-dot.busy {
+  background: var(--accent);
+}
+.statusbar .btn.sm {
+  height: 20px;
+  padding: 0 var(--s-2);
+  font-size: var(--t-xs);
+}
+
 /* ------------------------------------------------ responsive */
 @media (max-width: 1480px) {
   .brand-name {
@@ -3057,6 +3195,20 @@ textarea:focus-visible {
   }
 }
 @media (max-width: 900px) {
+  .np {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .np-presets {
+    flex-direction: row;
+    flex-wrap: wrap;
+    max-height: none;
+  }
+  .np-presets .section-label {
+    flex-basis: 100%;
+  }
+  .np-preview {
+    position: static;
+  }
   /* PDF: riepilogo e "Scarica PDF" prima delle opzioni */
   .export-hero {
     grid-template-columns: 1fr;

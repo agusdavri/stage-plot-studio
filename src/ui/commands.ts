@@ -28,6 +28,7 @@ import { ProjectFormatError } from '../model/migrate';
 import type { Channel, Project, SceneObject } from '../model/schema';
 import { store, type Tab, type Tool } from '../state/store';
 import { addVersion, saveProject } from '../state/persist';
+import { canLinkFiles, linkFile, pickSaveFile, regrantFile, writeLinked } from '../io/fileLink';
 import { buildExampleProject, buildTemplate } from '../templates/projects';
 
 // ---------------------------------------------------------------- oggetti
@@ -340,11 +341,36 @@ export async function openFile(f: File) {
   }
 }
 
-export function saveSpstudio() {
-  const p = store.project;
+export function downloadSpstudio(p: Project = store.project) {
   downloadBlob(`${safeFileName(p.meta.title)}${EXT}`, encodeSpstudio(p), 'application/gzip');
+}
+
+/** Ctrl+S: riscrive il file collegato; senza file collegato scarica una copia */
+export async function saveSpstudio() {
+  const p = store.project;
+  let r = await writeLinked(p);
+  if (r === 'permission' && (await regrantFile())) r = await writeLinked(store.project);
+  if (r === 'ok') {
+    persistNow(t('version.manual'));
+    store.toast(t('toast.savedTo', { name: store.ui.fileName }), 'ok');
+    return;
+  }
+  if (r !== 'none') return;
+  downloadSpstudio(p);
   persistNow(t('version.manual'));
   store.toast(t('toast.saved'), 'ok');
+}
+
+/** collega il progetto aperto a un file sul computer (solo dove il browser lo permette) */
+export async function saveToFile() {
+  if (!canLinkFiles()) return saveSpstudio();
+  const h = await pickSaveFile(store.project.meta.title);
+  if (!h) return;
+  if (await linkFile(store.project, h)) store.toast(t('toast.savedTo', { name: h.name }), 'ok');
+}
+
+export function openNewProjectWizard() {
+  store.setUI({ dialog: 'new-project' });
 }
 
 export function shareUrl(): { url: string; length: number; tooLong: boolean; warn: boolean } {

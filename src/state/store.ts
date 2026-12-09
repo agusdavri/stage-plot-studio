@@ -11,6 +11,7 @@ export type ThemeMode = 'light' | 'dark';
 export type Dialog =
   | null
   | 'welcome'
+  | 'new-project'
   | 'projects'
   | 'templates'
   | 'shortcuts'
@@ -46,6 +47,12 @@ export interface UIState {
   rightOpen: boolean;
   presentation: boolean;
   lastSaved: string;
+  /** salvataggio in corso (browser e, se collegato, file) */
+  saving: boolean;
+  /** nome del file .spstudio collegato al progetto ('' = solo nel browser) */
+  fileName: string;
+  /** il file collegato aspetta che l'utente riconceda il permesso di scrittura */
+  filePermission: boolean;
   tourStep: number;
   /** richiesta di "fit" della vista 2D */
   fitNonce: number;
@@ -92,6 +99,9 @@ export class Store {
       rightOpen: true,
       presentation: false,
       lastSaved: '',
+      saving: false,
+      fileName: '',
+      filePermission: false,
       tourStep: -1,
       fitNonce: 0,
       libraryQuery: '',

@@ -79,6 +79,18 @@ for (const theme of ['dark', 'light']) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: theme });
     await page.goto(BASE);
     await page.getByTestId(start).click();
+    if (start === 'welcome-new') {
+      // wizard "Nuovo progetto": anche il testo del dialogo deve passare
+      await page.getByTestId('dialog-new-project').waitFor();
+      await page.getByTestId('np-title').fill('Tour estivo 2027');
+      await page.getByTestId('np-target-file').check();
+      await page.waitForTimeout(400);
+      const res = [...new Set(await page.evaluate(scan))];
+      fails += res.length;
+      for (const r of res) console.log(`[${theme} wizard] ${r}`);
+      await page.getByTestId('np-target-browser').check();
+      await page.getByTestId('np-create').click();
+    }
     await page.getByTestId('dialog-welcome').waitFor({ state: 'detached' });
     await page.waitForTimeout(4500); // il toast iniziale sparisce
     for (const tab of start === 'welcome-new' ? ['plan', 'channels', 'checks'] : PAGES) {
