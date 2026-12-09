@@ -33,7 +33,7 @@ Ultimo aggiornamento: 9 dicembre 2026.
 
 ## Misure
 
-- Primo caricamento: 157,0 kB gzip su un budget di 250 kB (decisione 54), misurato da `npm run check:size`: JS 118,4 + CSS 11,2 + dizionario della lingua 11,9 + catalogo dei modelli di marca 8,0 + fflate 6,6 + runtime 0,8. Con il vecchio conteggio, senza il catalogo dei modelli, sono 149,3 kB. Three.js, PDF, l'altra lingua, le pagine secondarie e i dialoghi (wizard compreso) sono caricati a richiesta.
+- Primo caricamento: 157,0 kB gzip su un obiettivo di 250 kB, oggi solo un avviso (decisione 54), misurato da `npm run check:size`: JS 118,4 + CSS 11,2 + dizionario della lingua 11,9 + catalogo dei modelli di marca 8,0 + fflate 6,6 + runtime 0,8. Con il vecchio conteggio, senza il catalogo dei modelli, sono 149,3 kB. Three.js, PDF, l'altra lingua, le pagine secondarie e i dialoghi (wizard compreso) sono caricati a richiesta.
 - 254 oggetti in scena: ~22 ms per fotogramma durante il trascinamento in Chromium headless senza GPU.
 
 ## Limiti noti

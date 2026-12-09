@@ -2,7 +2,8 @@
 // Somma in gzip i file che il browser scarica prima del primo disegno:
 // quelli collegati da dist/index.html (JS, modulepreload, CSS), il dizionario
 // della lingua più pesante e il catalogo dei modelli (attesi all'avvio).
-// Esce con errore se il totale supera BUDGET_KB. Da lanciare dopo `npm run build`.
+// Sopra BUDGET_KB stampa un avviso; per ora non blocca (decisione 54, aggiornamento):
+// esce con errore solo con `--strict`. Da lanciare dopo `npm run build`.
 import { readFileSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
@@ -27,8 +28,8 @@ const total = rows.reduce((s, [, kb]) => s + kb, 0);
 for (const [f, kb] of rows) console.log(`${kb.toFixed(1).padStart(7)} kB  ${f}`);
 console.log(`${total.toFixed(1).padStart(7)} kB  primo caricamento (gzip), budget ${BUDGET_KB} kB`);
 if (total > BUDGET_KB) {
-  console.error(
-    `Budget superato di ${(total - BUDGET_KB).toFixed(1)} kB: rendi lazy il codice che non serve al primo disegno.`,
-  );
-  process.exit(1);
+  const msg = `Budget superato di ${(total - BUDGET_KB).toFixed(1)} kB: rendi lazy il codice che non serve al primo disegno.`;
+  // In GitHub Actions l'avviso compare nel riepilogo della CI senza farla fallire.
+  console.log(process.env.GITHUB_ACTIONS ? `::warning title=Budget di peso::${msg}` : `Avviso: ${msg}`);
+  if (process.argv.includes('--strict')) process.exit(1);
 }
