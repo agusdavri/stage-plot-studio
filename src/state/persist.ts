@@ -5,7 +5,7 @@ import type { Project } from '../model/schema';
 import { parseProject } from '../model/migrate';
 
 const DB_NAME = 'stage-plot-studio';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const LS_LAST = 'sps:lastProject';
 const LS_BACKUP = 'sps:backup';
 export const MAX_VERSIONS = 50;
@@ -42,6 +42,8 @@ function openDb(): Promise<IDBDatabase | null> {
           const v = db.createObjectStore('versions', { keyPath: 'key', autoIncrement: true });
           v.createIndex('projectId', 'projectId');
         }
+        // v2: collegamento progetto -> file sul disco (FileSystemFileHandle)
+        if (!db.objectStoreNames.contains('files')) db.createObjectStore('files', { keyPath: 'projectId' });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => resolve(null);
@@ -140,6 +142,7 @@ export async function deleteProject(id: string): Promise<void> {
   const db = await openDb();
   if (!db) return;
   await tx(db, 'projects', 'readwrite', (s) => s.delete(id));
+  await deleteFileLink(id);
   const versions = await listVersions(id);
   for (const v of versions) if (v.key !== undefined) await tx(db, 'versions', 'readwrite', (s) => s.delete(v.key!));
 }
@@ -174,6 +177,60 @@ export async function listVersions(projectId: string): Promise<VersionEntry[]> {
       r.onerror = () => reject(r.error);
     })) ?? [];
   return all.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+}
+
+// ---------------------------------------------------------------- file collegati
+
+/**
+ * Un progetto può essere collegato a un file sul disco (File System Access API).
+ * Si salva l'handle, non il percorso: il browser lo conserva in IndexedDB e
+ * chiede di nuovo il permesso alla riapertura.
+ */
+export interface FileLink<H = unknown> {
+  projectId: string;
+  name: string;
+  handle: H;
+}
+
+export async function saveFileLink(link: FileLink): Promise<boolean> {
+  const db = await openDb();
+  if (!db) return false;
+  try {
+    await tx(db, 'files', 'readwrite', (s) => s.put(link));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadFileLink<H = unknown>(projectId: string): Promise<FileLink<H> | null> {
+  const db = await openDb();
+  if (!db) return null;
+  try {
+    return ((await tx<FileLink<H>>(db, 'files', 'readonly', (s) => s.get(projectId))) as FileLink<H>) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteFileLink(projectId: string): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+  try {
+    await tx(db, 'files', 'readwrite', (s) => s.delete(projectId));
+  } catch {}
+}
+
+/** nome del file collegato per ogni progetto (per l'elenco dei progetti) */
+export async function listFileLinks(): Promise<Record<string, string>> {
+  const db = await openDb();
+  if (!db) return {};
+  try {
+    const all = ((await tx<FileLink[]>(db, 'files', 'readonly', (s) => s.getAll())) as FileLink[]) ?? [];
+    return Object.fromEntries(all.map((l) => [l.projectId, l.name]));
+  } catch {
+    return {};
+  }
 }
 
 /** preferenze UI */
