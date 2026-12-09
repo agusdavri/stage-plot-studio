@@ -2,7 +2,10 @@
  * Simboli dei modelli di marca, caricati a richiesta insieme al catalogo dei
  * modelli (vedi loadModels.ts) per non pesare sul primo caricamento.
  */
-import { C, coneFlat, E, knob, L, P, PL, port, qbez, R, RC, TH, type GlyphFn, type Prim } from './glyphs';
+import { C, coneFlat, E, knob, L, P, PL, port, qbez, R, RC, TH, type GlyphFn, type Prim } from './glyphKit';
+
+/** gruppi di modelli che sono lo stesso oggetto in misure diverse (vedi symbols/) */
+export const MODEL_VARIANTS: string[][] = [];
 
 // ------------------------------------------------------------------ modelli di marca
 // Sagome semplificate dei modelli reali (vista dall'alto, manico verso il fondo):

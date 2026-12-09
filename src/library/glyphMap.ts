@@ -3,6 +3,8 @@
  * catalogo è troppo generico (es. tutti i microfoni o tutti i fiati).
  * Applicato al caricamento del catalogo; i progetti salvati non cambiano.
  */
+import { FAMILY_ITEMS } from './symbols';
+
 const groups: Record<string, string[]> = {
   micWl: ['wl-handheld', 'vox-lead-wl'],
   micCond: [
@@ -99,6 +101,8 @@ const groups: Record<string, string[]> = {
   cableramp: ['cable-ramp', 'cable-ramp-5ch', 'cable-tray'],
 };
 
-export const GLYPH_BY_ITEM: Map<string, string> = new Map(
-  Object.entries(groups).flatMap(([g, ids]) => ids.map((id) => [id, g] as [string, string])),
-);
+/** i file per famiglia (./symbols) vincono sulla mappa storica qui sopra */
+export const GLYPH_BY_ITEM: Map<string, string> = new Map([
+  ...Object.entries(groups).flatMap(([g, ids]) => ids.map((id) => [id, g] as [string, string])),
+  ...FAMILY_ITEMS,
+]);
