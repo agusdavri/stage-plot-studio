@@ -430,3 +430,23 @@ test('wizard: "File sul computer" collega un file e lo riscrive a ogni modifica'
   await expect.poll(writes).toBeGreaterThan(before);
   await expect(page.getByTestId('save-status')).toContainText('Salvato');
 });
+
+test('gerarchia visiva: americana attenuata, selezione al 100%, interruttore spento', async ({ page }) => {
+  await startEmpty(page);
+  await addItem(page, 'truss-sq-2m', 'truss-sq-2m');
+  await addItem(page, 'person-singer', 'person-singer');
+  await page.keyboard.press('Escape');
+  const bg = page.locator('[data-testid=canvas] .obj[data-tier=bg]');
+  await expect(bg).toHaveCount(1);
+  await expect(bg).toHaveAttribute('opacity', '0.3');
+  const id = await bg.getAttribute('data-id');
+  const truss = page.locator(`[data-testid=canvas] .obj[data-id="${id}"]`);
+  await truss.click();
+  await expect(truss).toHaveAttribute('data-tier', 'fg');
+  await expect(truss).not.toHaveAttribute('opacity', /.*/);
+  await page.keyboard.press('Escape');
+  await expect(truss).toHaveAttribute('opacity', '0.3');
+  await page.getByTestId('hierarchy-toggle').click();
+  await expect(page.getByTestId('hierarchy-toggle')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('[data-testid=canvas] .obj.dim')).toHaveCount(0);
+});

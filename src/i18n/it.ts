@@ -260,6 +260,9 @@ export const it = {
 
   // griglia
   'grid.title': 'Griglia',
+  'hierarchy.title': 'Gerarchia',
+  'hierarchy.tip':
+    'Gerarchia visiva: persone, strumenti e microfoni in primo piano; pedane, PA e luci attenuate; palco, americane, zone e cavi sullo sfondo',
   'grid.show': 'Mostra griglia',
   'grid.visible': 'Visibile',
   'grid.snap': 'Aggancia alla griglia',

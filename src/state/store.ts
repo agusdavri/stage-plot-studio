@@ -57,6 +57,8 @@ export interface UIState {
   /** richiesta di "fit" della vista 2D */
   fitNonce: number;
   libraryQuery: string;
+  /** gerarchia visiva a tre piani nelle viste (spenta = tutto al 100%) */
+  hierarchy: boolean;
 }
 
 type Listener = () => void;
@@ -103,6 +105,7 @@ export class Store {
       tourStep: -1,
       fitNonce: 0,
       libraryQuery: '',
+      hierarchy: true,
     };
   }
 

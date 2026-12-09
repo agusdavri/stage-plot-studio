@@ -6,6 +6,7 @@ import { glyphPrims, type Prim } from '../library/glyphs';
 import { objectName, resolveItem, type CategoryId, type Lang, type LibraryItem } from '../library';
 import { isObjectVisible, objectBounds, polylineLength, stageOutline, supportHeight } from '../model/ops';
 import type { LayerId, Project, Scene, SceneObject } from '../model/schema';
+import { FLAT_STYLE, TIER_ORDER, tierStyle, visualTier, type TierStyle, type VisualTier } from './tier';
 
 export type Theme = 'light' | 'dark';
 
@@ -156,10 +157,10 @@ export function objectColor(o: SceneObject, pal: Palette, project?: Project): st
 }
 
 /** SVG del simbolo di un oggetto, centrato sull'origine, non ruotato */
-export function objectSymbolSvg(o: SceneObject, pal: Palette, project?: Project): string {
+export function objectSymbolSvg(o: SceneObject, pal: Palette, project?: Project, strokeK = 1): string {
   const item = resolveItem(o.type, project);
   const color = objectColor(o, pal, project);
-  const sw = Math.max(0.008, Math.min(0.022, Math.min(o.w, o.d) * 0.035));
+  const sw = Math.max(0.008, Math.min(0.022, Math.min(o.w, o.d) * 0.035)) * strokeK;
   const prims = glyphPrims(item?.glyph ?? 'box', o.w, o.d);
   return `<g stroke="${color}" stroke-width="${f2(sw)}" stroke-linejoin="round" stroke-linecap="round">${primsToSvg(prims, color, pal.bg, sw)}</g>`;
 }
@@ -188,6 +189,10 @@ export interface PlanOptions {
   /** pixel per metro per width/height */
   scale: number;
   title?: string;
+  /** gerarchia visiva a tre piani (primo piano, contesto, sfondo) */
+  hierarchy: boolean;
+  /** oggetti sempre al 100% (selezionati, in trascinamento) */
+  active?: string[];
   /** escludi gli oggetti (solo palco), utile per l'editor */
   stageOnly?: boolean;
   audienceLabel?: string;
@@ -201,6 +206,7 @@ export const DEFAULT_PLAN_OPTIONS: PlanOptions = {
   labels: true,
   channelBadges: true,
   dimensions: true,
+  hierarchy: true,
   margin: 1.5,
   scale: 60,
 };
@@ -313,7 +319,7 @@ export function stageSvg(
     out += `<rect x="${f2(-hw - s.wings)}" y="0" width="${f2(s.wings)}" height="${f2(s.depth)}" fill="${hexWithAlpha(pal.muted, 0.08)}" stroke="${pal.muted}" stroke-width="0.012" stroke-dasharray="0.1 0.08"/>`;
     out += `<rect x="${f2(hw)}" y="0" width="${f2(s.wings)}" height="${f2(s.depth)}" fill="${hexWithAlpha(pal.muted, 0.08)}" stroke="${pal.muted}" stroke-width="0.012" stroke-dasharray="0.1 0.08"/>`;
   }
-  out += `<polygon points="${outline.map((p) => `${f2(p.x)},${f2(p.y)}`).join(' ')}" fill="${s.color || pal.stage}" stroke="${pal.stageStroke}" stroke-width="0.04" stroke-linejoin="round"/>`;
+  out += `<polygon points="${outline.map((p) => `${f2(p.x)},${f2(p.y)}`).join(' ')}" fill="${s.color || pal.stage}" stroke="${pal.stageStroke}" stroke-width="${opts.hierarchy ? 0.028 : 0.04}"${opts.hierarchy ? ' stroke-opacity="0.6"' : ''} stroke-linejoin="round"/>`;
   if (s.shape === 'modular') {
     let m = '';
     for (let x = -hw + s.moduleW; x < hw - 1e-6; x += s.moduleW) m += `M${f2(x)} 0V${f2(s.depth)}`;
@@ -453,6 +459,8 @@ export function objectLabelSvg(
   project: Project,
   chNums?: number[],
   badges = true,
+  tier: VisualTier = 'fg',
+  style: TierStyle = FLAT_STYLE,
 ): string {
   const name = objectName(o, lang, project);
   const b = objectBounds(o);
@@ -471,7 +479,9 @@ export function objectLabelSvg(
     if (!name) return '';
     return `<text x="${f2(b.minX)}" y="${f2(b.minY - fz * 0.45)}" font-size="${f2(fz)}" fill="${pal.muted}" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="600" paint-order="stroke" stroke="${pal.bg}" stroke-width="${f2(fz * 0.25)}">${esc(name)}</text>`;
   }
-  const fs = Math.max(0.14, Math.min(0.22, Math.max(o.w, o.d) * 0.18));
+  const fs = Math.max(0.14, Math.min(0.22, Math.max(o.w, o.d) * 0.18)) * style.label;
+  // contesto e sfondo: etichetta più piccola e in grigio; primo piano in inchiostro pieno (AA)
+  const ink = tier === 'fg' || style === FLAT_STYLE ? pal.ink : pal.muted;
   let y = b.maxY + fs * 0.9;
   const sub: string[] = [];
   if (o.person?.name && o.person.instrument) sub.push(o.person.instrument);
@@ -479,7 +489,7 @@ export function objectLabelSvg(
   if (badges && chNums?.length) sub.push(`Ch ${compressRanges(chNums)}`);
   if (o.model && !name.includes(o.model)) sub.push(o.model);
   if (name)
-    s += `<text x="${f2(o.x)}" y="${f2(y)}" font-size="${f2(fs)}" text-anchor="middle" fill="${pal.ink}" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="600" paint-order="stroke" stroke="${pal.bg}" stroke-width="${f2(fs * 0.25)}">${esc(name)}</text>`;
+    s += `<text x="${f2(o.x)}" y="${f2(y)}" font-size="${f2(fs)}" text-anchor="middle" fill="${ink}" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="${tier === 'fg' ? 600 : 500}" paint-order="stroke" stroke="${pal.bg}" stroke-width="${f2(fs * 0.25)}">${esc(name)}</text>`;
   if (sub.length) {
     y += fs * 1.05;
     s += `<text x="${f2(o.x)}" y="${f2(y)}" font-size="${f2(fs * 0.82)}" text-anchor="middle" fill="${pal.muted}" font-family="JetBrains Mono, Menlo, monospace" paint-order="stroke" stroke="${pal.bg}" stroke-width="${f2(fs * 0.2)}">${esc(sub.join(' · '))}</text>`;
@@ -487,8 +497,28 @@ export function objectLabelSvg(
   return s;
 }
 
-export function objectSvg(o: SceneObject, pal: Palette, project: Project): string {
-  return `<g transform="translate(${f2(o.x)} ${f2(o.y)}) rotate(${f2(o.rotation)})">${objectSymbolSvg(o, pal, project)}</g>`;
+export function objectSvg(o: SceneObject, pal: Palette, project: Project, style: TierStyle = FLAT_STYLE): string {
+  const op = style.opacity < 1 ? ` opacity="${style.opacity}"` : '';
+  return `<g transform="translate(${f2(o.x)} ${f2(o.y)}) rotate(${f2(o.rotation)})"${op}>${objectSymbolSvg(o, pal, project, style.stroke)}</g>`;
+}
+
+/** piano visivo di ogni oggetto secondo le opzioni (gerarchia accesa/spenta, oggetti attivi) */
+export function tiersFor(objs: SceneObject[], project: Project, opts: Pick<PlanOptions, 'hierarchy' | 'active'>) {
+  const active = new Set(opts.active ?? []);
+  const m = new Map<string, { tier: VisualTier; style: TierStyle }>();
+  for (const o of objs) {
+    const tier = opts.hierarchy ? visualTier(o, resolveItem(o.type, project), active.has(o.id)) : 'fg';
+    m.set(o.id, { tier, style: tierStyle(tier, opts.hierarchy) });
+  }
+  return m;
+}
+
+/** ordina per piano (sfondo, contesto, primo piano) mantenendo l'ordine originale dentro ogni piano */
+export function sortByTier<T extends SceneObject>(objs: T[], tiers: Map<string, { tier: VisualTier }>): T[] {
+  return objs
+    .map((o, i) => ({ o, i }))
+    .sort((a, b) => TIER_ORDER[tiers.get(a.o.id)!.tier] - TIER_ORDER[tiers.get(b.o.id)!.tier] || a.i - b.i)
+    .map((x) => x.o);
 }
 
 /** pianta completa come stringa SVG */
@@ -506,17 +536,29 @@ export function renderPlanSvg(project: Project, scene: Scene, partial: Partial<P
   const chMap = channelNumbersByObject(scene);
   let body = stageSvg(project, scene, opts, bounds);
   const visible = scene.objects.filter(layerOn);
-  // pedane prima, poi oggetti, poi annotazioni
+  const tiers = tiersFor(visible, project, opts);
+  // pedane prima, poi oggetti per piano (sfondo, contesto, primo piano), poi annotazioni
   const risers = visible.filter((o) => o.kind === 'item' && o.type.startsWith('riser'));
-  const items = visible.filter((o) => o.kind === 'item' && !o.type.startsWith('riser'));
-  const notes = visible.filter((o) => o.kind !== 'item');
+  const items = sortByTier(
+    visible.filter((o) => o.kind === 'item' && !o.type.startsWith('riser')),
+    tiers,
+  );
+  const cables = visible.filter((o) => o.kind === 'cable');
+  const notes = visible.filter((o) => o.kind !== 'item' && o.kind !== 'cable');
+  for (const o of cables) {
+    const op = tiers.get(o.id)!.style.opacity;
+    body += `<g${op < 1 ? ` opacity="${op}"` : ''}>${annotationSvg(o, pal, opts.lang, project, scene)}</g>`;
+  }
   for (const o of risers) {
-    body += objectSvg(o, pal, project);
+    body += objectSvg(o, pal, project, tiers.get(o.id)!.style);
     body += `<text x="${f2(o.x + o.w / 2 - 0.08)}" y="${f2(o.y - o.d / 2 + 0.2)}" font-size="0.15" text-anchor="end" fill="${pal.muted}" font-family="JetBrains Mono, Menlo, monospace">${fmtM(o.w)}×${fmtM(o.d)} h${Math.round((o.z + o.h) * 100)}</text>`;
   }
-  for (const o of items) body += objectSvg(o, pal, project);
+  for (const o of items) body += objectSvg(o, pal, project, tiers.get(o.id)!.style);
   if (opts.labels)
-    for (const o of items) body += objectLabelSvg(o, pal, opts.lang, project, chMap.get(o.id), opts.channelBadges);
+    for (const o of items) {
+      const t = tiers.get(o.id)!;
+      body += objectLabelSvg(o, pal, opts.lang, project, chMap.get(o.id), opts.channelBadges, t.tier, t.style);
+    }
   for (const o of notes) body += annotationSvg(o, pal, opts.lang, project, scene);
   const title = opts.title
     ? `<text x="${f2(bounds.minX + 0.3)}" y="${f2(bounds.minY - titleH + 0.55)}" font-size="0.4" font-weight="700" fill="${pal.ink}" font-family="Inter, Helvetica, Arial, sans-serif">${esc(opts.title)}</text>`
@@ -549,7 +591,11 @@ export function renderElevationSvg(
     return view === 'front' ? [b.minX, b.maxX] : [b.minY, b.maxY];
   };
   const depthKey = (o: SceneObject) => (view === 'front' ? o.y : -o.x);
-  const sorted = [...objs].sort((a, b) => depthKey(a) - depthKey(b));
+  const tiers = tiersFor(objs, project, opts);
+  // per piano (sfondo, contesto, primo piano), poi dal fondo verso chi guarda
+  const sorted = [...objs].sort(
+    (a, b) => TIER_ORDER[tiers.get(a.id)!.tier] - TIER_ORDER[tiers.get(b.id)!.tier] || depthKey(a) - depthKey(b),
+  );
   const hMin = view === 'front' ? -s.width / 2 - s.wings : 0;
   const hMax = view === 'front' ? s.width / 2 + s.wings : s.depth + (s.shape === 'thrust' ? s.thrustLength : 0) + 1.5;
   let minH = hMin;
@@ -590,30 +636,39 @@ export function renderElevationSvg(
     const cx = (a + b) / 2;
     const top = -(base + o.h);
     const fill = hexWithAlpha(color, 0.14);
+    let piece = '';
     if (shape === 'person') {
       const hh = o.h;
       const r = 0.11;
-      body += `<g stroke="${color}" stroke-width="0.025" fill="${fill}"><circle cx="${f2(cx)}" cy="${f2(-(base + hh - r))}" r="${r}"/><rect x="${f2(cx - 0.2)}" y="${f2(-(base + hh - 2 * r - 0.03))}" width="0.4" height="${f2(hh * 0.4)}" rx="0.08"/><line x1="${f2(cx - 0.08)}" y1="${f2(-(base + hh * 0.48))}" x2="${f2(cx - 0.1)}" y2="${f2(-base)}"/><line x1="${f2(cx + 0.08)}" y1="${f2(-(base + hh * 0.48))}" x2="${f2(cx + 0.1)}" y2="${f2(-base)}"/></g>`;
+      piece += `<g stroke="${color}" stroke-width="0.025" fill="${fill}"><circle cx="${f2(cx)}" cy="${f2(-(base + hh - r))}" r="${r}"/><rect x="${f2(cx - 0.2)}" y="${f2(-(base + hh - 2 * r - 0.03))}" width="0.4" height="${f2(hh * 0.4)}" rx="0.08"/><line x1="${f2(cx - 0.08)}" y1="${f2(-(base + hh * 0.48))}" x2="${f2(cx - 0.1)}" y2="${f2(-base)}"/><line x1="${f2(cx + 0.08)}" y1="${f2(-(base + hh * 0.48))}" x2="${f2(cx + 0.1)}" y2="${f2(-base)}"/></g>`;
     } else if (shape === 'mic' || shape === 'tripod' || shape === 'stand') {
-      body += `<g stroke="${color}" stroke-width="0.02" fill="none"><line x1="${f2(cx)}" y1="${f2(-base)}" x2="${f2(cx)}" y2="${f2(top)}"/><line x1="${f2(cx - 0.2)}" y1="${f2(-base)}" x2="${f2(cx)}" y2="${f2(-(base + 0.25))}"/><line x1="${f2(cx + 0.2)}" y1="${f2(-base)}" x2="${f2(cx)}" y2="${f2(-(base + 0.25))}"/>${shape === 'mic' ? `<circle cx="${f2(cx)}" cy="${f2(top)}" r="0.04" fill="${color}"/>` : ''}</g>`;
+      piece += `<g stroke="${color}" stroke-width="0.02" fill="none"><line x1="${f2(cx)}" y1="${f2(-base)}" x2="${f2(cx)}" y2="${f2(top)}"/><line x1="${f2(cx - 0.2)}" y1="${f2(-base)}" x2="${f2(cx)}" y2="${f2(-(base + 0.25))}"/><line x1="${f2(cx + 0.2)}" y1="${f2(-base)}" x2="${f2(cx)}" y2="${f2(-(base + 0.25))}"/>${shape === 'mic' ? `<circle cx="${f2(cx)}" cy="${f2(top)}" r="0.04" fill="${color}"/>` : ''}</g>`;
     } else if (shape === 'truss') {
-      body += `<rect x="${f2(a)}" y="${f2(top)}" width="${f2(w)}" height="${f2(o.h)}" fill="none" stroke="${color}" stroke-width="0.02"/>`;
+      piece += `<rect x="${f2(a)}" y="${f2(top)}" width="${f2(w)}" height="${f2(o.h)}" fill="none" stroke="${color}" stroke-width="0.02"/>`;
       const n = Math.max(1, Math.round(Math.max(w, o.h) / Math.max(0.3, Math.min(w, o.h))));
       for (let i = 0; i < n; i++) {
         if (w >= o.h)
-          body += `<line x1="${f2(a + (w * i) / n)}" y1="${f2(top)}" x2="${f2(a + (w * (i + 1)) / n)}" y2="${f2(top + o.h)}" stroke="${color}" stroke-width="0.012"/>`;
+          piece += `<line x1="${f2(a + (w * i) / n)}" y1="${f2(top)}" x2="${f2(a + (w * (i + 1)) / n)}" y2="${f2(top + o.h)}" stroke="${color}" stroke-width="0.012"/>`;
         else
-          body += `<line x1="${f2(a)}" y1="${f2(top + (o.h * i) / n)}" x2="${f2(b)}" y2="${f2(top + (o.h * (i + 1)) / n)}" stroke="${color}" stroke-width="0.012"/>`;
+          piece += `<line x1="${f2(a)}" y1="${f2(top + (o.h * i) / n)}" x2="${f2(b)}" y2="${f2(top + (o.h * (i + 1)) / n)}" stroke="${color}" stroke-width="0.012"/>`;
       }
     } else if (shape === 'zone') {
       continue;
     } else if (shape === 'light') {
-      body += `<rect x="${f2(cx - Math.min(w, 0.4) / 2)}" y="${f2(top)}" width="${f2(Math.min(w, 0.4))}" height="${f2(o.h)}" rx="0.04" fill="${fill}" stroke="${color}" stroke-width="0.02"/><polygon points="${f2(cx - 0.12)},${f2(top + o.h)} ${f2(cx + 0.12)},${f2(top + o.h)} ${f2(cx + 0.5)},${f2(top + o.h + 0.9)} ${f2(cx - 0.5)},${f2(top + o.h + 0.9)}" fill="${hexWithAlpha(color, 0.06)}" stroke="none"/>`;
+      piece += `<rect x="${f2(cx - Math.min(w, 0.4) / 2)}" y="${f2(top)}" width="${f2(Math.min(w, 0.4))}" height="${f2(o.h)}" rx="0.04" fill="${fill}" stroke="${color}" stroke-width="0.02"/><polygon points="${f2(cx - 0.12)},${f2(top + o.h)} ${f2(cx + 0.12)},${f2(top + o.h)} ${f2(cx + 0.5)},${f2(top + o.h + 0.9)} ${f2(cx - 0.5)},${f2(top + o.h + 0.9)}" fill="${hexWithAlpha(color, 0.06)}" stroke="none"/>`;
     } else {
-      body += `<rect x="${f2(a)}" y="${f2(top)}" width="${f2(w)}" height="${f2(Math.max(o.h, 0.02))}" rx="${shape === 'cyl' || shape === 'cymbal' ? 0.03 : 0.01}" fill="${fill}" stroke="${color}" stroke-width="0.02"/>`;
+      piece += `<rect x="${f2(a)}" y="${f2(top)}" width="${f2(w)}" height="${f2(Math.max(o.h, 0.02))}" rx="${shape === 'cyl' || shape === 'cymbal' ? 0.03 : 0.01}" fill="${fill}" stroke="${color}" stroke-width="0.02"/>`;
       if (shape === 'riser')
-        body += `<line x1="${f2(a)}" y1="${f2(top)}" x2="${f2(b)}" y2="${f2(-base)}" stroke="${color}" stroke-width="0.01" stroke-dasharray="0.08 0.06"/>`;
+        piece += `<line x1="${f2(a)}" y1="${f2(top)}" x2="${f2(b)}" y2="${f2(-base)}" stroke="${color}" stroke-width="0.01" stroke-dasharray="0.08 0.06"/>`;
     }
+    if (!piece) continue;
+    const st = tiers.get(o.id)!.style;
+    if (st.stroke !== 1)
+      piece = piece.replace(
+        /stroke-width="([\d.]+)"/g,
+        (_m, v: string) => `stroke-width="${f2(parseFloat(v) * st.stroke)}"`,
+      );
+    body += st.opacity < 1 ? `<g opacity="${st.opacity}">${piece}</g>` : piece;
   }
   if (opts.labels)
     for (const o of sorted) {
@@ -621,7 +676,8 @@ export function renderElevationSvg(
       if (item?.shape === 'zone' || o.type.startsWith('riser')) continue;
       const [a, b] = span(o);
       const name = objectName(o, opts.lang, project);
-      body += `<text x="${f2((a + b) / 2)}" y="${f2(-(H(o) + o.h) - 0.12)}" font-size="0.15" text-anchor="middle" fill="${pal.ink}" font-family="Inter, Helvetica, Arial, sans-serif" paint-order="stroke" stroke="${pal.bg}" stroke-width="0.04">${esc(name)}</text>`;
+      const t = tiers.get(o.id)!;
+      body += `<text x="${f2((a + b) / 2)}" y="${f2(-(H(o) + o.h) - 0.12)}" font-size="${f2(0.15 * t.style.label)}" text-anchor="middle" fill="${t.tier === 'fg' || !opts.hierarchy ? pal.ink : pal.muted}" font-family="Inter, Helvetica, Arial, sans-serif" paint-order="stroke" stroke="${pal.bg}" stroke-width="0.04">${esc(name)}</text>`;
     }
   if (opts.dimensions) {
     if (view === 'front') body += dimensionSvg(-s.width / 2, 0, s.width / 2, 0, fmtM(s.width), pal.ink, 0.5);
