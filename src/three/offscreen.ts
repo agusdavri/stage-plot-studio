@@ -57,6 +57,8 @@ export async function exportSceneGlb(project: Project, scene: Scene): Promise<Ui
     shadows: false,
     beams: false,
     labels: false,
+    // il modello GLB resta opaco: la gerarchia è solo una scelta di visualizzazione
+    hierarchy: false,
   });
   // rimuove elementi non esportabili (luci, griglia, sprite)
   const drop: THREE.Object3D[] = [];

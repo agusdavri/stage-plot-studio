@@ -1,7 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
+import { loadModels } from '../../src/library/loadModels';
 import { LIBRARY, CATEGORIES, LIBRARY_BY_ID } from '../../src/library/items';
 import { searchLibrary } from '../../src/library';
 import { GLYPHS } from '../../src/library/glyphs';
+
+// il catalogo completo comprende i modelli di marca, caricati a richiesta
+beforeAll(() => loadModels());
 
 describe('libreria', () => {
   it('ha almeno 400 elementi con id unici', () => {

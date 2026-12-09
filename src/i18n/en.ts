@@ -247,6 +247,9 @@ export const en: Dict = {
   'align.distY': 'Distribute vertically',
 
   'grid.title': 'Grid',
+  'hierarchy.title': 'Hierarchy',
+  'hierarchy.tip':
+    'Visual hierarchy: people, instruments and mics in front; risers, PA and lights dimmed; stage, truss, zones and cables in the background',
   'grid.show': 'Show grid',
   'grid.visible': 'Visible',
   'grid.snap': 'Snap to grid',

@@ -178,6 +178,16 @@ export function PlanToolbar() {
           )}
         </Dropdown>
       )}
+      <button
+        class="btn sm"
+        aria-pressed={ui.hierarchy}
+        data-tip={t('hierarchy.tip')}
+        onClick={() => store.setUI({ hierarchy: !ui.hierarchy })}
+        data-testid="hierarchy-toggle"
+      >
+        <Icon name="layers" />
+        <span class="label-wide">{t('hierarchy.title')}</span>
+      </button>
       {plan && nSel > 0 && !ro && (
         <>
           <span class="sep" />

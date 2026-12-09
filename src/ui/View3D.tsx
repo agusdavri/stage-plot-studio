@@ -129,6 +129,7 @@ export default function View3D() {
       beams: opts.beams,
       labels: opts.labels,
       lang: st.ui.lang,
+      hierarchy: st.ui.hierarchy,
     };
     c.built = buildThreeScene(st.project, scene, bo);
     c.scene.add(c.built.root);
@@ -140,7 +141,17 @@ export default function View3D() {
       applyPreset('foh');
     }
     c.dirty = true;
-  }, [st.project, scene.id, st.ui.theme, st.ui.lang, opts.shadows, opts.wireframe, opts.beams, opts.labels]);
+  }, [
+    st.project,
+    scene.id,
+    st.ui.theme,
+    st.ui.lang,
+    st.ui.hierarchy,
+    opts.shadows,
+    opts.wireframe,
+    opts.beams,
+    opts.labels,
+  ]);
 
   // camera ortho/persp e FOV
   const prevOrtho = useRef(opts.ortho);
@@ -356,6 +367,15 @@ export default function View3D() {
                 {t(`v3d.${k}`)}
               </label>
             ))}
+            <label class="check">
+              <input
+                type="checkbox"
+                checked={st.ui.hierarchy}
+                onChange={(e) => store.setUI({ hierarchy: (e.target as HTMLInputElement).checked })}
+                data-testid="hierarchy-3d"
+              />
+              {t('hierarchy.title')}
+            </label>
           </div>
         </div>
         <div class="section">

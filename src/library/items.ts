@@ -1,6 +1,5 @@
 import type { LayerId, ObjectKind } from '../model/schema';
 import { GLYPH_BY_ITEM } from './glyphMap';
-import { registerModels } from './models';
 
 export type Shape3D =
   | 'box'
@@ -1805,9 +1804,6 @@ add('annotations', 'note-audience', 'Freccia «Pubblico»', '“Audience” arro
 add('annotations', 'note-north', 'Nord', 'North arrow', 0.8, 0.8, 0, 'box', { kind: 'arrow', shape: 'zone' });
 add('annotations', 'note-zone', 'Area evidenziata', 'Highlighted area', 3, 2, 0, 'zone', { shape: 'zone' });
 
-// ---------------------------------------------------------------- MODELLI DI MARCA
-registerModels(add);
-
 for (const i of items) i.glyph = GLYPH_BY_ITEM.get(i.id) ?? i.glyph;
 
 export const LIBRARY: LibraryItem[] = items;
@@ -1815,4 +1811,14 @@ export const LIBRARY_BY_ID: Map<string, LibraryItem> = new Map(items.map((i) => 
 
 export function getItem(id: string): LibraryItem | undefined {
   return LIBRARY_BY_ID.get(id);
+}
+
+/** aggiunge elementi al catalogo dopo l'avvio (modelli di marca caricati a richiesta) */
+export function extendLibrary(register: (addFn: typeof add) => void): void {
+  const from = items.length;
+  register(add);
+  for (const i of items.slice(from)) {
+    i.glyph = GLYPH_BY_ITEM.get(i.id) ?? i.glyph;
+    LIBRARY_BY_ID.set(i.id, i);
+  }
 }

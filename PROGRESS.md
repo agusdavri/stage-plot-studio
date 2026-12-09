@@ -1,6 +1,6 @@
 # Stato del progetto
 
-Ultimo aggiornamento: 4 dicembre 2026.
+Ultimo aggiornamento: 9 dicembre 2026.
 
 ## Completato
 
@@ -24,12 +24,13 @@ Ultimo aggiornamento: 4 dicembre 2026.
 - [x] Redesign dell'interfaccia: token, icone a standard unico, tooltip con scorciatoie, schede raggruppate, Esporta come azione primaria, stati vuoti con azione al posto del tour, unità nei campi, pagine con intestazione e sezioni comprimibili, navigazione in basso su telefono (`docs/redesign/`).
 - [x] Simboli della pianta ridisegnati: ~100 simboli a toni con dettagli realistici, un simbolo specifico per microfoni, fiati, chitarre, tastiere e dispositivi, tinte per famiglia di strumenti.
 - [x] Interfaccia in stile Apple: grigi di sistema, controlli segmentati, menu traslucidi, libreria a riquadri, strumenti di annotazione in un menu, etichette di zone e americane senza sovrapposizioni.
-- [x] Test: 45 unitari, 14 end-to-end (creazione, elementi, canali, salvataggio e ricarica, export PDF/PNG/SVG/DXF/CSV/.spstudio e riapertura, 3D, link condiviso, palette e lingua, modelli e pagine, primo utilizzo senza istruzioni, nomi e tooltip dei pulsanti icona, focus visibile da tastiera, navigazione su telefono, pizzico e spostamento col dito, apertura offline, spostamento nella vista frontale). Contrasto AA verificato su tutte le pagine nei due temi (`npm run check:contrast`).
+- [x] Gerarchia visiva a tre piani (primo piano, contesto, sfondo) in pianta, viste frontale e laterale, 3D, PNG, SVG e PDF, con interruttore "Gerarchia" (acceso di default).
+- [x] Test: 51 unitari, 15 end-to-end (creazione, elementi, canali, salvataggio e ricarica, export PDF/PNG/SVG/DXF/CSV/.spstudio e riapertura, 3D, link condiviso, palette e lingua, modelli e pagine, primo utilizzo senza istruzioni, nomi e tooltip dei pulsanti icona, focus visibile da tastiera, navigazione su telefono, pizzico e spostamento col dito, apertura offline, spostamento nella vista frontale, gerarchia visiva). Contrasto AA verificato su tutte le pagine nei due temi (`npm run check:contrast`).
 - [x] Documentazione: README, formato file, scorciatoie, decisioni, sistema visivo e primo utilizzo (`docs/redesign/`).
 
 ## Misure
 
-- Primo caricamento: ~156 kB gzip in tutto (JS 126,6 + dizionario della lingua 11,4 + fflate 6,6 + runtime 0,8 + CSS 10,6); Three.js, PDF, l'altra lingua e le pagine secondarie caricati a richiesta. Prima dei nuovi simboli: 147,7 kB; prima dei modelli di marca: 148,4 kB.
+- Primo caricamento: 149,9 kB gzip in tutto (JS 120,5 + dizionario della lingua 11,5 + fflate 6,6 + runtime 0,8 + CSS 10,6); margine sotto i 150 kB ormai minimo: nuovo codice al primo caricamento richiede di spostare altro in chunk a richiesta; Three.js, PDF, l'altra lingua e le pagine secondarie caricati a richiesta. Prima dei nuovi simboli: 147,7 kB. I modelli di marca (~8 kB gzip) sono un chunk caricato all'avvio in parallelo al dizionario.
 - 254 oggetti in scena: ~22 ms per fotogramma durante il trascinamento in Chromium headless senza GPU.
 
 ## Limiti noti

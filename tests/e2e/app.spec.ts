@@ -346,3 +346,35 @@ test('vista frontale: trascinare un oggetto cambia posizione e altezza', async (
   await page.keyboard.press('Control+z');
   expect((await obj()).z).toBeCloseTo(before.z, 2);
 });
+
+test('gerarchia visiva: americana attenuata, selezione al 100%, interruttore spento', async ({ page }) => {
+  await startEmpty(page);
+  await addItem(page, 'truss-sq-2m', 'truss-sq-2m');
+  await addItem(page, 'person-singer', 'person-singer');
+  await page.keyboard.press('Escape');
+  const bg = page.locator('[data-testid=canvas] .obj[data-tier=bg]');
+  await expect(bg).toHaveCount(1);
+  await expect(bg).toHaveAttribute('opacity', '0.3');
+  const id = await bg.getAttribute('data-id');
+  const truss = page.locator(`[data-testid=canvas] .obj[data-id="${id}"]`);
+  await truss.click();
+  await expect(truss).toHaveAttribute('data-tier', 'fg');
+  await expect(truss).not.toHaveAttribute('opacity', /.*/);
+  await page.keyboard.press('Escape');
+  await expect(truss).toHaveAttribute('opacity', '0.3');
+  await page.getByTestId('hierarchy-toggle').click();
+  await expect(page.getByTestId('hierarchy-toggle')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('[data-testid=canvas] .obj.dim')).toHaveCount(0);
+});
+
+test('modelli di marca: ricerca, aggiunta e riapertura dopo il ricaricamento', async ({ page }) => {
+  await startEmpty(page);
+  await addItem(page, 'ulxd4q', 'm-shure-ulxd4q');
+  await addItem(page, 'stratocaster', 'm-fender-stratocaster');
+  await expect(page.locator('[data-testid=canvas] .obj')).toHaveCount(2);
+  await expect(page.locator('[data-testid=canvas]')).toContainText('Shure ULXD4Q');
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await expect(page.locator('[data-testid=canvas] .obj')).toHaveCount(2);
+  await expect(page.locator('[data-testid=canvas]')).toContainText('Fender Stratocaster');
+});
