@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { LAYER_IDS } from '../model/schema';
 import { store, useStore } from '../state/store';
-import { saveSpstudio } from './commands';
+import { downloadSpstudio } from './commands';
 import {
   DEFAULT_IMAGE,
   DEFAULT_PDF,
@@ -337,7 +337,11 @@ export function ExportPage() {
           </h3>
           <p class="hint mt-0">{t('exp.projectDesc')}</p>
           <div class="row wrap">
-            <button class="btn" onClick={() => saveSpstudio()} data-testid="export-spstudio">
+            <button
+              class="btn"
+              onClick={() => (downloadSpstudio(), store.toast(t('toast.saved'), 'ok'))}
+              data-testid="export-spstudio"
+            >
               <Icon name="download" /> .spstudio
             </button>
             <button class="btn" onClick={() => exportProject('json')} data-testid="export-json">

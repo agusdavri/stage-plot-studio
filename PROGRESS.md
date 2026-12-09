@@ -1,6 +1,6 @@
 # Stato del progetto
 
-Ultimo aggiornamento: 4 dicembre 2026.
+Ultimo aggiornamento: 9 dicembre 2026.
 
 ## Completato
 
@@ -24,12 +24,14 @@ Ultimo aggiornamento: 4 dicembre 2026.
 - [x] Redesign dell'interfaccia: token, icone a standard unico, tooltip con scorciatoie, schede raggruppate, Esporta come azione primaria, stati vuoti con azione al posto del tour, unità nei campi, pagine con intestazione e sezioni comprimibili, navigazione in basso su telefono (`docs/redesign/`).
 - [x] Simboli della pianta ridisegnati: ~100 simboli a toni con dettagli realistici, un simbolo specifico per microfoni, fiati, chitarre, tastiere e dispositivi, tinte per famiglia di strumenti.
 - [x] Interfaccia in stile Apple: grigi di sistema, controlli segmentati, menu traslucidi, libreria a riquadri, strumenti di annotazione in un menu, etichette di zone e americane senza sovrapposizioni.
-- [x] Test: 45 unitari, 14 end-to-end (creazione, elementi, canali, salvataggio e ricarica, export PDF/PNG/SVG/DXF/CSV/.spstudio e riapertura, 3D, link condiviso, palette e lingua, modelli e pagine, primo utilizzo senza istruzioni, nomi e tooltip dei pulsanti icona, focus visibile da tastiera, navigazione su telefono, pizzico e spostamento col dito, apertura offline, spostamento nella vista frontale). Contrasto AA verificato su tutte le pagine nei due temi (`npm run check:contrast`).
+- [x] Wizard "Nuovo progetto": preset di palco (vuoto, club, teatro, festival, conferenza, semicircolare) e modelli, titolo obbligatorio, evento, data, forma e misure del palco con anteprima dal vivo, scelta di dove salvare.
+- [x] Progetto collegato a un file `.spstudio` sul computer (Chrome/Edge): si riscrive a ogni salvataggio automatico, si ritrova riaprendo il progetto, carica la versione del file se è più recente (sincronizzazione con iCloud/Drive/Dropbox). Su Safari e Firefox il file si scarica. La barra di stato mostra dove è salvato il progetto e lo stato del salvataggio.
+- [x] Test: 53 unitari, 17 end-to-end (creazione, elementi, canali, salvataggio e ricarica, export PDF/PNG/SVG/DXF/CSV/.spstudio e riapertura, 3D, link condiviso, palette e lingua, modelli e pagine, primo utilizzo senza istruzioni, nomi e tooltip dei pulsanti icona, focus visibile da tastiera, navigazione su telefono, pizzico e spostamento col dito, apertura offline, spostamento nella vista frontale, wizard con misure scelte, file collegato e download dove l'API manca). Contrasto AA verificato su tutte le pagine nei due temi (`npm run check:contrast`).
 - [x] Documentazione: README, formato file, scorciatoie, decisioni, sistema visivo e primo utilizzo (`docs/redesign/`).
 
 ## Misure
 
-- Primo caricamento: 148,4 kB gzip in tutto (JS 119,0 + dizionario della lingua 11,4 + fflate 6,6 + runtime 0,8 + CSS 10,6); Three.js, PDF, l'altra lingua e le pagine secondarie caricati a richiesta. Prima dei nuovi simboli: 147,7 kB.
+- Primo caricamento: 147,3 kB gzip in tutto (JS 117,1 + dizionario della lingua 11,9 + fflate 6,6 + runtime 0,8 + CSS 10,9); Three.js, PDF, l'altra lingua, le pagine secondarie e i dialoghi (wizard compreso) caricati a richiesta. Prima del wizard: 148,4 kB.
 - 254 oggetti in scena: ~22 ms per fotogramma durante il trascinamento in Chromium headless senza GPU.
 
 ## Limiti noti
@@ -43,6 +45,8 @@ Ultimo aggiornamento: 4 dicembre 2026.
 - L'import XLSX legge il primo foglio con dati semplici (niente formule calcolate).
 - Il DXF è R12 2D (linee, cerchi, testi su livelli): sufficiente per CAD, senza blocchi.
 - Nessuna collaborazione in tempo reale: la condivisione è un'istantanea in sola lettura.
+- Il collegamento a un file sul computer funziona solo su Chrome ed Edge desktop; su Safari e Firefox il file si scarica a ogni salvataggio manuale. Un file aperto con "Apri" non resta collegato: per collegarlo si usa "Salva su file…".
+- Nessun account: per avere i progetti su più computer si salva il file in una cartella sincronizzata (iCloud, Google Drive, Dropbox).
 
 ## Idee per il futuro
 

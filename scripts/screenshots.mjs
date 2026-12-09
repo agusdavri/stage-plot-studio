@@ -19,10 +19,21 @@ async function open(browser, width, height, theme, start) {
   await page.waitForTimeout(400); // fine dell'animazione di apertura
   if (start) {
     await page.getByTestId(start).click();
+    if (start === 'welcome-new') await createFromWizard(page);
     await page.getByTestId('dialog-welcome').waitFor({ state: 'detached' });
   }
   await page.mouse.move(0, height - 1);
   return { page, errors };
+}
+
+/** wizard "Nuovo progetto" (aperto da "welcome-new"): titolo e Crea */
+async function createFromWizard(page, shotName) {
+  await page.getByTestId('dialog-new-project').waitFor();
+  await page.getByTestId('np-title').fill('Tour estivo 2027');
+  await page.waitForTimeout(400);
+  if (shotName) await shot(page, shotName);
+  await page.getByTestId('np-create').click();
+  await page.getByTestId('dialog-new-project').waitFor({ state: 'detached' });
 }
 
 async function go(page, tab, mobile) {
@@ -38,6 +49,8 @@ const problems = [];
 for (const theme of ['dark', 'light']) {
   const w = await open(browser, 1440, 900, theme);
   await shot(w.page, `1440-${theme}-welcome`);
+  await w.page.getByTestId('welcome-new').click();
+  await createFromWizard(w.page, `1440-${theme}-new-project`);
   await w.page.close();
 
   const e = await open(browser, 1440, 900, theme, 'welcome-new');
@@ -57,6 +70,10 @@ for (const [width, height] of [
   [390, 844],
 ]) {
   const mobile = width < 640;
+  const n = await open(browser, width, height, 'dark');
+  await n.page.getByTestId('welcome-new').click();
+  await createFromWizard(n.page, `${width}-dark-new-project`);
+  await n.page.close();
   const e = await open(browser, width, height, 'dark', 'welcome-new');
   await shot(e.page, `${width}-dark-plan-empty`);
   await e.page.close();

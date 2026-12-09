@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'preact/compat';
+import { canLinkFiles, regrantFile } from '../io/fileLink';
 import { currentIssues } from './issues';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { countBySeverity } from '../calc/checks';
@@ -13,11 +14,12 @@ import {
   openFileDialog,
   openProject,
   persistNow,
+  openNewProjectWizard,
   saveSpstudio,
+  saveToFile,
   switchScene,
   togglePresentation,
 } from './commands';
-import { Dialogs } from './Dialogs';
 import { Dropdown, IconButton, TextInput } from './controls';
 import { Icon, Logo } from './icons';
 import { installKeyboard } from './keyboard';
@@ -34,6 +36,8 @@ const ProjectPage = lazy(() => import('./ProjectPage').then((m) => ({ default: m
 const RiderPage = lazy(() => import('./RiderPage').then((m) => ({ default: m.RiderPage })));
 const CalcPage = lazy(() => import('./CalcPage').then((m) => ({ default: m.CalcPage })));
 const ChecksPage = lazy(() => import('./ChecksPage').then((m) => ({ default: m.ChecksPage })));
+// i dialoghi (benvenuto, wizard, progetti, palette…) si scaricano alla prima apertura
+const Dialogs = lazy(() => import('./Dialogs').then((m) => ({ default: m.Dialogs })));
 const ExportPage = lazy(() => import('./ExportPage').then((m) => ({ default: m.ExportPage })));
 
 type NavItem = { id: Tab; icon: string; kbd: string };
@@ -179,7 +183,7 @@ function MoreMenu() {
       {(close) => (
         <>
           <div class="menu-label">{t('menu.project')}</div>
-          <button onClick={() => (close(), store.setUI({ dialog: 'welcome' }))}>
+          <button onClick={() => (close(), openNewProjectWizard())} data-testid="menu-new">
             <Icon name="filePlus" /> {t('cmd.new')}
           </button>
           <button onClick={() => (close(), openFileDialog())} data-testid="menu-open">
@@ -188,6 +192,11 @@ function MoreMenu() {
           <button onClick={() => (close(), saveSpstudio())} data-testid="menu-save">
             <Icon name="save" /> {t('cmd.save')} <kbd>Ctrl+S</kbd>
           </button>
+          {canLinkFiles() && !ui.fileName && (
+            <button onClick={() => (close(), saveToFile())} data-testid="menu-save-file">
+              <Icon name="file" /> {t('cmd.saveToFile')}
+            </button>
+          )}
           <button onClick={() => (close(), store.setUI({ dialog: 'projects' }))} data-testid="menu-projects">
             <Icon name="file" /> {t('cmd.projects')}
           </button>
@@ -352,10 +361,32 @@ function StatusBar() {
     : '—';
   return (
     <footer class="statusbar" aria-live="polite">
-      <span>
-        <span class="saved-dot" aria-hidden="true" />
-        {t('status.saved')} <span class="mono">{saved}</span>
-      </span>
+      {!ui.readOnly && (
+        <span
+          class="save-where"
+          data-testid="save-location"
+          data-tip={ui.fileName ? t('status.fileTip') : t('status.browserTip')}
+        >
+          <Icon name={ui.fileName ? 'file' : 'globe'} size={12} />
+          <span class="save-name">{ui.fileName || t('status.browser')}</span>
+        </span>
+      )}
+      {ui.filePermission ? (
+        <button class="btn sm" onClick={() => regrantFile()} data-testid="file-regrant">
+          <Icon name="alert" /> {t('file.allow')}
+        </button>
+      ) : (
+        <span data-testid="save-status">
+          <span class={`saved-dot${ui.saving ? ' busy' : ''}`} aria-hidden="true" />
+          {ui.saving ? (
+            t('status.saving')
+          ) : (
+            <>
+              {t('status.saved')} <span class="mono">{saved}</span>
+            </>
+          )}
+        </span>
+      )}
       <span>
         {t('status.objects')} <span class="mono">{s.objects.length}</span>
       </span>
@@ -532,7 +563,11 @@ export function App() {
           </div>
         ))}
       </div>
-      <Dialogs />
+      {ui.dialog && (
+        <Suspense fallback={null}>
+          <Dialogs />
+        </Suspense>
+      )}
       <TooltipLayer />
     </div>
   );

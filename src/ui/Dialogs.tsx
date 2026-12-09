@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'preact/compat';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { downloadBlob, pickFile, readFileBytes } from '../io/download';
@@ -7,6 +8,7 @@ import { uid } from '../model/factory';
 import { CustomItemSchema, LAYER_IDS, type CustomItem, type LayerId } from '../model/schema';
 import {
   deleteProject,
+  listFileLinks,
   listProjects,
   listVersions,
   loadProject,
@@ -17,9 +19,9 @@ import { store, useStore } from '../state/store';
 import { TEMPLATES } from '../templates/projects';
 import {
   addLibraryItem,
-  newProject,
   openExample,
   openFileDialog,
+  openNewProjectWizard,
   openProject,
   openTemplate,
   persistNow,
@@ -31,12 +33,19 @@ import { Icon } from './icons';
 import { ItemIcon } from './LibraryPanel';
 
 const close = () => store.setUI({ dialog: null });
+const NewProjectWizard = lazy(() => import('./NewProjectWizard').then((m) => ({ default: m.NewProjectWizard })));
 
 export function Dialogs() {
   const st = useStore();
   switch (st.ui.dialog) {
     case 'welcome':
       return <WelcomeDialog />;
+    case 'new-project':
+      return (
+        <Suspense fallback={null}>
+          <NewProjectWizard />
+        </Suspense>
+      );
     case 'templates':
       return <WelcomeDialog templatesOnly />;
     case 'projects':
@@ -69,7 +78,7 @@ function WelcomeDialog({ templatesOnly = false }: { templatesOnly?: boolean }) {
     >
       {!templatesOnly && <p class="page-desc welcome-intro">{t('welcome.intro')}</p>}
       <div class="welcome-main">
-        <button class="tpl big primary" onClick={() => newProject()} data-testid="welcome-new">
+        <button class="tpl big primary" onClick={openNewProjectWizard} data-testid="welcome-new">
           <Icon name="filePlus" size={24} />
           <b>{t('welcome.empty')}</b>
           <span>{t('welcome.emptyDesc')}</span>
@@ -109,14 +118,18 @@ function WelcomeDialog({ templatesOnly = false }: { templatesOnly?: boolean }) {
 
 function ProjectsDialog() {
   const [list, setList] = useState<ProjectSummary[] | null>(null);
-  const refresh = () => listProjects().then(setList);
+  const [files, setFiles] = useState<Record<string, string>>({});
+  const refresh = () => {
+    listProjects().then(setList);
+    listFileLinks().then(setFiles);
+  };
   useEffect(() => {
     refresh();
   }, []);
   return (
     <Dialog title={t('projects.title')} onClose={close} wide testid="dialog-projects">
       <div class="row mb-3">
-        <button class="btn primary" onClick={() => newProject()}>
+        <button class="btn primary" onClick={openNewProjectWizard} data-testid="projects-new">
           <Icon name="plus" /> {t('projects.new')}
         </button>
         <button class="btn" onClick={() => store.setUI({ dialog: 'templates' })}>
@@ -151,6 +164,9 @@ function ProjectsDialog() {
                   <td>
                     <b>{p.title || t('project.untitled')}</b>
                     {p.id === store.project.id && <span class="badge accent ml-1">{t('projects.current')}</span>}
+                    <div class="small muted">
+                      <Icon name={files[p.id] ? 'file' : 'globe'} size={12} /> {files[p.id] || t('status.browser')}
+                    </div>
                   </td>
                   <td class="small">{new Date(p.updatedAt).toLocaleString(store.ui.lang)}</td>
                   <td class="small muted">{t('projects.stats', { s: p.scenes, o: p.objects, c: p.channels })}</td>
@@ -336,7 +352,7 @@ function CommandPalette() {
               role="option"
               aria-selected={i === idx}
               class={`palette-item${i === idx ? ' active' : ''}`}
-              onMouseEnter={() => setIdx(i)}
+              onMouseMove={() => i !== idx && setIdx(i)}
               onClick={() => exec(i)}
             >
               {'item' in c && c.item ? (

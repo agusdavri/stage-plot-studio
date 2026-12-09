@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import './styles.css';
 import { loadLang, setLang, t } from './i18n';
+import { attachProject, writeLinked } from './io/fileLink';
 import { decodeShare } from './io/spstudio';
 import { addVersion, lastProjectId, loadPrefs, loadProject, saveProject, savePrefs } from './state/persist';
 import { store } from './state/store';
@@ -44,10 +45,14 @@ let lastVersionAt = Date.now();
 const VERSION_EVERY_MS = 10 * 60 * 1000;
 store.onChange = (p) => {
   if (store.ui.readOnly) return;
+  void attachProject(p);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
+    store.setUI({ saving: true });
     const ok = await saveProject(p);
-    store.setUI({ lastSaved: ok ? new Date().toISOString() : store.ui.lastSaved });
+    // file collegato sul disco (se c'è): stessa cadenza del salvataggio nel browser
+    await writeLinked(p);
+    store.setUI({ saving: false, lastSaved: ok ? new Date().toISOString() : store.ui.lastSaved });
     if (Date.now() - lastVersionAt > VERSION_EVERY_MS) {
       lastVersionAt = Date.now();
       addVersion(p, t('version.auto'));

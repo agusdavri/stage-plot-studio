@@ -1,9 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
+/** wizard "Nuovo progetto" con il preset predefinito: basta il titolo */
+async function createFromWizard(page: Page, title = 'Prova') {
+  await expect(page.getByTestId('dialog-new-project')).toBeVisible();
+  await page.getByTestId('np-title').fill(title);
+  await page.getByTestId('np-create').click();
+  await expect(page.getByTestId('dialog-new-project')).toBeHidden();
+}
+
 async function startEmpty(page: Page) {
   await page.goto('./');
   await page.getByTestId('welcome-new').click();
+  await createFromWizard(page);
   await expect(page.getByTestId('dialog-welcome')).toBeHidden();
 }
 
@@ -90,11 +99,8 @@ test('esporta PDF, PNG, SVG e .spstudio, poi riapre il file', async ({ page }) =
 
   // riapre il file salvato in un progetto vuoto
   await page.getByTestId('file-menu').click();
-  await page
-    .getByText(/Nuovo progetto/)
-    .first()
-    .click();
-  await page.getByTestId('welcome-new').click();
+  await page.getByTestId('menu-new').click();
+  await createFromWizard(page, 'Vuoto');
   await expect(rows(page)).toHaveCount(0);
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
@@ -161,6 +167,7 @@ test('primo utilizzo: palco vuoto, batteria e voce, canali, PDF senza istruzioni
   await page.goto('./');
   // 1. benvenuto: la scelta principale è "Nuovo progetto"
   await page.getByTestId('welcome-new').click();
+  await createFromWizard(page);
   // 2. la pianta vuota dice cosa fare e propone elementi da aggiungere con un clic
   const empty = page.getByTestId('plan-empty');
   await expect(empty).toBeVisible();
@@ -258,6 +265,7 @@ test('telefono: navigazione tra le pagine dalla barra in basso', async ({ page }
 test('tablet: pizzico a due dita per lo zoom e dito su spazio vuoto per spostare', async ({ page }) => {
   await page.goto('./');
   await page.getByTestId('welcome-new').click();
+  await createFromWizard(page);
   const zoom = () => page.evaluate(() => (window as unknown as { __sps: { ui: { zoom: number } } }).__sps.ui.zoom);
   const pan = () => page.evaluate(() => (window as unknown as { __sps: { ui: { panX: number } } }).__sps.ui.panX);
   const touch = (type: string, id: number, x: number, y: number) =>
@@ -315,6 +323,7 @@ test("offline: dopo la prima visita l'app si apre senza rete, 3D compreso", asyn
 test('vista frontale: trascinare un oggetto cambia posizione e altezza', async ({ page }) => {
   await page.goto('./');
   await page.getByTestId('welcome-new').click();
+  await createFromWizard(page);
   await page.getByTestId('suggest-wedge-12').click();
   const obj = () =>
     page.evaluate(() => {
@@ -345,4 +354,79 @@ test('vista frontale: trascinare un oggetto cambia posizione e altezza', async (
   expect(after.z).toBeCloseTo(before.z + 0.5, 1);
   await page.keyboard.press('Control+z');
   expect((await obj()).z).toBeCloseTo(before.z, 2);
+});
+
+test('wizard: titolo e misure scelte diventano il palco in pianta', async ({ page }) => {
+  await page.goto('./');
+  await page.getByTestId('welcome-new').click();
+  const dlg = page.getByTestId('dialog-new-project');
+  await expect(dlg).toBeVisible();
+  // il titolo è obbligatorio e ha il focus
+  await expect(page.getByTestId('np-title')).toBeFocused();
+  await page.getByTestId('np-create').click();
+  await expect(dlg.getByRole('alert')).toBeVisible();
+  await page.getByTestId('np-preset-festival').click();
+  await expect(page.getByTestId('np-width')).toHaveValue('14');
+  await page.getByTestId('np-title').fill('Festival E2E');
+  await page.getByTestId('np-width').fill('12');
+  await page.getByTestId('np-depth').fill('8');
+  await expect(dlg.locator('figcaption')).toContainText('12 × 8 m');
+  // Invio crea il progetto
+  await page.getByTestId('np-depth').press('Enter');
+  await expect(dlg).toBeHidden();
+  const stage = await page.evaluate(() => {
+    const s = (
+      window as unknown as {
+        __sps: {
+          project: { meta: { title: string } };
+          scene: { stage: { width: number; depth: number; height: number } };
+        };
+      }
+    ).__sps;
+    return { title: s.project.meta.title, ...s.scene.stage };
+  });
+  expect(stage).toMatchObject({ title: 'Festival E2E', width: 12, depth: 8, height: 1.8 });
+  await expect(page.getByTestId('save-location')).toContainText('Browser');
+  await expect(page.getByTestId('project-title')).toHaveValue('Festival E2E');
+});
+
+test('wizard: "File sul computer" senza File System Access API scarica il file', async ({ page }) => {
+  await page.addInitScript(() => {
+    delete (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+  });
+  await page.goto('./');
+  await page.getByTestId('welcome-new').click();
+  await page.getByTestId('np-title').fill('Senza API');
+  await page.getByTestId('np-target-file').check();
+  await expect(page.getByTestId('dialog-new-project')).toContainText('scaricherà');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('np-create').click()]);
+  expect(download.suggestedFilename()).toBe('Senza-API.spstudio');
+  await expect(page.getByTestId('save-location')).toContainText('Browser');
+});
+
+test('wizard: "File sul computer" collega un file e lo riscrive a ogni modifica', async ({ page }) => {
+  // finto selettore di file: registra cosa scrive l'app
+  await page.addInitScript(() => {
+    const w = window as unknown as { __writes: number; showSaveFilePicker: unknown };
+    w.__writes = 0;
+    w.showSaveFilePicker = async (o: { suggestedName: string }) => ({
+      name: o.suggestedName,
+      createWritable: async () => ({ write: async () => void w.__writes++, close: async () => {} }),
+      queryPermission: async () => 'granted',
+      requestPermission: async () => 'granted',
+    });
+  });
+  await page.goto('./');
+  await page.getByTestId('welcome-new').click();
+  await page.getByTestId('np-title').fill('Su disco');
+  await page.getByTestId('np-target-file').check();
+  await page.getByTestId('np-create').click();
+  await expect(page.getByTestId('dialog-new-project')).toBeHidden();
+  await expect(page.getByTestId('save-location')).toContainText('Su-disco.spstudio');
+  const writes = () => page.evaluate(() => (window as unknown as { __writes: number }).__writes);
+  const before = await writes();
+  expect(before).toBeGreaterThan(0);
+  await page.getByTestId('suggest-wedge-12').click();
+  await expect.poll(writes).toBeGreaterThan(before);
+  await expect(page.getByTestId('save-status')).toContainText('Salvato');
 });
