@@ -3,6 +3,7 @@ import './styles.css';
 import { loadLang, setLang, t } from './i18n';
 import { attachProject, writeLinked } from './io/fileLink';
 import { decodeShare } from './io/spstudio';
+import { loadModels } from './library/loadModels';
 import { addVersion, lastProjectId, loadPrefs, loadProject, saveProject, savePrefs } from './state/persist';
 import { store } from './state/store';
 import { buildExampleProject } from './templates/projects';
@@ -102,8 +103,8 @@ async function boot() {
   store.setUI({ dialog: 'welcome' });
 }
 
-// la lingua salvata è pronta prima del primo disegno (niente lampo in italiano)
-loadLang(prefs.lang).finally(() => {
+// la lingua salvata e i modelli di marca sono pronti prima del primo disegno
+Promise.allSettled([loadLang(prefs.lang), loadModels()]).finally(() => {
   render(<App />, document.getElementById('app')!);
   boot().catch((e) => {
     console.error(e);

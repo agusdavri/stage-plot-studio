@@ -204,6 +204,7 @@ export const en: Dict = {
   'cat.backline': 'Backline',
   'cat.furniture': 'Furniture',
   'cat.mics': 'Microphones',
+  'cat.wireless': 'Wireless and IEM',
   'cat.stands': 'Stands',
   'cat.signal': 'Signal & stageboxes',
   'cat.monitors': 'Monitors',
