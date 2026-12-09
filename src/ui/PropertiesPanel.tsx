@@ -398,7 +398,7 @@ function ObjectProps({ o }: { o: SceneObject }) {
             <ul class="ch-list small">
               {chs.map(({ c, n }) => (
                 <li key={c.id} class="row nowrap">
-                  <span class="mono muted ch-n">{n}</span>
+                  <span class="num muted ch-n">{n}</span>
                   <b>{c.name || '—'}</b>
                   <span class="muted">{c.mic}</span>
                   {c.phantom && <span class="badge">48V</span>}

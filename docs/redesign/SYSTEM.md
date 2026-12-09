@@ -17,6 +17,10 @@ Regole introdotte dal redesign di dicembre 2026. I valori sono in `src/styles.cs
 | Semantici  | `--danger`, `--warn`, `--ok`, `--info` + `-text` + `-soft`                   |                                    | indicatore pieno, testo AA, sfondo tenue                                                                                     |
 | Focus      | `--focus`, `--focus-ring`                                                    | doppio anello 2 + 2 px             | visibile su qualsiasi superficie, anche dentro tabelle e su pulsanti accento                                                 |
 
+Numeri: stesso carattere dell'interfaccia con cifre a larghezza fissa (`font-variant-numeric: tabular-nums`, classe `.num` nel testo). Il monospazio (`--mono`, `.mono`) resta solo per formule, codice e tasti.
+
+Menu a tendina: freccia disegnata come le icone (`--chev`, tratto 1,75, due varianti per tema) al posto di quella di sistema; testo lungo troncato con i puntini anche nei campi delle tabelle.
+
 Stati dei controlli: hover `--bg-3`, premuto `--bg-4` o `aria-pressed` (neutro, non accento), disabilitato opacità 0,45 e cursore "not-allowed", focus solo con `:focus-visible`.
 
 ## Stile "Apple" (dicembre 2026)
@@ -24,7 +28,7 @@ Stati dei controlli: hover `--bg-3`, premuto `--bg-4` o `aria-pressed` (neutro, 
 - Superfici: grigi di sistema; bordi `--line`/`--line-2` quasi trasparenti; ombre leggere con un filo da 0,5 px.
 - Controlli segmentati (`--seg-bg` binario, `--seg-on` segmento attivo con ombra): navigazione principale, viste Pianta/Frontale/Laterale, strumenti, gruppi di pulsanti. Lo stato attivo è neutro, non ambra.
 - Vetro (`--glass` + `backdrop-filter`): menu, popover, controllo dello zoom.
-- Pulsanti pieni senza bordo con ombra sottile; un solo pulsante ambra per schermata.
+- Pulsanti pieni senza bordo con ombra sottile; un solo pulsante ambra per schermata. Anche numeri di mix, risultati dei calcoli e barre di carico sono neutri: l'ambra non si usa come decorazione.
 - Libreria a riquadri 56 px con il simbolo a 40 px.
 - Il blocco sta in fondo a `styles.css`, prima delle regole responsive, che continuano a vincere.
 

@@ -145,18 +145,17 @@ export function PatchPage() {
             <i class="dup" />
             {t('patch.legendDup')}
           </span>
-          <span class="muted">{t('patch.legendClick')}</span>
         </div>
       )}
 
       {scene.stageboxes.map((b) => {
         const ins = new Map<number, string[]>();
+        const chOf = new Map<number, number>();
         for (const c of scene.channels)
-          if (c.patch.stageboxId === b.id && c.patch.port)
-            ins.set(c.patch.port, [
-              ...(ins.get(c.patch.port) ?? []),
-              `${c.name || '—'}\u2002·\u2002ch ${effectiveConsoleInput(scene, c)}`,
-            ]);
+          if (c.patch.stageboxId === b.id && c.patch.port) {
+            ins.set(c.patch.port, [...(ins.get(c.patch.port) ?? []), c.name || '—']);
+            if (!chOf.has(c.patch.port)) chOf.set(c.patch.port, effectiveConsoleInput(scene, c));
+          }
         const outs = new Map<number, string[]>();
         for (const o of scene.outputs)
           if (o.patch.stageboxId === b.id && o.patch.port) {
@@ -254,9 +253,12 @@ export function PatchPage() {
                     onClick={() => setSel(isSel ? null : { boxId: b.id, port: p, dir: 'in' })}
                     data-testid={`port-${b.id}-in-${p}`}
                   >
-                    <b>{p}</b>
-                    {(u ?? []).map((s) => (
-                      <span key={s}>{s}</span>
+                    <span class="port-top">
+                      <b>{p}</b>
+                      {chOf.has(p) && <em>ch {chOf.get(p)}</em>}
+                    </span>
+                    {(u ?? []).map((s, k) => (
+                      <span key={k}>{s}</span>
                     ))}
                   </button>
                 );

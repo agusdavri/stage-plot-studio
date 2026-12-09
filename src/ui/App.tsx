@@ -354,20 +354,20 @@ function StatusBar() {
     <footer class="statusbar" aria-live="polite">
       <span>
         <span class="saved-dot" aria-hidden="true" />
-        {t('status.saved')} <span class="mono">{saved}</span>
+        {t('status.saved')} <span class="num">{saved}</span>
       </span>
       <span>
-        {t('status.objects')} <span class="mono">{s.objects.length}</span>
+        {t('status.objects')} <span class="num">{s.objects.length}</span>
       </span>
       <span>
-        {t('status.channels')} <span class="mono">{s.channels.length}</span>
+        {t('status.channels')} <span class="num">{s.channels.length}</span>
       </span>
       <span class="hide-mobile">
-        {t('status.outputs')} <span class="mono">{s.outputs.length}</span>
+        {t('status.outputs')} <span class="num">{s.outputs.length}</span>
       </span>
       {ui.selection.length > 0 && (
         <span>
-          {t('status.selected')} <span class="mono">{ui.selection.length}</span>
+          {t('status.selected')} <span class="num">{ui.selection.length}</span>
         </span>
       )}
       <span class="spacer" />

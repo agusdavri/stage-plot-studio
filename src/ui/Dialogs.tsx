@@ -102,7 +102,7 @@ function WelcomeDialog({ templatesOnly = false }: { templatesOnly?: boolean }) {
           </button>
         ))}
       </div>
-      {!templatesOnly && <p class="hint mt-4">{t('welcome.privacy')}</p>}
+      {!templatesOnly && <p class="hint welcome-privacy">{t('welcome.privacy')}</p>}
     </Dialog>
   );
 }
