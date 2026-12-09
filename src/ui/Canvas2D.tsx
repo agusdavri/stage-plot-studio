@@ -23,7 +23,9 @@ import {
   PALETTES,
   renderElevationSvg,
   sceneBounds,
+  sortByTier,
   stageSvg,
+  tiersFor,
   DEFAULT_PLAN_OPTIONS,
 } from '../render/svg';
 import { store, useStore } from '../state/store';
@@ -36,11 +38,11 @@ import { ItemIcon } from './LibraryPanel';
 const HANDLE_PX = 8;
 const symbolCache = new Map<string, string>();
 
-function symbolFor(o: SceneObject, theme: 'light' | 'dark'): string {
-  const key = `${o.type}|${o.w}|${o.d}|${o.color ?? ''}|${o.layer}|${theme}`;
+function symbolFor(o: SceneObject, theme: 'light' | 'dark', strokeK = 1): string {
+  const key = `${o.type}|${o.w}|${o.d}|${o.color ?? ''}|${o.layer}|${theme}|${strokeK}`;
   let s = symbolCache.get(key);
   if (!s) {
-    s = objectSymbolSvg(o, PALETTES[theme], store.project);
+    s = objectSymbolSvg(o, PALETTES[theme], store.project, strokeK);
     if (symbolCache.size > 3000) symbolCache.clear();
     symbolCache.set(key, s);
   }
@@ -188,7 +190,7 @@ export function Canvas2D() {
     maxX: (size.w - ui.panX) / zoom,
     maxY: (size.h - ui.panY) / zoom,
   };
-  const planOpts = { ...DEFAULT_PLAN_OPTIONS, theme: ui.theme, lang: ui.lang };
+  const planOpts = { ...DEFAULT_PLAN_OPTIONS, theme: ui.theme, lang: ui.lang, hierarchy: ui.hierarchy };
   const stageMarkup = useMemo(
     () =>
       stageSvg(project, scene, planOpts, {
@@ -202,17 +204,34 @@ export function Canvas2D() {
       scene.grid,
       ui.theme,
       ui.lang,
+      ui.hierarchy,
       Math.round(worldView.minX),
       Math.round(worldView.minY),
       Math.round(worldView.maxX),
       Math.round(worldView.maxY),
     ],
   );
+  // gerarchia visiva: selezionati (e quindi in trascinamento) sempre al 100%, hover via CSS
+  const tiers = tiersFor(visible, project, { hierarchy: ui.hierarchy, active: ui.selection });
+  const tierOf = (o: SceneObject) => tiers.get(o.id)!;
+  const dimAttr = (o: SceneObject) => {
+    const op = tierOf(o).style.opacity;
+    return op < 1 ? { opacity: op, class: 'dim' } : { class: '' };
+  };
   const items = visible.filter((o) => o.kind === 'item');
   const risers = items.filter((o) => o.type.startsWith('riser'));
-  const others = items.filter((o) => !o.type.startsWith('riser'));
-  const notes = visible.filter((o) => o.kind !== 'item');
-  const labelsMarkup = others.map((o) => objectLabelSvg(o, pal, ui.lang, project, chMap.get(o.id), true)).join('');
+  const others = sortByTier(
+    items.filter((o) => !o.type.startsWith('riser')),
+    tiers,
+  );
+  // cavi sotto gli oggetti (sfondo), altre annotazioni sopra
+  const notes = [
+    ...visible.filter((o) => o.kind === 'cable'),
+    ...visible.filter((o) => o.kind !== 'item' && o.kind !== 'cable'),
+  ];
+  const labelsMarkup = others
+    .map((o) => objectLabelSvg(o, pal, ui.lang, project, chMap.get(o.id), true, tierOf(o).tier, tierOf(o).style))
+    .join('');
 
   // ---------------------------------------------------- interazione
   const objectAt = (target: EventTarget | null): SceneObject | undefined => {
@@ -852,8 +871,14 @@ export function Canvas2D() {
   // ---------------------------------------------------- elevation (frontale / laterale)
   const elevation = useMemo(() => {
     if (ui.view2d === 'plan') return null;
-    return renderElevationSvg(project, scene, ui.view2d, { theme: ui.theme, lang: ui.lang, margin: 1 });
-  }, [ui.view2d, scene, ui.theme, ui.lang]);
+    return renderElevationSvg(project, scene, ui.view2d, {
+      theme: ui.theme,
+      lang: ui.lang,
+      margin: 1,
+      hierarchy: ui.hierarchy,
+      active: ui.selection,
+    });
+  }, [ui.view2d, scene, ui.theme, ui.lang, ui.hierarchy, ui.selection]);
 
   // ---------------------------------------------------- righelli
   const rulers = () => {
@@ -950,24 +975,47 @@ export function Canvas2D() {
           {ui.view2d === 'plan' ? (
             <>
               <g dangerouslySetInnerHTML={{ __html: stageMarkup }} />
+              {notes
+                .filter((o) => o.kind === 'cable')
+                .map((o) => (
+                  <g
+                    key={o.id}
+                    data-id={o.id}
+                    class={`obj${o.locked ? ' locked' : ''} ${dimAttr(o).class}`}
+                    opacity={dimAttr(o).opacity}
+                  >
+                    {o.points && o.points.length >= 2 && (
+                      <polyline
+                        points={o.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                        fill="none"
+                        stroke="transparent"
+                        stroke-width={12 / zoom}
+                      />
+                    )}
+                    <g dangerouslySetInnerHTML={{ __html: annotationSvg(o, pal, ui.lang, project, scene) }} />
+                  </g>
+                ))}
               {risers.map((o) => (
                 <g
                   key={o.id}
                   data-id={o.id}
-                  class={`obj${o.locked ? ' locked' : ''}`}
+                  class={`obj${o.locked ? ' locked' : ''} ${dimAttr(o).class}`}
+                  opacity={dimAttr(o).opacity}
                   transform={`translate(${o.x} ${o.y}) rotate(${o.rotation})`}
-                  dangerouslySetInnerHTML={{ __html: symbolFor(o, ui.theme) }}
+                  dangerouslySetInnerHTML={{ __html: symbolFor(o, ui.theme, tierOf(o).style.stroke) }}
                 />
               ))}
               {others.map((o) => (
                 <g
                   key={o.id}
                   data-id={o.id}
-                  class={`obj${o.locked ? ' locked' : ''}`}
+                  class={`obj${o.locked ? ' locked' : ''} ${dimAttr(o).class}`}
+                  opacity={dimAttr(o).opacity}
+                  data-tier={tierOf(o).tier}
                   transform={`translate(${o.x} ${o.y}) rotate(${o.rotation})`}
                 >
                   <rect x={-o.w / 2} y={-o.d / 2} width={o.w} height={o.d} fill="transparent" />
-                  <g dangerouslySetInnerHTML={{ __html: symbolFor(o, ui.theme) }} />
+                  <g dangerouslySetInnerHTML={{ __html: symbolFor(o, ui.theme, tierOf(o).style.stroke) }} />
                   {highlightObjs.has(o.id) && !selSet.has(o.id) && (
                     <rect
                       x={-o.w / 2 - 0.06}
@@ -984,29 +1032,31 @@ export function Canvas2D() {
                 </g>
               ))}
               <g style="pointer-events:none" dangerouslySetInnerHTML={{ __html: labelsMarkup }} />
-              {notes.map((o) => (
-                <g key={o.id} data-id={o.id} class={`obj${o.locked ? ' locked' : ''}`}>
-                  {o.points && o.points.length >= 2 && (
-                    <polyline
-                      points={o.points.map((p) => `${p.x},${p.y}`).join(' ')}
-                      fill="none"
-                      stroke="transparent"
-                      stroke-width={12 / zoom}
-                    />
-                  )}
-                  {(o.kind === 'text' || o.kind === 'legend' || o.kind === 'callout') && (
-                    <rect
-                      x={o.x - o.w / 2}
-                      y={o.y - o.d / 2}
-                      width={o.w}
-                      height={o.d}
-                      fill="transparent"
-                      transform={o.kind === 'text' ? `rotate(${o.rotation} ${o.x} ${o.y})` : undefined}
-                    />
-                  )}
-                  <g dangerouslySetInnerHTML={{ __html: annotationSvg(o, pal, ui.lang, project, scene) }} />
-                </g>
-              ))}
+              {notes
+                .filter((o) => o.kind !== 'cable')
+                .map((o) => (
+                  <g key={o.id} data-id={o.id} class={`obj${o.locked ? ' locked' : ''}`}>
+                    {o.points && o.points.length >= 2 && (
+                      <polyline
+                        points={o.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                        fill="none"
+                        stroke="transparent"
+                        stroke-width={12 / zoom}
+                      />
+                    )}
+                    {(o.kind === 'text' || o.kind === 'legend' || o.kind === 'callout') && (
+                      <rect
+                        x={o.x - o.w / 2}
+                        y={o.y - o.d / 2}
+                        width={o.w}
+                        height={o.d}
+                        fill="transparent"
+                        transform={o.kind === 'text' ? `rotate(${o.rotation} ${o.x} ${o.y})` : undefined}
+                      />
+                    )}
+                    <g dangerouslySetInnerHTML={{ __html: annotationSvg(o, pal, ui.lang, project, scene) }} />
+                  </g>
+                ))}
               <g style="pointer-events:none" dangerouslySetInnerHTML={{ __html: autoDims() }} />
               {selectionOverlay()}
               {guides.map((gd, i) => (

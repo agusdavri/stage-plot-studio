@@ -356,16 +356,34 @@ export async function buildPdf(
     const sfx = multi ? ` · ${scene.name}` : '';
     if (S.plan) {
       start(t('pdf.plan') + sfx);
-      const r = renderPlanSvg(project, scene, { theme: 'light', lang, layers: o.layers, scale: 40 });
+      const r = renderPlanSvg(project, scene, {
+        theme: 'light',
+        lang,
+        layers: o.layers,
+        scale: 40,
+        hierarchy: o.hierarchy ?? true,
+      });
       await drawSvg(c, r.svg, r.width, r.height);
     }
     if (S.elevations) {
       start(t('pdf.elevations') + sfx);
       const half = (c.H - c.y - c.M - 18) / 2;
-      const f = renderElevationSvg(project, scene, 'front', { theme: 'light', lang, layers: o.layers, scale: 40 });
+      const f = renderElevationSvg(project, scene, 'front', {
+        theme: 'light',
+        lang,
+        layers: o.layers,
+        scale: 40,
+        hierarchy: o.hierarchy ?? true,
+      });
       subTitle(c, t('view.front'));
       await drawSvg(c, f.svg, f.width, f.height, half);
-      const sd = renderElevationSvg(project, scene, 'side', { theme: 'light', lang, layers: o.layers, scale: 40 });
+      const sd = renderElevationSvg(project, scene, 'side', {
+        theme: 'light',
+        lang,
+        layers: o.layers,
+        scale: 40,
+        hierarchy: o.hierarchy ?? true,
+      });
       subTitle(c, t('view.side'));
       await drawSvg(c, sd.svg, sd.width, sd.height, half);
     }

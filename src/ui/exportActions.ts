@@ -98,6 +98,7 @@ export function sceneSvg(o: ImageOptions, scene = store.scene) {
     grid: o.grid,
     dimensions: o.dimensions,
     margin: o.margin,
+    hierarchy: store.ui.hierarchy,
   };
   if (o.view === 'plan') return renderPlanSvg(store.project, scene, { ...opts, channelBadges: true });
   return renderElevationSvg(store.project, scene, o.view, opts);
@@ -167,6 +168,8 @@ export interface PdfOptions {
   allScenes: boolean;
   layers?: Partial<Record<LayerId, boolean>>;
   margin: number;
+  /** gerarchia visiva (predefinita: quella scelta nell'editor) */
+  hierarchy?: boolean;
 }
 
 export const DEFAULT_PDF: PdfOptions = {
@@ -206,7 +209,7 @@ export async function buildPdfBytes(o: PdfOptions): Promise<Uint8Array> {
       shots = {};
     }
   }
-  return buildPdf(store.project, o, store.ui.lang, shots);
+  return buildPdf(store.project, { hierarchy: store.ui.hierarchy, ...o }, store.ui.lang, shots);
 }
 
 export async function exportPdf(o: PdfOptions) {
