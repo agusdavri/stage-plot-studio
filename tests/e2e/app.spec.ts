@@ -366,3 +366,15 @@ test('gerarchia visiva: americana attenuata, selezione al 100%, interruttore spe
   await expect(page.getByTestId('hierarchy-toggle')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('[data-testid=canvas] .obj.dim')).toHaveCount(0);
 });
+
+test('modelli di marca: ricerca, aggiunta e riapertura dopo il ricaricamento', async ({ page }) => {
+  await startEmpty(page);
+  await addItem(page, 'ulxd4q', 'm-shure-ulxd4q');
+  await addItem(page, 'stratocaster', 'm-fender-stratocaster');
+  await expect(page.locator('[data-testid=canvas] .obj')).toHaveCount(2);
+  await expect(page.locator('[data-testid=canvas]')).toContainText('Shure ULXD4Q');
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await expect(page.locator('[data-testid=canvas] .obj')).toHaveCount(2);
+  await expect(page.locator('[data-testid=canvas]')).toContainText('Fender Stratocaster');
+});

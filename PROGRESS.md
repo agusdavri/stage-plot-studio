@@ -6,7 +6,7 @@ Ultimo aggiornamento: 9 dicembre 2026.
 
 - [x] Setup: Vite + TypeScript + Preact, ESLint, Prettier, Vitest, Playwright, CI con test e deploy su GitHub Pages.
 - [x] Modello dati versionato con Zod, migrazioni, formato `.spstudio` (JSON gzip), JSON, XML.
-- [x] Libreria di 596 elementi in 25 categorie, con simboli vettoriali, dati per canali/potenza/peso, ricerca; elementi personalizzati con import/export.
+- [x] Libreria di 721 elementi in 26 categorie, di cui 118 modelli reali di marca (chitarre e bassi, ampli, radio e in-ear Shure/Sennheiser/altri, antenne, spie e fill), con simboli vettoriali, dati per canali/potenza/peso, ricerca; elementi personalizzati con import/export.
 - [x] Editor 2D: pianta, viste frontale e laterale, griglia, aggancio, guide, selezione multipla e rettangolare, gruppi, blocco, livelli, ridimensiona/ruota, quote automatiche, misura con ritardo, testi, frecce, quote, richiami, cavi, legenda, menu contestuale, copia/incolla, annulla/ripeti.
 - [x] Palco parametrico: rettangolare, a L, modulare, semicircolare, con passerella; quinte, fondale, proscenio, buca, scale, rampa.
 - [x] Vista 3D dagli stessi dati: punti di vista, visuale musicista, prospettica/ortografica, FOV, ombre, fasci, etichette, viste salvate, PNG, GLB, schermo intero.
@@ -30,7 +30,7 @@ Ultimo aggiornamento: 9 dicembre 2026.
 
 ## Misure
 
-- Primo caricamento: 149,6 kB gzip in tutto (JS 120,2 + dizionario della lingua 11,5 + fflate 6,6 + runtime 0,8 + CSS 10,6); margine sotto i 150 kB ormai minimo: nuovo codice al primo caricamento richiede di spostare altro in chunk a richiesta; Three.js, PDF, l'altra lingua e le pagine secondarie caricati a richiesta. Prima dei nuovi simboli: 147,7 kB.
+- Primo caricamento: 149,9 kB gzip in tutto (JS 120,5 + dizionario della lingua 11,5 + fflate 6,6 + runtime 0,8 + CSS 10,6); margine sotto i 150 kB ormai minimo: nuovo codice al primo caricamento richiede di spostare altro in chunk a richiesta; Three.js, PDF, l'altra lingua e le pagine secondarie caricati a richiesta. Prima dei nuovi simboli: 147,7 kB. I modelli di marca (~8 kB gzip) sono un chunk caricato all'avvio in parallelo al dizionario.
 - 254 oggetti in scena: ~22 ms per fotogramma durante il trascinamento in Chromium headless senza GPU.
 
 ## Limiti noti

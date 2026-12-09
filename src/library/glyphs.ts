@@ -26,10 +26,10 @@ export type Prim =
 export type GlyphFn = (w: number, d: number) => Prim[];
 
 /** tratto sottile per i dettagli */
-const TH = 0.55;
+export const TH = 0.55;
 
 // ------------------------------------------------------------------ primitive
-const R = (x: number, y: number, w: number, h: number, f: Fill = 'soft', rx = 0, sw?: number): Prim => ({
+export const R = (x: number, y: number, w: number, h: number, f: Fill = 'soft', rx = 0, sw?: number): Prim => ({
   t: 'rect',
   x,
   y,
@@ -40,9 +40,9 @@ const R = (x: number, y: number, w: number, h: number, f: Fill = 'soft', rx = 0,
   sw,
 });
 /** rettangolo centrato */
-const RC = (cx: number, cy: number, w: number, h: number, f: Fill = 'soft', rx = 0, sw?: number): Prim =>
+export const RC = (cx: number, cy: number, w: number, h: number, f: Fill = 'soft', rx = 0, sw?: number): Prim =>
   R(cx - w / 2, cy - h / 2, w, h, f, rx, sw);
-const C = (cx: number, cy: number, r: number, f: Fill = 'soft', sw?: number): Prim => ({
+export const C = (cx: number, cy: number, r: number, f: Fill = 'soft', sw?: number): Prim => ({
   t: 'circle',
   cx,
   cy,
@@ -50,7 +50,7 @@ const C = (cx: number, cy: number, r: number, f: Fill = 'soft', sw?: number): Pr
   f,
   sw,
 });
-const E = (cx: number, cy: number, rx: number, ry: number, f: Fill = 'soft', sw?: number): Prim => ({
+export const E = (cx: number, cy: number, rx: number, ry: number, f: Fill = 'soft', sw?: number): Prim => ({
   t: 'ellipse',
   cx,
   cy,
@@ -59,7 +59,7 @@ const E = (cx: number, cy: number, rx: number, ry: number, f: Fill = 'soft', sw?
   f,
   sw,
 });
-const L = (x1: number, y1: number, x2: number, y2: number, sw?: number, dash = false): Prim => ({
+export const L = (x1: number, y1: number, x2: number, y2: number, sw?: number, dash = false): Prim => ({
   t: 'line',
   x1,
   y1,
@@ -68,8 +68,21 @@ const L = (x1: number, y1: number, x2: number, y2: number, sw?: number, dash = f
   sw,
   dash,
 });
-const P = (pts: number[], f: Fill = 'soft', closed = true, sw?: number): Prim => ({ t: 'poly', pts, f, closed, sw });
-const PL = (pts: number[], sw?: number, dash = false): Prim => ({ t: 'poly', pts, f: 'none', closed: false, sw, dash });
+export const P = (pts: number[], f: Fill = 'soft', closed = true, sw?: number): Prim => ({
+  t: 'poly',
+  pts,
+  f,
+  closed,
+  sw,
+});
+export const PL = (pts: number[], sw?: number, dash = false): Prim => ({
+  t: 'poly',
+  pts,
+  f: 'none',
+  closed: false,
+  sw,
+  dash,
+});
 
 // ------------------------------------------------------------------ aiuti geometrici
 /** pseudo-casuale deterministico in [0,1) */
@@ -89,7 +102,7 @@ function arc(cx: number, cy: number, rx: number, ry: number, a0: number, a1: num
 }
 
 /** curva di Bézier quadratica campionata */
-function qbez(x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, n = 10): number[] {
+export function qbez(x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, n = 10): number[] {
   const out: number[] = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n;
@@ -157,7 +170,7 @@ const cone = (cx: number, cy: number, r: number): Prim[] => [
   C(cx, cy, r * 0.3, 'strong', 0),
 ];
 /** cono schiacciato, per il fronte di un mobile visto dall'alto */
-const coneFlat = (cx: number, cy: number, rx: number, ry: number): Prim[] => [
+export const coneFlat = (cx: number, cy: number, rx: number, ry: number): Prim[] => [
   E(cx, cy, rx, ry, 'bg', TH),
   E(cx, cy, rx * 0.42, ry * 0.42, 'strong', 0),
 ];
@@ -179,9 +192,12 @@ const cymbalAt = (cx: number, cy: number, r: number): Prim[] => [
   C(cx, cy, r * 0.07, 'solid', 0),
 ];
 /** manopola */
-const knob = (cx: number, cy: number, r: number): Prim => C(cx, cy, r, 'bg', TH);
+export const knob = (cx: number, cy: number, r: number): Prim => C(cx, cy, r, 'bg', TH);
 /** connettore XLR / jack visto di fronte */
-const port = (cx: number, cy: number, r: number): Prim[] => [C(cx, cy, r, 'bg', TH), C(cx, cy, r * 0.38, 'solid', 0)];
+export const port = (cx: number, cy: number, r: number): Prim[] => [
+  C(cx, cy, r, 'bg', TH),
+  C(cx, cy, r * 0.38, 'solid', 0),
+];
 /** piedini di un treppiede */
 function tripod(cx: number, cy: number, r: number, rot = -Math.PI / 2, legs = 3): Prim[] {
   const out: Prim[] = [];
@@ -1964,8 +1980,8 @@ export const GLYPHS: Record<string, GlyphFn> = {
   },
 };
 
-/** nomi leggibili dei simboli, per il selettore negli elementi personalizzati */
-export const GLYPH_NAMES = Object.keys(GLYPHS);
+/** nomi leggibili dei simboli, per il selettore negli elementi personalizzati (cresce coi modelli) */
+export const GLYPH_NAMES: string[] = Object.keys(GLYPHS);
 
 export function glyphPrims(glyph: string, w: number, d: number): Prim[] {
   return (GLYPHS[glyph] ?? box)(w, d);

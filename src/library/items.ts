@@ -44,6 +44,7 @@ export type CategoryId =
   | 'backline'
   | 'furniture'
   | 'mics'
+  | 'wireless'
   | 'stands'
   | 'signal'
   | 'monitors'
@@ -73,6 +74,7 @@ export const CATEGORIES: CategoryId[] = [
   'backline',
   'furniture',
   'mics',
+  'wireless',
   'stands',
   'signal',
   'monitors',
@@ -138,6 +140,7 @@ function add(
     backline: 'backline',
     furniture: 'backline',
     mics: 'audio',
+    wireless: 'audio',
     stands: 'audio',
     signal: 'audio',
     monitors: 'audio',
@@ -1047,6 +1050,13 @@ const mics: [string, string, string, boolean, string?][] = [
   ['MKH416', 'Shotgun', 'Shotgun', true],
   ['PCC160', 'Boundary (PZM)', 'Boundary (PZM)', true],
   ['MX412', 'Collo d’oca', 'Gooseneck', true],
+  ['KSM8', 'Dinamico voce dualdyne', 'Dualdyne dynamic vocal', false],
+  ['SM86', 'Condensatore voce', 'Condenser vocal', true],
+  ['Beta56A', 'Dinamico tom/rullante', 'Dynamic tom/snare', false],
+  ['i5', 'Dinamico rullante/chitarra', 'Dynamic snare/guitar', false],
+  ['M80', 'Dinamico voce', 'Dynamic vocal', false],
+  ['MD431', 'Dinamico voce supercardioide', 'Dynamic vocal supercardioid', false],
+  ['e835', 'Dinamico voce', 'Dynamic vocal', false],
   ['ECM8000', 'Misura omni', 'Measurement omni', true],
 ];
 for (const [model, it, en, p48] of mics) {
@@ -1801,4 +1811,14 @@ export const LIBRARY_BY_ID: Map<string, LibraryItem> = new Map(items.map((i) => 
 
 export function getItem(id: string): LibraryItem | undefined {
   return LIBRARY_BY_ID.get(id);
+}
+
+/** aggiunge elementi al catalogo dopo l'avvio (modelli di marca caricati a richiesta) */
+export function extendLibrary(register: (addFn: typeof add) => void): void {
+  const from = items.length;
+  register(add);
+  for (const i of items.slice(from)) {
+    i.glyph = GLYPH_BY_ITEM.get(i.id) ?? i.glyph;
+    LIBRARY_BY_ID.set(i.id, i);
+  }
 }
