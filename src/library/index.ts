@@ -42,7 +42,10 @@ export function objectName(o: SceneObject, lang: Lang, project?: Project): strin
   if (o.label) return o.label;
   if (o.person?.name) return o.person.name;
   if (o.kind === 'text' || o.kind === 'callout') return o.text ?? '';
-  return itemName(resolveItem(o.type, project), lang);
+  const item = resolveItem(o.type, project);
+  // modelli di marca: in pianta basta marca e modello, il tipo è nel simbolo
+  if (item?.model && item.id.startsWith('m-')) return item.model;
+  return itemName(item, lang);
 }
 
 function norm(s: string): string {

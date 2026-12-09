@@ -215,6 +215,7 @@ export const it = {
   'cat.backline': 'Backline',
   'cat.furniture': 'Arredi',
   'cat.mics': 'Microfoni',
+  'cat.wireless': 'Radio e in-ear',
   'cat.stands': 'Aste e supporti',
   'cat.signal': 'Segnale e stagebox',
   'cat.monitors': 'Monitor',

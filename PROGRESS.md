@@ -6,7 +6,7 @@ Ultimo aggiornamento: 4 dicembre 2026.
 
 - [x] Setup: Vite + TypeScript + Preact, ESLint, Prettier, Vitest, Playwright, CI con test e deploy su GitHub Pages.
 - [x] Modello dati versionato con Zod, migrazioni, formato `.spstudio` (JSON gzip), JSON, XML.
-- [x] Libreria di 596 elementi in 25 categorie, con simboli vettoriali, dati per canali/potenza/peso, ricerca; elementi personalizzati con import/export.
+- [x] Libreria di 721 elementi in 26 categorie, di cui 118 modelli reali di marca (chitarre e bassi, ampli, radio e in-ear Shure/Sennheiser/altri, antenne, spie e fill), con simboli vettoriali, dati per canali/potenza/peso, ricerca; elementi personalizzati con import/export.
 - [x] Editor 2D: pianta, viste frontale e laterale, griglia, aggancio, guide, selezione multipla e rettangolare, gruppi, blocco, livelli, ridimensiona/ruota, quote automatiche, misura con ritardo, testi, frecce, quote, richiami, cavi, legenda, menu contestuale, copia/incolla, annulla/ripeti.
 - [x] Palco parametrico: rettangolare, a L, modulare, semicircolare, con passerella; quinte, fondale, proscenio, buca, scale, rampa.
 - [x] Vista 3D dagli stessi dati: punti di vista, visuale musicista, prospettica/ortografica, FOV, ombre, fasci, etichette, viste salvate, PNG, GLB, schermo intero.
@@ -29,7 +29,7 @@ Ultimo aggiornamento: 4 dicembre 2026.
 
 ## Misure
 
-- Primo caricamento: 148,4 kB gzip in tutto (JS 119,0 + dizionario della lingua 11,4 + fflate 6,6 + runtime 0,8 + CSS 10,6); Three.js, PDF, l'altra lingua e le pagine secondarie caricati a richiesta. Prima dei nuovi simboli: 147,7 kB.
+- Primo caricamento: ~156 kB gzip in tutto (JS 126,6 + dizionario della lingua 11,4 + fflate 6,6 + runtime 0,8 + CSS 10,6); Three.js, PDF, l'altra lingua e le pagine secondarie caricati a richiesta. Prima dei nuovi simboli: 147,7 kB; prima dei modelli di marca: 148,4 kB.
 - 254 oggetti in scena: ~22 ms per fotogramma durante il trascinamento in Chromium headless senza GPU.
 
 ## Limiti noti
