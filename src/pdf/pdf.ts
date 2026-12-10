@@ -13,7 +13,10 @@ import type { PdfOptions } from '../ui/exportActions';
 const ACCENT: [number, number, number] = [217, 119, 6];
 const INK: [number, number, number] = [17, 24, 39];
 const MUTED: [number, number, number] = [107, 114, 128];
-const LINE: [number, number, number] = [220, 223, 228];
+const LINE: [number, number, number] = [229, 231, 235];
+const RULE: [number, number, number] = [156, 163, 175];
+const HEAD: [number, number, number] = [244, 245, 247];
+const ZEBRA: [number, number, number] = [250, 250, 251];
 
 /** i font standard PDF coprono WinAnsi: sostituisce i simboli non disponibili */
 export function pdfText(s: unknown): string {
@@ -60,8 +63,9 @@ function pageTitle(c: Ctx, text: string) {
   c.y += 7;
 }
 
-function subTitle(c: Ctx, text: string) {
-  ensure(c, 14);
+/** sottotitolo di sezione: resta sulla pagina del contenuto che introduce (niente titoli orfani) */
+function subTitle(c: Ctx, text: string, keep = 30) {
+  ensure(c, keep);
   c.doc.setFont('helvetica', 'bold');
   c.doc.setFontSize(10);
   c.doc.setTextColor(...MUTED);
@@ -105,64 +109,105 @@ function keyValues(c: Ctx, rows: [string, string][], colW = 45) {
 }
 
 /** tabella con intestazione ripetuta, a capo nelle celle e salti pagina */
-export function drawTable(c: Ctx, tb: Pick<Table, 'headers' | 'rows'>, fontSize = 7.6) {
+export function drawTable(
+  c: Ctx,
+  tb0: Pick<Table, 'headers' | 'rows'>,
+  fontSize = 7.6,
+  opts: { dropEmpty?: boolean } = {},
+) {
   const { doc } = c;
   const avail = c.W - 2 * c.M;
+  // colonne vuote in tutte le righe (es. gain, insert, colore mai compilati): solo rumore su carta
+  const keep = tb0.headers.map((_, i) => !opts.dropEmpty || tb0.rows.some((r) => fmtCell(r[i]).trim() !== ''));
+  const tb = {
+    headers: tb0.headers.filter((_, i) => keep[i]),
+    rows: tb0.rows.map((r) => r.filter((_, i) => keep[i])),
+  };
   const cols = tb.headers.length;
   if (!cols) return;
   doc.setFontSize(fontSize);
   doc.setFont('helvetica', 'normal');
-  // larghezze proporzionali al contenuto (con limiti)
-  const want = tb.headers.map((h, i) => {
-    let m = doc.getTextWidth(pdfText(h)) + 3;
-    for (const r of tb.rows.slice(0, 200)) m = Math.max(m, Math.min(60, doc.getTextWidth(pdfText(fmtCell(r[i]))) + 3));
+  const pad = 1.4;
+  // larghezze proporzionali al contenuto (con limiti); l'intestazione va a capo solo fra parole
+  const minW = tb.headers.map((h) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(fontSize - 0.6);
+    const m =
+      Math.max(
+        ...pdfText(h)
+          .split(/\s+/)
+          .map((w) => doc.getTextWidth(w)),
+      ) +
+      2 * pad;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(fontSize);
+    return m;
+  });
+  const want = tb.headers.map((_h, i) => {
+    let m = minW[i];
+    for (const r of tb.rows.slice(0, 200))
+      m = Math.max(m, Math.min(62, doc.getTextWidth(pdfText(fmtCell(r[i]))) + 2 * pad));
     return Math.max(7, m);
   });
   const sum = want.reduce((a, b) => a + b, 0);
-  const widths = sum > avail ? want.map((w) => (w / sum) * avail) : want.map((w) => w + (avail - sum) / cols);
-  const lh = fontSize * 0.42;
+  let widths: number[];
+  if (sum > avail) {
+    // restringe solo le colonne oltre il minimo dell'intestazione
+    const floor = want.map((w, i) => Math.min(w, Math.max(minW[i], 7)));
+    const fsum = floor.reduce((a, b) => a + b, 0);
+    const extra = want.map((w, i) => w - floor[i]);
+    const esum = extra.reduce((a, b) => a + b, 0) || 1;
+    const k = Math.max(0, (avail - fsum) / esum);
+    widths = fsum >= avail ? want.map((w) => (w / sum) * avail) : floor.map((f, i) => f + extra[i] * k);
+  } else widths = want.map((w) => w + (avail - sum) / cols);
+  const lh = fontSize * 0.43;
   const header = () => {
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(fontSize - 0.4);
-    const lines = tb.headers.map((h, i) => doc.splitTextToSize(pdfText(h), widths[i] - 2) as string[]);
-    const hh = Math.max(...lines.map((l) => l.length)) * lh + 2.6;
-    doc.setFillColor(243, 244, 246);
+    doc.setFontSize(fontSize - 0.6);
+    const lines = tb.headers.map((h, i) => doc.splitTextToSize(pdfText(h), widths[i] - 2 * pad) as string[]);
+    const hh = Math.max(...lines.map((l) => l.length)) * lh + 3;
+    doc.setFillColor(...HEAD);
     doc.rect(c.M, c.y, avail, hh, 'F');
     doc.setTextColor(...MUTED);
     let x = c.M;
     lines.forEach((l, i) => {
-      l.forEach((s, j) => doc.text(s, x + 1, c.y + 2.6 + lh * 0.8 + j * lh));
+      l.forEach((s, j) => doc.text(s, x + pad, c.y + 1.6 + lh * 0.8 + j * lh));
       x += widths[i];
     });
+    doc.setDrawColor(...RULE);
+    doc.setLineWidth(0.3);
+    doc.line(c.M, c.y + hh, c.M + avail, c.y + hh);
     c.y += hh;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(fontSize);
   };
-  ensure(c, 16);
+  ensure(c, 18);
   header();
   tb.rows.forEach((r, ri) => {
-    const lines = r.map((v, i) => doc.splitTextToSize(pdfText(fmtCell(v)), Math.max(2, widths[i] - 2)) as string[]);
-    const rh = Math.max(1, ...lines.map((l) => l.length)) * lh + 2;
+    const lines = r.map(
+      (v, i) => doc.splitTextToSize(pdfText(fmtCell(v)), Math.max(2, widths[i] - 2 * pad)) as string[],
+    );
+    const rh = Math.max(1, ...lines.map((l) => l.length)) * lh + 2.2;
     if (c.y + rh > c.H - c.M - 8) {
       newPage(c, c.section);
       header();
     }
     if (ri % 2) {
-      doc.setFillColor(250, 250, 251);
+      doc.setFillColor(...ZEBRA);
       doc.rect(c.M, c.y, avail, rh, 'F');
     }
     doc.setTextColor(...INK);
     let x = c.M;
     lines.forEach((l, i) => {
-      l.forEach((s, j) => doc.text(s, x + 1, c.y + 1.2 + lh * 0.8 + j * lh));
+      l.forEach((s, j) => doc.text(s, x + pad, c.y + 1.3 + lh * 0.8 + j * lh));
       x += widths[i];
     });
     doc.setDrawColor(...LINE);
-    doc.setLineWidth(0.15);
+    doc.setLineWidth(0.12);
     doc.line(c.M, c.y + rh, c.M + avail, c.y + rh);
     c.y += rh;
   });
-  c.y += 4;
+  c.y += 5;
 }
 
 function fmtCell(v: unknown): string {
@@ -171,26 +216,108 @@ function fmtCell(v: unknown): string {
   return String(v);
 }
 
-async function drawSvg(c: Ctx, svg: string, w: number, h: number, maxH?: number) {
-  const availW = c.W - 2 * c.M;
-  const availH = maxH ?? c.H - c.y - c.M - 8;
-  const k = Math.min(availW / w, availH / h);
+/**
+ * Prepara un SVG della pianta per svg2pdf: i font standard del PDF (Helvetica) al posto di
+ * Inter/JetBrains Mono (altrimenti svg2pdf ripiega sul Times), pesi 500/600/700 → normale o
+ * grassetto, caratteri fuori da WinAnsi sostituiti, e l'alone dei testi (`paint-order:
+ * stroke`, che svg2pdf ignora disegnando il bordo sopra le lettere) reso con una copia
+ * del testo dietro l'originale.
+ */
+export function prepareSvgForPdf(root: Element) {
+  const texts = Array.from(root.querySelectorAll('text, tspan'));
+  const groups = Array.from(root.querySelectorAll('[font-family], [font-weight]'));
+  for (const el of groups) {
+    if (el.hasAttribute('font-family')) el.setAttribute('font-family', 'helvetica');
+    const w = el.getAttribute('font-weight');
+    if (w) el.setAttribute('font-weight', w === 'bold' || parseInt(w, 10) >= 600 ? 'bold' : 'normal');
+  }
+  for (const el of texts) {
+    if (el.tagName.toLowerCase() === 'text' && !el.querySelector('tspan')) el.textContent = pdfText(el.textContent);
+    if (el.tagName.toLowerCase() === 'tspan') el.textContent = pdfText(el.textContent);
+  }
+  for (const el of texts) {
+    if (el.getAttribute('paint-order') !== 'stroke') continue;
+    const halo = el.getAttribute('stroke');
+    el.removeAttribute('paint-order');
+    if (!halo || halo === 'none' || /^#0000$|^transparent$/i.test(halo)) {
+      el.removeAttribute('stroke');
+      continue;
+    }
+    const back = el.cloneNode(true) as Element;
+    back.setAttribute('fill', halo);
+    back.setAttribute('stroke-linejoin', 'round');
+    el.parentNode?.insertBefore(back, el);
+    el.removeAttribute('stroke');
+    el.removeAttribute('stroke-width');
+  }
+}
+
+/** disegna un SVG nel riquadro (x, y, w, h) mantenendo le proporzioni; restituisce dove è finito */
+async function drawSvgAt(
+  c: Ctx,
+  svg: string,
+  w: number,
+  h: number,
+  box: { x: number; y: number; w: number; h: number },
+) {
+  const k = Math.min(box.w / w, box.h / h);
   const dw = w * k;
   const dh = h * k;
+  const x = box.x + (box.w - dw) / 2;
   const el = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement as unknown as SVGSVGElement;
+  prepareSvgForPdf(el);
   const holder = document.createElement('div');
   holder.style.cssText = 'position:fixed;left:-99999px;top:0;width:1px;height:1px;overflow:hidden';
   holder.appendChild(el);
   document.body.appendChild(holder);
   try {
-    await svg2pdf(el, c.doc, { x: c.M + (availW - dw) / 2, y: c.y, width: dw, height: dh });
+    await svg2pdf(el, c.doc, { x, y: box.y, width: dw, height: dh });
   } finally {
     holder.remove();
   }
   c.doc.setDrawColor(...LINE);
-  c.doc.setLineWidth(0.2);
-  c.doc.rect(c.M + (availW - dw) / 2, c.y, dw, dh);
-  c.y += dh + 4;
+  c.doc.setLineWidth(0.25);
+  c.doc.roundedRect(x, box.y, dw, dh, 1.2, 1.2);
+  return { x, y: box.y, w: dw, h: dh, k };
+}
+
+/** didascalia piccola sotto un disegno (scala, inquadratura) */
+function caption(c: Ctx, text: string, x: number, y: number, align: 'left' | 'right' | 'center' = 'left') {
+  c.doc.setFont('helvetica', 'normal');
+  c.doc.setFontSize(7.5);
+  c.doc.setTextColor(...MUTED);
+  c.doc.text(pdfText(text), x, y, { align });
+}
+
+const PX_PER_M = 40;
+
+/** barra di scala (0-1-2-5 m) con il rapporto e il formato del foglio */
+function scaleBar(c: Ctx, x: number, y: number, mmPerM: number, n: number, format: string) {
+  const { doc } = c;
+  const steps = mmPerM * 5 > 60 ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 5, 10];
+  const end = steps[steps.length - 1];
+  doc.setLineWidth(0.2);
+  doc.setDrawColor(...INK);
+  for (let i = 0; i < steps.length - 1; i++) {
+    const a = x + steps[i] * mmPerM;
+    const b = x + steps[i + 1] * mmPerM;
+    if (i % 2 === 0) {
+      doc.setFillColor(...INK);
+      doc.rect(a, y - 1.2, b - a, 1.2, 'FD');
+    } else doc.rect(a, y - 1.2, b - a, 1.2, 'S');
+  }
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6.5);
+  doc.setTextColor(...MUTED);
+  for (const st of steps) doc.text(st === end ? `${st} m` : String(st), x + st * mmPerM, y + 2.6, { align: 'center' });
+  caption(c, `${t('pdf.scale')} 1:${n} (${format})`, x + end * mmPerM + 6, y);
+}
+
+/** scala di stampa arrotondata a valori comuni (1:20, 1:25, 1:50, 1:75, 1:100…) */
+export function printScale(mmPerM: number): number {
+  const raw = 1000 / mmPerM;
+  const nice = [10, 20, 25, 30, 40, 50, 60, 75, 80, 100, 125, 150, 200, 250, 300, 400, 500];
+  return nice.find((n) => n >= raw * 0.995) ?? Math.ceil(raw / 100) * 100;
 }
 
 function imageFormat(dataUrl: string): string {
@@ -198,12 +325,50 @@ function imageFormat(dataUrl: string): string {
   return m ? (m[1].toLowerCase().startsWith('jp') ? 'JPEG' : m[1].toUpperCase()) : 'PNG';
 }
 
+/** orari della giornata in celle affiancate: etichetta piccola sopra, ora grande sotto */
+function scheduleRow(c: Ctx, items: [string, string][]) {
+  const list = items.filter(([, v]) => v);
+  if (!list.length) return;
+  const { doc } = c;
+  const avail = c.W - 2 * c.M;
+  const perRow = Math.min(list.length, c.W > c.H ? 7 : 4);
+  const cw = avail / perRow;
+  const ch = 15;
+  for (let i = 0; i < list.length; i += perRow) {
+    ensure(c, ch + 2);
+    const row = list.slice(i, i + perRow);
+    doc.setFillColor(...HEAD);
+    doc.roundedRect(c.M, c.y, avail, ch, 1.5, 1.5, 'F');
+    row.forEach(([k, v], j) => {
+      const x = c.M + j * cw + 4;
+      if (j) {
+        doc.setDrawColor(...LINE);
+        doc.setLineWidth(0.25);
+        doc.line(c.M + j * cw, c.y + 3, c.M + j * cw, c.y + ch - 3);
+      }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.8);
+      doc.setTextColor(...MUTED);
+      doc.text(pdfText(k.toUpperCase()), x, c.y + 5.2, { maxWidth: cw - 6 });
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.setTextColor(...INK);
+      const val = doc.splitTextToSize(pdfText(v), cw - 6) as string[];
+      doc.text(val[0] ?? '', x, c.y + 11.3);
+    });
+    c.y += ch + 3;
+  }
+  c.y += 3;
+}
+
 function cover(c: Ctx) {
   const { doc, project: p } = c;
   const m = p.meta;
   doc.setFillColor(...ACCENT);
-  doc.rect(0, 0, c.W, 4, 'F');
-  let y = c.M + 18;
+  doc.rect(0, 0, c.W, 2.5, 'F');
+  // un'eventuale pagina di continuazione porta il titolo del progetto, non "Copertina"
+  c.section = m.title || t('pdf.techSheet');
+  let y = c.M + 14;
   if (m.logo) {
     try {
       const props = doc.getImageProperties(m.logo);
@@ -240,14 +405,13 @@ function cover(c: Ctx) {
     y += 10;
   }
   c.y = y + 4;
-  const sc = m.schedule;
-  keyValues(c, [
-    [t('meta.getIn'), sc.getIn],
-    [t('meta.soundcheck'), sc.soundcheck],
-    [t('meta.doors'), sc.doors],
-    [t('meta.show'), sc.show],
-    [t('meta.curfew'), sc.curfew],
-    [t('meta.getOut'), sc.getOut],
+  scheduleRow(c, [
+    [t('meta.getIn'), m.schedule.getIn],
+    [t('meta.soundcheck'), m.schedule.soundcheck],
+    [t('meta.doors'), m.schedule.doors],
+    [t('meta.show'), m.schedule.show],
+    [t('meta.curfew'), m.schedule.curfew],
+    [t('meta.getOut'), m.schedule.getOut],
     [t('meta.docVersion'), m.docVersion],
   ]);
   if (m.contacts.length) {
@@ -345,7 +509,6 @@ export async function buildPdf(
   };
   if (S.cover) {
     first = false;
-    c.section = t('pdf.cover');
     cover(c);
   }
   const scenes = o.allScenes
@@ -354,65 +517,123 @@ export async function buildPdf(
   const multi = scenes.length > 1;
   for (const scene of scenes) {
     const sfx = multi ? ` · ${scene.name}` : '';
+    const draw = { theme: 'light' as const, lang, layers: o.layers, scale: PX_PER_M, hierarchy: o.hierarchy ?? true };
+    const elev = { ...draw, viewTitle: false };
     if (S.plan) {
       start(t('pdf.plan') + sfx);
-      const r = renderPlanSvg(project, scene, {
-        theme: 'light',
-        lang,
-        layers: o.layers,
-        scale: 40,
-        hierarchy: o.hierarchy ?? true,
-      });
-      await drawSvg(c, r.svg, r.width, r.height);
+      const r = renderPlanSvg(project, scene, draw);
+      // scala di stampa esatta e "tonda" (1:50, 1:75, 1:100…), misurabile col righello
+      const availW = c.W - 2 * c.M;
+      const availH = c.H - c.y - c.M - 14;
+      const wM = r.width / PX_PER_M;
+      const hM = r.height / PX_PER_M;
+      const fit = Math.min(availW / wM, availH / hM);
+      const n = printScale(fit);
+      const k = 1000 / n;
+      const box = { x: c.M, y: c.y, w: wM * k, h: hM * k };
+      box.x = c.M + (availW - box.w) / 2;
+      const d = await drawSvgAt(c, r.svg, r.width, r.height, box);
+      scaleBar(c, d.x, d.y + d.h + 5, k, n, o.format.toUpperCase());
+      c.y = d.y + d.h + 10;
     }
     if (S.elevations) {
       start(t('pdf.elevations') + sfx);
-      const half = (c.H - c.y - c.M - 18) / 2;
-      const f = renderElevationSvg(project, scene, 'front', {
-        theme: 'light',
-        lang,
-        layers: o.layers,
-        scale: 40,
-        hierarchy: o.hierarchy ?? true,
-      });
-      subTitle(c, t('view.front'));
-      await drawSvg(c, f.svg, f.width, f.height, half);
-      const sd = renderElevationSvg(project, scene, 'side', {
-        theme: 'light',
-        lang,
-        layers: o.layers,
-        scale: 40,
-        hierarchy: o.hierarchy ?? true,
-      });
-      subTitle(c, t('view.side'));
-      await drawSvg(c, sd.svg, sd.width, sd.height, half);
+      const f = renderElevationSvg(project, scene, 'front', elev);
+      const sd = renderElevationSvg(project, scene, 'side', elev);
+      const availW = c.W - 2 * c.M;
+      const top = c.y + 6;
+      const availH = c.H - top - c.M - 14;
+      // stessa scala per le due viste; in orizzontale affiancate, in verticale una sotto l'altra
+      const fW = f.width / PX_PER_M;
+      const fH = f.height / PX_PER_M;
+      const sW = sd.width / PX_PER_M;
+      const sH = sd.height / PX_PER_M;
+      const gap = 8;
+      // affiancate o una sotto l'altra: vince la disposizione che stampa più grande
+      const fitSide = Math.min((availW - gap) / (fW + sW), availH / Math.max(fH, sH));
+      const fitStack = Math.min(availW / Math.max(fW, sW), (availH - gap - 8) / (fH + sH));
+      const side = fitSide >= fitStack;
+      const fit = side ? fitSide : fitStack;
+      const n = printScale(fit);
+      const k = 1000 / n;
+      const label = (txt: string, x: number, y: number) => {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(...MUTED);
+        doc.text(pdfText(txt.toUpperCase()), x, y);
+      };
+      if (side) {
+        const total = (fW + sW) * k + gap;
+        const x0 = c.M + (availW - total) / 2;
+        label(t('pdf.viewFront'), x0, top - 2);
+        const a = await drawSvgAt(c, f.svg, f.width, f.height, { x: x0, y: top, w: fW * k, h: fH * k });
+        const sx = x0 + fW * k + gap;
+        label(t('pdf.viewSide'), sx, top - 2);
+        const b = await drawSvgAt(c, sd.svg, sd.width, sd.height, { x: sx, y: top, w: sW * k, h: sH * k });
+        scaleBar(c, a.x, Math.max(a.y + a.h, b.y + b.h) + 5, k, n, o.format.toUpperCase());
+        c.y = Math.max(a.y + a.h, b.y + b.h) + 10;
+      } else {
+        const x0 = c.M + (availW - Math.max(fW, sW) * k) / 2;
+        label(t('pdf.viewFront'), x0, top - 2);
+        const a = await drawSvgAt(c, f.svg, f.width, f.height, { x: x0, y: top, w: fW * k, h: fH * k });
+        label(t('pdf.viewSide'), x0, a.y + a.h + 7);
+        const b = await drawSvgAt(c, sd.svg, sd.width, sd.height, { x: x0, y: a.y + a.h + 9, w: sW * k, h: sH * k });
+        scaleBar(c, b.x, b.y + b.h + 5, k, n, o.format.toUpperCase());
+        c.y = b.y + b.h + 10;
+      }
     }
     const sh = shots[scene.id] ?? [];
     if (S.view3d && sh.length) {
       start(t('pdf.view3d') + sfx);
       const availW = c.W - 2 * c.M;
-      const each = (c.H - c.y - c.M - 10 - 4 * (sh.length - 1)) / sh.length;
-      for (const url of sh) {
-        const k = Math.min(availW / 16, each / 9);
-        const w = 16 * k;
-        const h = 9 * k;
-        doc.addImage(url, 'PNG', c.M + (availW - w) / 2, c.y, w, h, undefined, 'FAST');
-        c.y += h + 4;
+      const names = [t('pdf.shotFoh'), t('pdf.shotTop')];
+      const side = c.W > c.H && sh.length > 1;
+      const gap = 6;
+      const capH = 6;
+      if (side) {
+        // due inquadrature affiancate, grandi quanto possibile
+        const availH = c.H - c.y - c.M - 10 - capH;
+        const w = Math.min((availW - gap * (sh.length - 1)) / sh.length, (availH * 16) / 9);
+        const h = (w * 9) / 16;
+        const x0 = c.M + (availW - (w * sh.length + gap * (sh.length - 1))) / 2;
+        sh.forEach((url, i) => {
+          const x = x0 + i * (w + gap);
+          doc.addImage(url, 'PNG', x, c.y, w, h, undefined, 'FAST');
+          doc.setDrawColor(...LINE);
+          doc.setLineWidth(0.25);
+          doc.roundedRect(x, c.y, w, h, 1.2, 1.2);
+          caption(c, names[i] ?? '', x, c.y + h + 4.5);
+        });
+        c.y += h + capH + 4;
+      } else {
+        const each = (c.H - c.y - c.M - 10 - (gap + capH) * sh.length) / sh.length;
+        sh.forEach((url, i) => {
+          const kk = Math.min(availW / 16, each / 9);
+          const w = 16 * kk;
+          const h = 9 * kk;
+          const x = c.M + (availW - w) / 2;
+          doc.addImage(url, 'PNG', x, c.y, w, h, undefined, 'FAST');
+          doc.setDrawColor(...LINE);
+          doc.setLineWidth(0.25);
+          doc.roundedRect(x, c.y, w, h, 1.2, 1.2);
+          caption(c, names[i] ?? '', x, c.y + h + 4.5);
+          c.y += h + capH + gap;
+        });
       }
     }
     if (S.inputs && scene.channels.length) {
       start(t('tbl.inputs') + sfx);
-      drawTable(c, inputTable(project, scene, false));
+      drawTable(c, inputTable(project, scene, false), 7.6, { dropEmpty: true });
     }
     if (S.outputs && scene.outputs.length) {
       start(t('tbl.outputs') + sfx);
-      drawTable(c, outputTable(scene, lang, project));
+      drawTable(c, outputTable(scene, lang, project), 7.6, { dropEmpty: true });
     }
     if (S.monitors) {
       const mt = monitorTable(scene, lang, project);
       if (mt.rows.length) {
         start(t('tab.monitor') + sfx);
-        drawTable(c, mt, 7.8);
+        drawTable(c, mt, 7.8, { dropEmpty: true });
       }
     }
     if (S.patch && (scene.channels.length || scene.outputs.length)) {
@@ -426,7 +647,7 @@ export async function buildPdf(
           },
           8,
         );
-      drawTable(c, patchTable(scene));
+      drawTable(c, patchTable(scene), 7.6, { dropEmpty: true });
     }
     if (S.bom) {
       const tb = bomTable(project, scene, lang);
@@ -546,9 +767,15 @@ export async function buildPdf(
   const stamp = new Date().toISOString().slice(0, 10);
   for (let i = 1; i <= n; i++) {
     doc.setPage(i);
-    doc.setDrawColor(...ACCENT);
-    doc.setLineWidth(0.6);
-    if (i > 1 || !S.cover) doc.line(c.M, c.M + 2, c.W - c.M, c.M + 2);
+    if (i > 1 || !S.cover) {
+      // filo neutro con un breve tratto d'accento: l'ambra resta un segno, non una cornice
+      doc.setDrawColor(...LINE);
+      doc.setLineWidth(0.25);
+      doc.line(c.M, c.M + 2, c.W - c.M, c.M + 2);
+      doc.setDrawColor(...ACCENT);
+      doc.setLineWidth(0.8);
+      doc.line(c.M, c.M + 2, c.M + 14, c.M + 2);
+    }
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(...MUTED);

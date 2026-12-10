@@ -1,6 +1,6 @@
 # Stato del progetto
 
-Ultimo aggiornamento: 9 dicembre 2026.
+Ultimo aggiornamento: 10 dicembre 2026.
 
 ## Completato
 
@@ -17,6 +17,7 @@ Ultimo aggiornamento: 9 dicembre 2026.
 - [x] Progetto: dati evento, orari, contatti, revisioni, logo, più scene.
 - [x] Rider, corrente per fase, pesi, distinta materiali, cavi stimati, checklist.
 - [x] Calcolatori audio ed elettrici.
+- [x] PDF rifinito: caratteri Helvetica al posto del Times, pianta e viste in scala tonda con barra di scala, viste frontale e laterale senza tagli con etichette impaginate, tabelle senza colonne vuote, copertina con orari; quote del palco mai sopra le scritte dei lati (decisioni 72-75).
 - [x] Export: PDF A4/A3 multipagina, stampa, PNG, SVG, DXF, PNG 3D, GLB, CSV, XLSX, JSON, XML, `.spstudio`, viewer HTML, pacchetto ZIP, link in sola lettura.
 - [x] App installabile (manifest e icone) e utilizzabile offline dopo la prima visita, 3D e PDF compresi; avviso quando è disponibile una nuova versione.
 - [x] Salvataggio automatico, più progetti, cronologia versioni, apertura con trascinamento, ripristino dell'ultimo progetto.

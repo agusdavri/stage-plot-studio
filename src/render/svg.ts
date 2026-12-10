@@ -198,6 +198,8 @@ export interface PlanOptions {
   stageOnly?: boolean;
   audienceLabel?: string;
   frontLabel?: string;
+  /** titolo dentro le viste frontale e laterale (il PDF lo mette fuori dal disegno) */
+  viewTitle?: boolean;
 }
 
 export const DEFAULT_PLAN_OPTIONS: PlanOptions = {
@@ -267,7 +269,9 @@ export function dimensionSvg(
   const mx = (ax + bx) / 2;
   const my = (ay + by) / 2;
   let deg = (a * 180) / Math.PI;
-  if (deg > 90 || deg < -90) deg += 180;
+  // testo sempre leggibile: le quote verticali si leggono dal basso (come le scritte dei lati)
+  if (deg > 89.99 || deg < -90.01) deg += 180;
+  if (deg > 180) deg -= 360;
   return (
     `<g stroke="${color}" stroke-width="0.015" fill="none">` +
     (offset
@@ -344,22 +348,96 @@ export function stageSvg(
   if (s.ramp)
     out += `<rect x="${f2(hw + s.wings)}" y="${f2(0.3)}" width="${f2(Math.max(1, s.height * 4))}" height="1.4" fill="${hexWithAlpha(pal.muted, 0.08)}" stroke="${pal.muted}" stroke-width="0.015"/><text x="${f2(hw + s.wings + Math.max(1, s.height * 4) / 2)}" y="1" font-size="0.2" text-anchor="middle" fill="${pal.muted}" font-family="Inter, Helvetica, Arial, sans-serif">${opts.lang === 'en' ? 'RAMP' : 'RAMPA'}</text>`;
   // etichette fronte/pubblico
-  const frontY = Math.max(...outline.map((p) => p.y)) + s.pit;
   const audience = opts.audienceLabel ?? (opts.lang === 'en' ? 'AUDIENCE' : 'PUBBLICO');
-  out += `<g fill="${pal.muted}" font-family="Inter, Helvetica, Arial, sans-serif" font-size="0.28" font-weight="600" letter-spacing="0.08">`;
-  out += `<text x="0" y="${f2(frontY + 0.75)}" text-anchor="middle">▼ ${esc(audience)} ▼</text>`;
-  out += `<text x="0" y="-0.25" text-anchor="middle" font-size="0.2">${opts.lang === 'en' ? 'UPSTAGE' : 'FONDO PALCO'}</text>`;
-  out += `<text x="${f2(-hw - s.wings - 0.2)}" y="${f2(s.depth / 2)}" text-anchor="middle" font-size="0.2" transform="rotate(-90 ${f2(-hw - s.wings - 0.2)} ${f2(s.depth / 2)})">${opts.lang === 'en' ? 'STAGE RIGHT' : 'LATO DESTRO (SR)'}</text>`;
-  out += `<text x="${f2(hw + s.wings + 0.2)}" y="${f2(s.depth / 2)}" text-anchor="middle" font-size="0.2" transform="rotate(90 ${f2(hw + s.wings + 0.2)} ${f2(s.depth / 2)})">${opts.lang === 'en' ? 'STAGE LEFT' : 'LATO SINISTRO (SL)'}</text>`;
+  const ann = stageAnnotations(scene, opts.lang);
+  out += `<g fill="${pal.muted}" font-family="${SANS}" font-size="0.28" font-weight="600" letter-spacing="${STAGE_TRACKING}">`;
+  const au = ann.audience;
+  out += `<text x="0" y="${f2(au.y)}" text-anchor="middle">${esc(audience)}</text>`;
+  // frecce disegnate (il carattere ▼ manca nei font standard del PDF)
+  const tri = (cx: number) =>
+    `<polygon points="${f2(cx - 0.1)},${f2(au.y - 0.19)} ${f2(cx + 0.1)},${f2(au.y - 0.19)} ${f2(cx)},${f2(au.y - 0.02)}"/>`;
+  const aw = spacedWidth(audience, 0.28);
+  out += tri(-aw / 2 - 0.25) + tri(aw / 2 + 0.25);
+  out += `<text x="0" y="${f2(ann.upstage.y)}" text-anchor="middle" font-size="0.2">${esc(ann.upstage.text)}</text>`;
+  out += `<text x="${f2(ann.sr.x)}" y="${f2(ann.sr.y)}" text-anchor="middle" font-size="0.2" transform="rotate(-90 ${f2(ann.sr.x)} ${f2(ann.sr.y)})">${esc(ann.sr.text)}</text>`;
+  out += `<text x="${f2(ann.sl.x)}" y="${f2(ann.sl.y)}" text-anchor="middle" font-size="0.2" transform="rotate(90 ${f2(ann.sl.x)} ${f2(ann.sl.y)})">${esc(ann.sl.text)}</text>`;
   out += `</g>`;
   if (opts.dimensions) {
-    out += dimensionSvg(-hw, 0, hw, 0, fmtM(s.width), pal.ink, -0.6);
-    out += dimensionSvg(-hw, 0, -hw, s.depth, fmtM(s.depth), pal.ink, 0.6 + s.wings);
+    out += dimensionSvg(-hw, 0, hw, 0, fmtM(s.width), pal.ink, -ann.dimW.offset);
+    out += dimensionSvg(-hw, 0, -hw, s.depth, fmtM(s.depth), pal.ink, ann.dimD.offset);
     if (s.height > 0)
-      out += `<text x="${f2(hw - 0.15)}" y="${f2(s.depth - 0.2)}" font-size="0.2" text-anchor="end" fill="${pal.muted}" font-family="JetBrains Mono, Menlo, monospace">h ${fmtM(s.height)}</text>`;
+      out += `<text x="${f2(hw - 0.15)}" y="${f2(s.depth - 0.2)}" font-size="0.2" text-anchor="end" fill="${pal.muted}" font-family="${MONO}">h ${fmtM(s.height)}</text>`;
   }
   void project;
   return out;
+}
+
+/**
+ * Posizione dei testi fissi attorno al palco: scritte dei lati, fondo palco, pubblico e
+ * quote di larghezza e profondità. Unica fonte per il disegno (`stageSvg`) e per gli
+ * ostacoli delle etichette (`planFixedObstacles`): dall'esterno del palco verso fuori
+ * vengono quinta, scritta del lato, linea di quota e numero della quota, così quota e
+ * scritte non si sovrappongono mai (anche con quinte larghe o palchi poco profondi).
+ */
+/** spaziatura delle lettere dei testi fissi del palco (m) */
+const STAGE_TRACKING = 0.08;
+/** larghezza di un testo fisso del palco, compresa la spaziatura delle lettere */
+const spacedWidth = (text: string, size: number) => textWidth(text, size) * 1.08 + text.length * STAGE_TRACKING;
+
+export function stageAnnotations(scene: Scene, lang: Lang) {
+  const s = scene.stage;
+  const hw = s.width / 2;
+  const en = lang === 'en';
+  const frontY = Math.max(...stageOutline(scene).map((p) => p.y)) + s.pit;
+  const SIDE_FS = 0.2;
+  const DIM_FS = 0.22;
+  const edgeL = -hw - s.wings;
+  const edgeR = hw + s.wings;
+  // scritta del lato: dal bordo +0,2 a +0,36 (altezza delle maiuscole ~0,72 em)
+  const sideGap = 0.2;
+  const sideBase = sideGap + SIDE_FS * 0.72;
+  // quota: linea oltre la scritta, numero ancora più fuori
+  const dimLine = sideBase + 0.3;
+  const dimText = dimLine + DIM_FS * 0.6;
+  const srText = en ? 'STAGE RIGHT' : 'LATO DESTRO (SR)';
+  const slText = en ? 'STAGE LEFT' : 'LATO SINISTRO (SL)';
+  const upText = en ? 'UPSTAGE' : 'FONDO PALCO';
+  const audText = en ? 'AUDIENCE' : 'PUBBLICO';
+  const sideLen = spacedWidth(srText, SIDE_FS);
+  const slLen = spacedWidth(slText, SIDE_FS);
+  const upW = spacedWidth(upText, SIDE_FS);
+  const audW = spacedWidth(audText, 0.28);
+  const depthLabel = textWidth(fmtM(s.depth), DIM_FS, 'mono') * 1.1;
+  const widthLabel = textWidth(fmtM(s.width), DIM_FS, 'mono') * 1.1;
+  const upY = -0.25;
+  const audY = frontY + 0.75;
+  const r = (minX: number, minY: number, maxX: number, maxY: number): Rect => ({ minX, minY, maxX, maxY });
+  // larghezza: sopra il palco, oltre la scritta "fondo palco"
+  const dimWOffset = Math.max(0.6, -upY + SIDE_FS + 0.15);
+  const cy = s.depth / 2;
+  return {
+    sr: { x: edgeL - sideGap, y: cy, text: srText },
+    sl: { x: edgeR + sideGap, y: cy, text: slText },
+    upstage: { y: upY, text: upText },
+    audience: { y: audY, text: audText },
+    dimD: { offset: s.wings + dimLine },
+    dimW: { offset: dimWOffset },
+    rects: {
+      sr: r(edgeL - sideBase - 0.03, cy - sideLen / 2, edgeL - sideGap + 0.03, cy + sideLen / 2),
+      sl: r(edgeR + sideGap - 0.03, cy - slLen / 2, edgeR + sideBase + 0.03, cy + slLen / 2),
+      upstage: r(-upW / 2, upY - 0.2, upW / 2, upY + 0.04),
+      audience: r(-audW / 2 - 0.4, audY - 0.3, audW / 2 + 0.4, audY + 0.06),
+      dimDText: r(edgeL - dimText - DIM_FS * 0.85, cy - depthLabel / 2, edgeL - dimText + 0.02, cy + depthLabel / 2),
+      dimDLine: r(edgeL - dimLine - 0.04, 0, edgeL - dimLine + 0.04, s.depth),
+      dimWText: r(
+        -widthLabel / 2,
+        -dimWOffset - DIM_FS * 0.6 - DIM_FS * 0.85,
+        widthLabel / 2,
+        -dimWOffset - DIM_FS * 0.6 + 0.02,
+      ),
+      dimWLine: r(-hw, -dimWOffset - 0.04, hw, -dimWOffset + 0.04),
+    } as Record<string, Rect>,
+  };
 }
 
 /**
@@ -369,7 +447,6 @@ export function stageSvg(
 export function planFixedObstacles(scene: Scene, lang: Lang): Obstacle[] {
   const s = scene.stage;
   const hw = s.width / 2;
-  const frontY = Math.max(...stageOutline(scene).map((p) => p.y)) + s.pit;
   const out: Obstacle[] = [];
   const add = (id: string, cx: number, cy: number, w: number, h: number) =>
     out.push({
@@ -377,15 +454,8 @@ export function planFixedObstacles(scene: Scene, lang: Lang): Obstacle[] {
       rect: { minX: cx - w / 2, minY: cy - h / 2, maxX: cx + w / 2, maxY: cy + h / 2 },
       weight: 1,
     });
-  const en = lang === 'en';
-  add('audience', 0, frontY + 0.65, textWidth(`▼ ${en ? 'AUDIENCE' : 'PUBBLICO'} ▼`, 0.28) * 1.25, 0.34);
-  add('upstage', 0, -0.32, textWidth(en ? 'UPSTAGE' : 'FONDO PALCO', 0.2) * 1.3, 0.24);
-  const side = textWidth(en ? 'STAGE RIGHT' : 'LATO DESTRO (SR)', 0.2) * 1.3;
-  add('sr', -hw - s.wings - 0.26, s.depth / 2, 0.26, side);
-  add('sl', hw + s.wings + 0.26, s.depth / 2, 0.26, side);
-  // quote del palco (larghezza sopra, profondità a sinistra)
-  add('dimW', 0, -0.6, 1.4, 0.4);
-  add('dimD', -hw - 0.6 - s.wings, s.depth / 2, 0.4, 1.4);
+  const ann = stageAnnotations(scene, lang);
+  for (const [id, r] of Object.entries(ann.rects)) out.push({ id: `stage:${id}`, rect: r, weight: 1 });
   if (s.height > 0) add('height', hw - 0.15 - 0.35, s.depth - 0.27, 0.75, 0.24);
   for (const o of scene.objects) {
     if (o.kind !== 'legend' || !isObjectVisible(scene, o)) continue;
@@ -465,6 +535,14 @@ export function annotationSvg(o: SceneObject, pal: Palette, lang: Lang, project:
   }
 }
 
+/** accorcia un testo con "…" perché stia nella larghezza data (stima per sans) */
+export function fitText(text: string, maxW: number, size: number): string {
+  if (textWidth(text, size) <= maxW) return text;
+  let t = text;
+  while (t.length > 1 && textWidth(t + '…', size) > maxW) t = t.slice(0, -1);
+  return t.trimEnd() + '…';
+}
+
 export function legendSvg(o: SceneObject, pal: Palette, lang: Lang, project: Project, scene: Scene): string {
   const types = new Map<string, SceneObject>();
   for (const x of scene.objects)
@@ -488,7 +566,7 @@ export function legendSvg(o: SceneObject, pal: Palette, lang: Lang, project: Pro
     s += `<g transform="translate(${f2(cx)} ${f2(cy)})">${sym}</g>`;
     const item = resolveItem(e.type, project);
     const name = item ? (lang === 'en' ? item.en : item.it) : e.type;
-    s += `<text x="${f2(cx + 0.3)}" y="${f2(cy)}" font-size="0.16" dominant-baseline="central" fill="${pal.ink}" font-family="Inter, Helvetica, Arial, sans-serif">${esc(name.length > 34 ? name.slice(0, 33) + '…' : name)}</text>`;
+    s += `<text x="${f2(cx + 0.3)}" y="${f2(cy)}" font-size="0.16" dominant-baseline="central" fill="${pal.ink}" font-family="Inter, Helvetica, Arial, sans-serif">${esc(fitText(name, o.w / cols - 0.45, 0.16))}</text>`;
   });
   return s;
 }
@@ -737,7 +815,8 @@ export function renderPlanSvg(project: Project, scene: Scene, partial: Partial<P
     body += objectSvg(o, pal, project, tiers.get(o.id)!.style);
     const tag = `${fmtM(o.w)}×${fmtM(o.d)} h${Math.round((o.z + o.h) * 100)}`;
     const tx = o.x + o.w / 2 - 0.08;
-    const ty = o.y - o.d / 2 + 0.2;
+    // in basso a destra: in alto a sinistra c'è il nome del tappeto o dell'area sopra la pedana
+    const ty = o.y + o.d / 2 - 0.1;
     body += `<text x="${f2(tx)}" y="${f2(ty)}" font-size="0.15" text-anchor="end" fill="${pal.muted}" font-family="${MONO}">${tag}</text>`;
     const tw = textWidth(tag, 0.15, 'mono');
     riserTags.push({
@@ -747,6 +826,8 @@ export function renderPlanSvg(project: Project, scene: Scene, partial: Partial<P
     });
   }
   for (const o of items) body += objectSvg(o, pal, project, tiers.get(o.id)!.style);
+  // annotazioni sotto le etichette: le etichette le evitano, ma se si toccano resta leggibile il nome
+  for (const o of notes) body += annotationSvg(o, pal, opts.lang, project, scene);
   if (opts.labels)
     body += planLabelsSvg(
       items,
@@ -760,7 +841,6 @@ export function renderPlanSvg(project: Project, scene: Scene, partial: Partial<P
       bounds,
       [...riserTags, ...planFixedObstacles(scene, opts.lang)],
     );
-  for (const o of notes) body += annotationSvg(o, pal, opts.lang, project, scene);
   const title = opts.title
     ? `<text x="${f2(bounds.minX + 0.3)}" y="${f2(bounds.minY - titleH + 0.55)}" font-size="0.4" font-weight="700" fill="${pal.ink}" font-family="Inter, Helvetica, Arial, sans-serif">${esc(opts.title)}</text>`
     : '';
@@ -771,6 +851,85 @@ export function renderPlanSvg(project: Project, scene: Scene, partial: Partial<P
 }
 
 // ------------------------------------------------------------- viste frontale / laterale
+
+/**
+ * Etichette delle viste frontale e laterale con lo stesso impaginatore della pianta: sopra
+ * l'oggetto se c'è posto, altrimenti di lato o più in alto con una linea di richiamo. Aste,
+ * microfoni e oggetti minuscoli non hanno etichetta (in elevazione si sovrappongono a chi li
+ * usa e si leggono già in pianta); con la gerarchia accesa nemmeno lo sfondo.
+ */
+function elevationLabelsSvg(
+  sorted: SceneObject[],
+  tiers: Map<string, { tier: VisualTier; style: TierStyle }>,
+  project: Project,
+  opts: PlanOptions,
+  pal: Palette,
+  span: (o: SceneObject) => number[],
+  H: (o: SceneObject) => number,
+  vb: { vbX: number; vbY: number; vbW: number; vbH: number },
+  dimHRect: Rect,
+): string {
+  const rectOf = (o: SceneObject): Rect => {
+    const [a, b] = span(o);
+    return { minX: a, maxX: b, minY: -(H(o) + o.h), maxY: -H(o) };
+  };
+  const labelled: { o: SceneObject; name: string; fs: number; tier: VisualTier }[] = [];
+  const seen = new Set<string>();
+  for (const o of sorted) {
+    const item = resolveItem(o.type, project);
+    const shape = item?.shape ?? 'box';
+    if (shape === 'zone' || o.type.startsWith('riser')) continue;
+    if (shape === 'mic' || shape === 'stand' || shape === 'tripod') continue;
+    const t = tiers.get(o.id)!;
+    if (opts.hierarchy && t.tier === 'bg') continue;
+    const [a, b] = span(o);
+    if (b - a < 0.2 && o.h < 0.25) continue;
+    // il contesto piccolo (stagebox, DI, postazioni di servizio, side fill) si legge in pianta
+    if (opts.hierarchy && t.tier === 'ctx' && (b - a) * o.h < 1.5) continue;
+    const name = objectName(o, opts.lang, project);
+    // stesso nome alla stessa quota (es. sei fari identici su un'americana): una etichetta sola
+    const key = `${name}|${Math.round(H(o) * 2)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    labelled.push({ o, name, fs: 0.2 * t.style.label, tier: t.tier });
+  }
+  const boxes: LabelBox[] = labelled.map((l) => ({
+    id: l.o.id,
+    anchor: rectOf(l.o),
+    // margine sulla stima: in PDF il grassetto di Helvetica è più largo del semibold di Inter
+    w: textWidth(l.name, l.fs) * 1.12 + l.fs * 0.4,
+    h: l.fs * 1.5,
+    priority: TIER_ORDER[l.tier],
+    prefer: 'above',
+  }));
+  const obstacles: Obstacle[] = sorted.map((o) => {
+    const t = tiers.get(o.id)!.tier;
+    const shape = resolveItem(o.type, project)?.shape;
+    const weight = shape === 'zone' || o.type.startsWith('riser') ? 0 : t === 'bg' ? 0.15 : t === 'ctx' ? 0.5 : 1;
+    return { id: o.id, rect: rectOf(o), weight };
+  });
+  // scala delle altezze a sinistra e titolo in alto
+  obstacles.push({ id: 'scale', rect: { minX: vb.vbX, maxX: vb.vbX + 1, minY: vb.vbY, maxY: 0.2 }, weight: 1 });
+  obstacles.push({
+    id: 'title',
+    rect: { minX: vb.vbX, maxX: vb.vbX + 4.5, minY: vb.vbY, maxY: vb.vbY + 0.6 },
+    weight: 1,
+  });
+  // quota dell'altezza del palco (a destra in frontale, a sinistra in laterale)
+  obstacles.push({ id: 'dimH', rect: dimHRect, weight: 1 });
+  const view = { minX: vb.vbX, minY: vb.vbY, maxX: vb.vbX + vb.vbW, maxY: 0 };
+  const placed = layoutLabels(boxes, obstacles, { view });
+  let leaders = '';
+  let texts = '';
+  labelled.forEach((l, i) => {
+    const p = placed[i];
+    const ink = l.tier === 'fg' || !opts.hierarchy ? pal.ink : pal.muted;
+    if (p.leader)
+      leaders += `<line x1="${f2(p.leader.from.x)}" y1="${f2(p.leader.from.y)}" x2="${f2(p.leader.to.x)}" y2="${f2(p.leader.to.y)}" stroke="${pal.muted}" stroke-width="0.012" stroke-opacity="0.8"/><circle cx="${f2(p.leader.from.x)}" cy="${f2(p.leader.from.y)}" r="0.03" fill="${pal.muted}"/>`;
+    texts += `<text x="${f2(p.x + p.w / 2)}" y="${f2(p.y + p.h * 0.7)}" font-size="${f2(l.fs)}" text-anchor="middle" fill="${ink}" font-family="${SANS}" font-weight="${l.tier === 'fg' ? 600 : 500}" paint-order="stroke" stroke="${pal.bg}" stroke-width="${f2(l.fs * 0.28)}" stroke-linejoin="round">${esc(l.name)}</text>`;
+  });
+  return `<g class="elev-labels">${leaders}${texts}</g>`;
+}
 
 export function renderElevationSvg(
   project: Project,
@@ -871,27 +1030,14 @@ export function renderElevationSvg(
       );
     body += st.opacity < 1 ? `<g opacity="${st.opacity}">${piece}</g>` : piece;
   }
+  const dimX = view === 'front' ? s.width / 2 + 0.6 : -0.3;
+  const dimHRect = { minX: dimX - 0.5, maxX: dimX + 0.1, minY: -s.height - 0.1, maxY: 0 };
   if (opts.labels)
-    for (const o of sorted) {
-      const item = resolveItem(o.type, project);
-      if (item?.shape === 'zone' || o.type.startsWith('riser')) continue;
-      const [a, b] = span(o);
-      const name = objectName(o, opts.lang, project);
-      const t = tiers.get(o.id)!;
-      body += `<text x="${f2((a + b) / 2)}" y="${f2(-(H(o) + o.h) - 0.12)}" font-size="${f2(0.15 * t.style.label)}" text-anchor="middle" fill="${t.tier === 'fg' || !opts.hierarchy ? pal.ink : pal.muted}" font-family="Inter, Helvetica, Arial, sans-serif" paint-order="stroke" stroke="${pal.bg}" stroke-width="0.04">${esc(name)}</text>`;
-    }
+    body += elevationLabelsSvg(sorted, tiers, project, opts, pal, span, H, { vbX, vbY, vbW, vbH }, dimHRect);
   if (opts.dimensions) {
     if (view === 'front') body += dimensionSvg(-s.width / 2, 0, s.width / 2, 0, fmtM(s.width), pal.ink, 0.5);
     else body += dimensionSvg(0, 0, s.depth, 0, fmtM(s.depth), pal.ink, 0.5);
-    body += dimensionSvg(
-      view === 'front' ? s.width / 2 + 0.3 : -0.3,
-      0,
-      view === 'front' ? s.width / 2 + 0.3 : -0.3,
-      -s.height,
-      fmtM(s.height),
-      pal.ink,
-      0,
-    );
+    body += dimensionSvg(dimX, 0, dimX, -s.height, fmtM(s.height), pal.ink, 0);
   }
   const lab =
     view === 'front'
@@ -901,7 +1047,8 @@ export function renderElevationSvg(
       : opts.lang === 'en'
         ? 'SIDE VIEW (from stage left)'
         : 'VISTA LATERALE (da lato sinistro)';
-  body += `<text x="${f2(vbX + 0.3)}" y="${f2(vbY + 0.4)}" font-size="0.22" font-weight="700" fill="${pal.muted}" font-family="Inter, Helvetica, Arial, sans-serif">${lab}</text>`;
+  if (opts.viewTitle !== false)
+    body += `<text x="${f2(vbX + 0.3)}" y="${f2(vbY + 0.4)}" font-size="0.22" font-weight="700" fill="${pal.muted}" font-family="Inter, Helvetica, Arial, sans-serif">${lab}</text>`;
   if (view === 'side')
     body += `<text x="${f2(vbX + vbW - 0.3)}" y="${f2(-0.15)}" font-size="0.18" text-anchor="end" fill="${pal.muted}" font-family="Inter, Helvetica, Arial, sans-serif">${opts.lang === 'en' ? 'AUDIENCE →' : 'PUBBLICO →'}</text>`;
   const w = Math.round(vbW * opts.scale);

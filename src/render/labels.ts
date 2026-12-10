@@ -28,6 +28,8 @@ export interface LabelBox {
   priority: number;
   /** posizione obbligata (aree, americane): non si sposta ma gli altri la evitano */
   fixed?: { x: number; y: number };
+  /** direzione preferita: sotto (pianta, predefinita) o sopra (viste frontale e laterale) */
+  prefer?: 'below' | 'above';
 }
 
 export interface Obstacle {
@@ -150,7 +152,15 @@ function candidates(l: LabelBox): Cand[] {
   const cy = (a.minY + a.maxY) / 2;
   const out: Cand[] = [];
   for (const [gap, ringPen] of RINGS)
-    for (const [dx, dy, pen] of DIRS) {
+    for (const [dx, dy, basePen] of DIRS) {
+      const pen =
+        l.prefer === 'above'
+          ? dy < 0
+            ? basePen - (dx === 0 ? 0.06 : 0.05)
+            : dy > 0
+              ? basePen + 0.3
+              : basePen
+          : basePen;
       let x: number;
       let y: number;
       if (dx === 0) x = cx - l.w / 2;
