@@ -11,6 +11,8 @@
  * Deterministico: stessi dati, stesse posizioni (pianta, PNG, SVG e PDF coincidono).
  */
 
+type P = { x: number; y: number };
+
 export interface Rect {
   minX: number;
   minY: number;
@@ -30,6 +32,8 @@ export interface LabelBox {
   fixed?: { x: number; y: number };
   /** direzione preferita: sotto (pianta, predefinita) o sopra (viste frontale e laterale) */
   prefer?: 'below' | 'above';
+  /** sagoma reale dell'oggetto se ruotato: si provano anche posizioni dentro il riquadro, negli spazi vuoti */
+  poly?: P[];
 }
 
 export interface Obstacle {
@@ -37,6 +41,8 @@ export interface Obstacle {
   rect: Rect;
   /** peso della sovrapposizione: 0 = ignorato (tappeti, pedane), 1 = strumento in primo piano */
   weight: number;
+  /** sagoma reale (oggetti ruotati): la sovrapposizione si misura su questa, non sul riquadro */
+  poly?: P[];
 }
 
 export interface LabelPlacement {
@@ -73,6 +79,77 @@ function overlap(a: Rect, b: Rect): number {
   return h <= 0 ? 0 : w * h;
 }
 
+/** area del poligono convesso `poly` dentro il rettangolo `r` (Sutherland-Hodgman) */
+function polyOverlap(poly: P[], r: Rect): number {
+  let pts = poly;
+  const edges: [(p: P) => boolean, (a: P, b: P) => P][] = [
+    [(p) => p.x >= r.minX, (a, b) => ({ x: r.minX, y: a.y + ((b.y - a.y) * (r.minX - a.x)) / (b.x - a.x) })],
+    [(p) => p.x <= r.maxX, (a, b) => ({ x: r.maxX, y: a.y + ((b.y - a.y) * (r.maxX - a.x)) / (b.x - a.x) })],
+    [(p) => p.y >= r.minY, (a, b) => ({ x: a.x + ((b.x - a.x) * (r.minY - a.y)) / (b.y - a.y), y: r.minY })],
+    [(p) => p.y <= r.maxY, (a, b) => ({ x: a.x + ((b.x - a.x) * (r.maxY - a.y)) / (b.y - a.y), y: r.maxY })],
+  ];
+  for (const [inside, cut] of edges) {
+    const out: P[] = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      const ia = inside(a);
+      const ib = inside(b);
+      if (ia) out.push(a);
+      if (ia !== ib) out.push(cut(a, b));
+    }
+    pts = out;
+    if (pts.length < 3) return 0;
+  }
+  let A = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    A += a.x * b.y - b.x * a.y;
+  }
+  return Math.abs(A) / 2;
+}
+
+const obstacleOverlap = (o: { rect: Rect; poly?: P[] }, r: Rect) => {
+  const ov = overlap(o.rect, r);
+  return ov && o.poly ? polyOverlap(o.poly, r) : ov;
+};
+
+/** distanza fra due rettangoli (0 se si toccano) */
+function rectDist(a: Rect, b: Rect): number {
+  const dx = Math.max(0, a.minX - b.maxX, b.minX - a.maxX);
+  const dy = Math.max(0, a.minY - b.maxY, b.minY - a.maxY);
+  return Math.hypot(dx, dy);
+}
+
+/** distanza punto-segmento */
+function pointSeg(p: P, a: P, b: P): number {
+  const vx = b.x - a.x;
+  const vy = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / (vx * vx + vy * vy || 1)));
+  return Math.hypot(p.x - a.x - t * vx, p.y - a.y - t * vy);
+}
+
+/** distanza fra il rettangolo `r` e la sagoma dell'oggetto (poligono se ruotato) */
+function shapeDist(r: Rect, rect: Rect, poly?: P[]): number {
+  if (!poly) return rectDist(r, rect);
+  if (polyOverlap(poly, r) > 0) return 0;
+  const corners = [
+    { x: r.minX, y: r.minY },
+    { x: r.maxX, y: r.minY },
+    { x: r.maxX, y: r.maxY },
+    { x: r.minX, y: r.maxY },
+  ];
+  let d = Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    for (const c of corners) d = Math.min(d, pointSeg(c, a, b));
+    d = Math.min(d, rectDist(r, { minX: a.x, minY: a.y, maxX: a.x, maxY: a.y }));
+  }
+  return d;
+}
+
 const inflate = (r: Rect, d: number): Rect => ({
   minX: r.minX - d,
   minY: r.minY - d,
@@ -103,7 +180,6 @@ function segHitsRect(p: { x: number; y: number }, q: { x: number; y: number }, r
   );
 }
 
-type P = { x: number; y: number };
 const cross = (o: P, a: P, b: P) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
 /** i segmenti ab e cd si incrociano (escluso il contatto agli estremi) */
 function segsCross(a: P, b: P, c: P, d: P): boolean {
@@ -129,12 +205,12 @@ const DIRS: [number, number, number][] = [
 ];
 /** distanze dal bordo (m) e penalità: oltre la prima serve una linea di richiamo */
 const RINGS: [number, number][] = [
-  [0.04, 0],
-  [0.3, 0.45],
-  [0.65, 0.8],
-  [1.1, 1.2],
+  [0.03, 0],
+  [0.16, 0.45],
+  [0.32, 0.9],
 ];
-const LEADER_MIN = 0.2;
+/** oltre questa distanza dal bordo serve una linea di richiamo (corta: al massimo ~0,3 m) */
+const LEADER_MIN = 0.12;
 
 interface Cand {
   r: Rect;
@@ -151,7 +227,10 @@ function candidates(l: LabelBox): Cand[] {
   const cx = (a.minX + a.maxX) / 2;
   const cy = (a.minY + a.maxY) / 2;
   const out: Cand[] = [];
-  for (const [gap, ringPen] of RINGS)
+  // oggetto ruotato: il riquadro ha angoli vuoti, si prova anche più dentro
+  const inset = l.poly ? -0.28 * Math.min(a.maxX - a.minX, a.maxY - a.minY) : 0;
+  const rings: [number, number][] = inset ? [[inset, 0.02], ...RINGS] : RINGS;
+  for (const [gap, ringPen] of rings)
     for (const [dx, dy, basePen] of DIRS) {
       const pen =
         l.prefer === 'above'
@@ -200,6 +279,8 @@ function candidates(l: LabelBox): Cand[] {
 export interface LayoutOptions {
   /** area disegnabile (export): uscire costa molto */
   view?: Rect;
+  /** palco con le quinte: le etichette preferiscono restarci dentro */
+  stage?: Rect;
 }
 
 /**
@@ -262,7 +343,7 @@ export function layoutLabels(labels: LabelBox[], obstacles: Obstacle[], opts: La
     }
     // simboli degli oggetti
     for (const o of nearObstacles(r)) {
-      const ov = overlap(r, o.rect);
+      const ov = obstacleOverlap(o, r);
       if (!ov) continue;
       const w = o.id === l.id ? 3 : o.weight;
       k += (w * 10 * ov) / la + w * 1;
@@ -271,10 +352,22 @@ export function layoutLabels(labels: LabelBox[], obstacles: Obstacle[], opts: La
       const inside = overlap(r, opts.view);
       if (inside < la - 1e-9) k += 30 * (1 - inside / la) + 2;
     }
+    // vicinanza: l'etichetta deve stare attaccata al suo oggetto e più vicina a lui che a ogni altro
+    const own = shapeDist(r, l.anchor, l.poly);
+    k += 1.5 * own;
+    for (const o of nearObstacles(inflate(r, own + 0.05)))
+      if (o.id !== l.id && o.weight >= 0.5 && shapeDist(r, o.rect, o.poly) < own - 0.01) {
+        k += 0.8;
+        break;
+      }
+    if (opts.stage) {
+      const inside = overlap(r, opts.stage);
+      if (inside < la - 1e-9) k += 1.5 + 4 * (1 - inside / la);
+    }
     if (c.leader) {
       const { from, to } = leaderFor(l, r);
       // la linea di richiamo non deve passare sopra altre etichette né sopra strumenti
-      k += 0.5 * Math.hypot(to.x - from.x, to.y - from.y);
+      k += 2 * Math.hypot(to.x - from.x, to.y - from.y);
       for (const [id, p] of placed) {
         if (id === l.id) continue;
         if (segHitsRect(from, to, p.r)) k += 3;
@@ -286,7 +379,7 @@ export function layoutLabels(labels: LabelBox[], obstacles: Obstacle[], opts: La
         maxX: Math.max(from.x, to.x),
         maxY: Math.max(from.y, to.y),
       }))
-        if (o.id !== l.id && o.weight >= 0.5 && segHitsRect(from, to, inflate(o.rect, -0.03))) k += 1.5 * o.weight;
+        if (o.id !== l.id && o.weight >= 0.5 && segHitsRect(from, to, inflate(o.rect, -0.03))) k += 2 * o.weight;
     }
     return k;
   };

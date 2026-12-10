@@ -51,7 +51,7 @@ Stati dei controlli: hover `--bg-3`, premuto `--bg-4` o `aria-pressed` (neutro, 
 
 ## Etichette della pianta
 
-Targhetta: fondo del colore di sfondo (94 %), raggio 0,34 em, bordo 0,055 em nel colore dell'oggetto al 50 %, pallino del colore dell'oggetto, nome sans 600, riga secondaria monospazio grigia all'80 %. Corpo 17 cm × moltiplicatore del piano. Contesto e sfondo: senza bordo, testo grigio 500. Posizione scelta da `layoutLabels()` (`src/render/labels.ts`); linea di richiamo nel colore dell'oggetto con un punto sul bordo dell'oggetto. Mai etichette sovrapposte.
+Testo semplice su una riga, senza riquadri: nome in sans 600 (inchiostro) e, dopo uno spazio, canali o mix in monospazio grigio all'86 %, con alone del colore di sfondo. Corpo 14 cm × moltiplicatore del piano (contesto e sfondo in grigio 500). Modello e strumento non vanno in pianta (stanno in Proprietà e in legenda). Posizione da `layoutLabels()` (`src/render/labels.ts`): attaccata al simbolo, di preferenza sotto; se serve una linea di richiamo è grigia, sottile e lunga al massimo ~30 cm. Nell'editor l'etichetta dell'oggetto sotto il mouse o selezionato diventa ambra. Mai etichette sovrapposte.
 
 ## Icone
 
