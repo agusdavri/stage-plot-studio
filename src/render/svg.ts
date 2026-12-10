@@ -465,10 +465,10 @@ export function objectLabelSvg(
   const name = objectName(o, lang, project);
   const b = objectBounds(o);
   let s = '';
-  const glyph = resolveItem(o.type, project)?.glyph;
+  const shape = resolveItem(o.type, project)?.shape;
   // aree (tappeti, zone, pedane): etichetta discreta nell'angolo in alto a sinistra,
   // così non si sovrappone a quella degli oggetti appoggiati sopra
-  if (glyph === 'zone' || glyph === 'riser') {
+  if (shape === 'zone' || shape === 'riser') {
     const fz = Math.max(0.12, Math.min(0.18, Math.min(o.w, o.d) * 0.12));
     if (!name) return '';
     return `<text x="${f2(b.minX + fz * 0.6)}" y="${f2(b.minY + fz * 1.3)}" font-size="${f2(fz)}" fill="${pal.muted}" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="600" paint-order="stroke" stroke="${pal.bg}" stroke-width="${f2(fz * 0.25)}">${esc(name)}</text>`;
