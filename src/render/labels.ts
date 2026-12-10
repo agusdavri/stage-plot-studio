@@ -30,8 +30,8 @@ export interface LabelBox {
   priority: number;
   /** posizione obbligata (aree, americane): non si sposta ma gli altri la evitano */
   fixed?: { x: number; y: number };
-  /** direzione preferita: sotto (pianta, predefinita) o sopra (viste frontale e laterale) */
-  prefer?: 'below' | 'above';
+  /** direzione preferita: sotto (pianta, predefinita), sopra (viste frontale e laterale) o a lato */
+  prefer?: 'below' | 'above' | 'side';
   /** sagoma reale dell'oggetto se ruotato: si provano anche posizioni dentro il riquadro, negli spazi vuoti */
   poly?: P[];
 }
@@ -239,7 +239,13 @@ function candidates(l: LabelBox): Cand[] {
             : dy > 0
               ? basePen + 0.3
               : basePen
-          : basePen;
+          : l.prefer === 'side'
+            ? dx > 0 && dy === 0
+              ? 0
+              : dx < 0 && dy === 0
+                ? 0.05
+                : basePen + 0.15
+            : basePen;
       let x: number;
       let y: number;
       if (dx === 0) x = cx - l.w / 2;

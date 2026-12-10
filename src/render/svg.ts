@@ -5,7 +5,7 @@
 import { glyphPrims, type Prim } from '../library/glyphs';
 import { objectName, resolveItem, type CategoryId, type Lang, type LibraryItem } from '../library';
 import { isObjectVisible, objectBounds, polylineLength, stageOutline, supportHeight } from '../model/ops';
-import type { LayerId, Project, Scene, SceneObject } from '../model/schema';
+import type { LabelSettings, LayerId, Project, Scene, SceneObject } from '../model/schema';
 import { FLAT_STYLE, TIER_ORDER, tierStyle, visualTier, type TierStyle, type VisualTier } from './tier';
 import { layoutLabels, textWidth, type LabelBox, type Obstacle, type Rect } from './labels';
 
@@ -601,6 +601,7 @@ function labelContent(
   badges: boolean,
   tier: VisualTier,
   style: TierStyle,
+  scale = 1,
 ): LabelContent | undefined {
   const name = clip(objectName(o, lang, project), 28);
   const b = objectBounds(o);
@@ -608,31 +609,51 @@ function labelContent(
   const flat = style === FLAT_STYLE;
   if (shape === 'zone' || shape === 'riser') {
     if (!name) return undefined;
-    const fs = Math.max(0.11, Math.min(0.15, Math.min(o.w, o.d) * 0.1));
+    const fs = Math.max(0.11, Math.min(0.15, Math.min(o.w, o.d) * 0.1)) * scale;
     return { o, kind: 'area', name, sub: '', fs, tier, flat };
   }
   const bw = b.maxX - b.minX;
   const bd = b.maxY - b.minY;
   if (shape === 'truss' || Math.max(bw, bd) > 5 * Math.max(0.05, Math.min(bw, bd))) {
     if (!name) return undefined;
-    return { o, kind: 'long', name, sub: '', fs: 0.13, tier, flat };
+    return { o, kind: 'long', name, sub: '', fs: 0.13 * scale, tier, flat };
   }
-  // una riga sola: nome e, in grigio, canali o mix. Modello e strumento restano in Proprietà e legenda.
+  // una riga sola: nome e, in grigio, il mix. I canali stanno nella lista canali (ripeterli qui
+  // era ridondante); modello e strumento restano in Proprietà e legenda.
   const sub: string[] = [];
-  if (badges && chNums?.length) sub.push(`Ch ${compressRanges(chNums)}`);
+  void chNums;
+  void badges;
   // mix solo se breve (numero o sigla): un nome lungo come "Side fill L/R" ripeterebbe il nome
   if (o.mixNumber && o.mixNumber.length <= 4) sub.push(`Mix ${o.mixNumber}`);
   if (!name && !sub.length) return undefined;
-  return { o, kind: 'text', name, sub: sub.join(' '), fs: LABEL_FS * style.label, tier, flat };
+  return { o, kind: 'text', name, sub: sub.join(' '), fs: LABEL_FS * style.label * scale, tier, flat };
 }
 
-/** misure dell'etichetta a una riga: nome + spazio + canali */
-function textLabelMetrics(c: LabelContent) {
+export const DEFAULT_LABEL_SETTINGS: LabelSettings = {
+  show: true,
+  scale: 1,
+  box: false,
+  font: 'sans',
+  layout: 'below',
+};
+
+/** famiglie dei tre caratteri delle etichette (nel PDF: Helvetica, Times, Courier) */
+const LABEL_FONTS: Record<LabelSettings['font'], { family: string; pdf: string; w: 'sans' | 'mono'; k: number }> = {
+  sans: { family: SANS, pdf: 'helvetica', w: 'sans', k: 1 },
+  serif: { family: 'Georgia, "Times New Roman", Times, serif', pdf: 'times', w: 'sans', k: 0.97 },
+  mono: { family: MONO, pdf: 'courier', w: 'mono', k: 1 },
+};
+
+/** misure dell'etichetta a una riga: nome + spazio + mix (+ margini del riquadro) */
+function textLabelMetrics(c: LabelContent, ls: LabelSettings) {
+  const f = LABEL_FONTS[ls.font];
   const subFs = c.fs * 0.86;
   const gap = c.name && c.sub ? c.fs * 0.4 : 0;
-  const nameW = c.name ? textWidth(c.name, c.fs) : 0;
+  const nameW = c.name ? textWidth(c.name, c.fs, f.w) * f.k : 0;
   const subW = c.sub ? textWidth(c.sub, subFs, 'mono') : 0;
-  return { subFs, gap, nameW, w: nameW + gap + subW, h: c.fs * 1.22 };
+  const padX = ls.box ? c.fs * 0.35 : 0;
+  const padY = ls.box ? c.fs * 0.12 : 0;
+  return { subFs, gap, nameW, padX, padY, w: nameW + gap + subW + 2 * padX, h: c.fs * 1.22 + 2 * padY };
 }
 
 /** sagoma (4 vertici) di un oggetto ruotato, o undefined se è allineato agli assi */
@@ -685,20 +706,35 @@ export function planLabelsSvg(
   view?: Rect,
   extraObstacles: Obstacle[] = [],
   stage?: Rect,
+  ls: LabelSettings = project.settings?.labels ?? DEFAULT_LABEL_SETTINGS,
 ): string {
+  if (!ls.show) return '';
+  const font = LABEL_FONTS[ls.font];
   const contents: LabelContent[] = [];
   for (const o of objs) {
     const t = tiers.get(o.id) ?? { tier: 'fg' as VisualTier, style: FLAT_STYLE };
-    const c = labelContent(o, lang, project, chMap.get(o.id), badges, t.tier, t.style);
+    const c = labelContent(o, lang, project, chMap.get(o.id), badges, t.tier, t.style, ls.scale);
     if (c) contents.push(c);
   }
+  const numbers =
+    ls.layout === 'numbers' ? numberedObjects(contents.filter((c) => c.kind === 'text').map((c) => c.o)) : undefined;
   const boxes: LabelBox[] = contents.map((c) => {
     const b = objectBounds(c.o);
     if (c.kind === 'text') {
-      const m = textLabelMetrics(c);
-      return { id: c.o.id, anchor: b, w: m.w, h: m.h, priority: TIER_ORDER[c.tier], poly: rotatedPoly(c.o) };
+      const n = numbers?.get(c.o.id);
+      const m = textLabelMetrics(c, ls);
+      const d = c.fs * 1.35;
+      return {
+        id: c.o.id,
+        anchor: b,
+        w: n ? Math.max(d, textWidth(String(n), c.fs * 0.8) + c.fs * 0.6) : m.w,
+        h: n ? d : m.h,
+        priority: TIER_ORDER[c.tier],
+        poly: rotatedPoly(c.o),
+        prefer: ls.layout === 'side' ? 'side' : undefined,
+      };
     }
-    const w = textWidth(c.name, c.fs);
+    const w = textWidth(c.name, c.fs, font.w) * font.k;
     const h = c.fs * 1.2;
     const fixed =
       c.kind === 'area'
@@ -715,31 +751,129 @@ export function planLabelsSvg(
     })),
     ...extraObstacles,
   ];
+  // legenda dei numeri accanto al palco: un ostacolo anche lei
+  const key =
+    numbers && stage
+      ? numberedKeyLayout(
+          contents,
+          numbers,
+          stage,
+          ls,
+          lang,
+          Math.max(stage.maxX, ...obstacles.map((o) => objectBounds(o).maxX)),
+        )
+      : undefined;
+  if (key) obs.push({ id: 'labels:key', rect: key.rect, weight: 2 });
   const placements = layoutLabels(boxes, obs, { view, stage });
   let leaders = '';
   let texts = '';
+  const fam = `font-family="${esc(font.family)}"`;
   contents.forEach((c, i) => {
     const p = placements[i];
     const dim = !c.flat && c.tier !== 'fg';
     const halo = `paint-order="stroke" stroke="${pal.bg}" stroke-width="${f2(c.fs * 0.32)}" stroke-linejoin="round"`;
     if (c.kind !== 'text') {
-      texts += `<text x="${f2(p.x)}" y="${f2(p.y + c.fs * 0.92)}" font-size="${f2(c.fs)}" fill="${pal.muted}" font-family="${SANS}" font-weight="500" ${halo}>${esc(c.name)}</text>`;
+      texts += `<text x="${f2(p.x)}" y="${f2(p.y + c.fs * 0.92)}" font-size="${f2(c.fs)}" fill="${pal.muted}" ${fam} font-weight="500" ${halo}>${esc(c.name)}</text>`;
       return;
     }
-    const m = textLabelMetrics(c);
     if (p.leader) {
       const { from, to } = p.leader;
       leaders += `<g data-label="${esc(c.o.id)}" stroke="${pal.muted}" fill="${pal.muted}" opacity="${dim ? 0.5 : 0.8}"><line x1="${f2(from.x)}" y1="${f2(from.y)}" x2="${f2(to.x)}" y2="${f2(to.y)}" stroke-width="0.012" stroke-linecap="round"/><circle cx="${f2(from.x)}" cy="${f2(from.y)}" r="0.025" stroke="none"/></g>`;
     }
-    const base = p.y + c.fs * 0.93;
+    const ink = dim ? pal.muted : pal.ink;
+    const n = numbers?.get(c.o.id);
     let g = '';
-    if (c.name)
-      g += `<text x="${f2(p.x)}" y="${f2(base)}" font-size="${f2(c.fs)}" fill="${dim ? pal.muted : pal.ink}" font-family="${SANS}" font-weight="${dim ? 500 : 600}" ${halo}>${esc(c.name)}</text>`;
-    if (c.sub)
-      g += `<text x="${f2(p.x + m.nameW + m.gap)}" y="${f2(base)}" font-size="${f2(m.subFs)}" fill="${pal.muted}" font-family="${MONO}" ${halo}>${esc(c.sub)}</text>`;
+    if (n) {
+      // numero in un cerchio (o pillola per due cifre), legenda accanto al palco
+      const r = p.h / 2;
+      g += `<rect x="${f2(p.x)}" y="${f2(p.y)}" width="${f2(p.w)}" height="${f2(p.h)}" rx="${f2(r)}" fill="${pal.bg}" stroke="${ink}" stroke-width="${f2(c.fs * 0.07)}"/>`;
+      g += `<text x="${f2(p.x + p.w / 2)}" y="${f2(p.y + r + c.fs * 0.29)}" font-size="${f2(c.fs * 0.8)}" text-anchor="middle" fill="${ink}" ${fam} font-weight="600">${n}</text>`;
+    } else {
+      const m = textLabelMetrics(c, ls);
+      if (ls.box)
+        g += `<rect x="${f2(p.x)}" y="${f2(p.y)}" width="${f2(p.w)}" height="${f2(p.h)}" rx="${f2(c.fs * 0.22)}" fill="${pal.bg}" fill-opacity="0.92" stroke="${pal.muted}" stroke-opacity="0.6" stroke-width="${f2(c.fs * 0.05)}"/>`;
+      const base = p.y + m.padY + c.fs * 0.93;
+      const tx = p.x + m.padX;
+      const h = ls.box ? '' : halo;
+      if (c.name)
+        g += `<text x="${f2(tx)}" y="${f2(base)}" font-size="${f2(c.fs)}" fill="${ink}" ${fam} font-weight="${dim ? 500 : 600}" ${h}>${esc(c.name)}</text>`;
+      if (c.sub)
+        g += `<text x="${f2(tx + m.nameW + m.gap)}" y="${f2(base)}" font-size="${f2(m.subFs)}" fill="${pal.muted}" font-family="${MONO}" ${h}>${esc(c.sub)}</text>`;
+    }
     texts += `<g data-label="${esc(c.o.id)}" data-box="${f2(p.x)} ${f2(p.y)} ${f2(p.w)} ${f2(p.h)}">${g}</g>`;
   });
-  return `<g class="plan-labels">${leaders}${texts}</g>`;
+  if (key) texts += key.svg(pal, fam);
+  return `<g class="plan-labels" data-pdf-font="${font.pdf}">${leaders}${texts}</g>`;
+}
+
+/** numeri delle etichette: per file dal fondo verso il pubblico, poi da sinistra a destra */
+export function numberedObjects(objs: SceneObject[]): Map<string, number> {
+  const sorted = [...objs].sort(
+    (a, b) => Math.round(a.y / 0.8) - Math.round(b.y / 0.8) || a.x - b.x || (a.id < b.id ? -1 : 1),
+  );
+  return new Map(sorted.map((o, i) => [o.id, i + 1]));
+}
+
+/** legenda dei numeri: colonna a destra del palco (quinte comprese) */
+function numberedKeyLayout(
+  contents: LabelContent[],
+  numbers: Map<string, number>,
+  stage: Rect,
+  ls: LabelSettings,
+  lang: Lang,
+  rightmost = stage.maxX,
+) {
+  const fs = LABEL_FS * ls.scale;
+  const font = LABEL_FONTS[ls.font];
+  const rows = contents
+    .filter((c) => numbers.has(c.o.id))
+    .map((c) => ({ n: numbers.get(c.o.id)!, text: c.sub ? `${c.name} · ${c.sub}` : c.name }))
+    .sort((a, b) => a.n - b.n);
+  const rowH = fs * 1.45;
+  const numW = fs * 1.6;
+  const w = numW + Math.max(0, ...rows.map((r) => textWidth(r.text, fs, font.w) * font.k)) + fs;
+  const title = lang === 'en' ? 'LEGEND' : 'LEGENDA';
+  // a destra del palco e di tutto ciò che c'è accanto (legenda dei simboli, PA, regia)
+  const x0 = Math.max(stage.maxX + 0.9, rightmost + 0.5);
+  const y0 = stage.minY;
+  const h = (rows.length + 1) * rowH + fs * 0.5;
+  return {
+    rect: { minX: x0 - 0.1, minY: y0 - 0.1, maxX: x0 + w, maxY: y0 + h },
+    svg: (pal: Palette, fam: string) => {
+      let s = `<g class="label-key"><text x="${f2(x0)}" y="${f2(y0 + fs)}" font-size="${f2(fs * 0.85)}" fill="${pal.muted}" ${fam} font-weight="600" letter-spacing="${f2(fs * 0.08)}">${title}</text>`;
+      rows.forEach((r, i) => {
+        const y = y0 + (i + 1) * rowH + fs;
+        s += `<text x="${f2(x0 + numW - fs * 0.4)}" y="${f2(y)}" font-size="${f2(fs * 0.9)}" text-anchor="end" fill="${pal.ink}" ${fam} font-weight="600">${r.n}</text><text x="${f2(x0 + numW)}" y="${f2(y)}" font-size="${f2(fs)}" fill="${pal.ink}" ${fam}>${esc(r.text)}</text>`;
+      });
+      return s + '</g>';
+    },
+  };
+}
+
+/** spazio in più (m) a destra del palco per la legenda dei numeri, per allargare l'export */
+export function numberedKeyExtent(
+  project: Project,
+  scene: Scene,
+  lang: Lang,
+): { maxX: number; maxY: number } | undefined {
+  const ls = project.settings?.labels ?? DEFAULT_LABEL_SETTINGS;
+  if (!ls.show || ls.layout !== 'numbers') return undefined;
+  const items = scene.objects.filter((o) => o.kind === 'item' && isObjectVisible(scene, o));
+  const contents = items
+    .map((o) => labelContent(o, lang, project, undefined, false, 'fg', FLAT_STYLE, ls.scale))
+    .filter((c): c is LabelContent => !!c && c.kind === 'text');
+  if (!contents.length) return undefined;
+  const all = scene.objects.filter((o) => isObjectVisible(scene, o));
+  const stage = stageLabelArea(scene);
+  const key = numberedKeyLayout(
+    contents,
+    numberedObjects(contents.map((c) => c.o)),
+    stage,
+    ls,
+    lang,
+    Math.max(stage.maxX, ...all.map((o) => objectBounds(o).maxX)),
+  );
+  return { maxX: key.rect.maxX, maxY: key.rect.maxY };
 }
 
 /** palco con le quinte: le etichette preferiscono restarci dentro */
@@ -782,6 +916,11 @@ export function renderPlanSvg(project: Project, scene: Scene, partial: Partial<P
   const opts: PlanOptions = { ...DEFAULT_PLAN_OPTIONS, ...partial };
   const pal = PALETTES[opts.theme];
   const raw = sceneBounds(scene);
+  const keyExt = opts.labels ? numberedKeyExtent(project, scene, opts.lang) : undefined;
+  if (keyExt) {
+    raw.maxX = Math.max(raw.maxX, keyExt.maxX);
+    raw.maxY = Math.max(raw.maxY, keyExt.maxY);
+  }
   const m = opts.margin;
   const bounds = { minX: raw.minX - m, maxX: raw.maxX + m, minY: raw.minY - m, maxY: raw.maxY + m };
   const titleH = opts.title ? 0.9 : 0;

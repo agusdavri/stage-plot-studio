@@ -53,6 +53,8 @@ Stati dei controlli: hover `--bg-3`, premuto `--bg-4` o `aria-pressed` (neutro, 
 
 Testo semplice su una riga, senza riquadri: nome in sans 600 (inchiostro) e, dopo uno spazio, canali o mix in monospazio grigio all'86 %, con alone del colore di sfondo. Corpo 14 cm × moltiplicatore del piano (contesto e sfondo in grigio 500). Modello e strumento non vanno in pianta (stanno in Proprietà e in legenda). Posizione da `layoutLabels()` (`src/render/labels.ts`): attaccata al simbolo, di preferenza sotto; se serve una linea di richiamo è grigia, sottile e lunga al massimo ~30 cm. Nell'editor l'etichetta dell'oggetto sotto il mouse o selezionato diventa ambra. Mai etichette sovrapposte.
 
+Opzioni per progetto (`settings.labels`, menu "Etichette" della barra): mostra/nascondi, dimensione 60–200 %, riquadro neutro (fondo, bordo grigio 0,05 em, raggio 0,22 em), carattere Moderno/Classico/Tecnico (PDF: Helvetica/Times/Courier, attributo `data-pdf-font`), disposizione Sotto / A lato / Numeri e legenda. I canali non compaiono in pianta.
+
 ## Icone
 
 `src/ui/icons.tsx`, un solo standard:

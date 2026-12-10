@@ -93,7 +93,13 @@ export function createProject(title = 'Nuovo progetto'): Project {
       revisions: [],
       notes: '',
     },
-    settings: { scribbleMax: 8, consoleModel: 'generic', temperatureC: 20, units: 'm' },
+    settings: {
+      labels: { show: true, scale: 1, box: false, font: 'sans', layout: 'below' },
+      scribbleMax: 8,
+      consoleModel: 'generic',
+      temperatureC: 20,
+      units: 'm',
+    },
     scenes: [scene],
     activeSceneId: scene.id,
     rider: {

@@ -3525,7 +3525,15 @@ table.data td.w-l {
   min-width: 124px;
 }
 table.data td.w-link {
-  max-width: 160px;
+  min-width: 150px;
+  max-width: 200px;
+}
+.link-cell {
+  gap: 2px;
+}
+.link-cell select {
+  min-width: 0;
+  flex: 1;
 }
 .link-btn {
   max-width: 156px;

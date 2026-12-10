@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { currentIssues } from './issues';
 import { t } from '../i18n';
 import { LIBRARY, objectName } from '../library';
@@ -109,6 +109,15 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
   for (const i of issues)
     if (i.channelId && !issueBy.has(i.channelId) && i.severity !== 'info') issueBy.set(i.channelId, i.severity);
   const objs = new Map(scene.objects.map((o) => [o.id, o]));
+  // oggetti della pianta a cui collegare un canale (strumenti, microfoni, DI…), in ordine di nome
+  const linkTargets = useMemo(
+    () =>
+      scene.objects
+        .filter((o) => o.kind === 'item' && !o.type.startsWith('riser'))
+        .map((o) => ({ id: o.id, name: objectName(o, st.ui.lang, st.project) }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [scene.objects, st.ui.lang],
+  );
   const outs = new Map(scene.outputs.map((o) => [o.id, o.name]));
   const hidden = new Set<string>(st.ui.chHidden);
   const show = (k: ChColumn) => !hidden.has(k) && !(compact && COMPACT_HIDDEN.includes(k));
@@ -697,17 +706,35 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                   )}
                   {show('linked') && (
                     <td class="small w-link">
-                      {linked ? (
-                        <button
-                          class="btn sm ghost link-btn"
-                          onClick={() => store.select([linked.id])}
-                          data-tip={t('ch.showOnPlan')}
+                      <div class="row nowrap link-cell">
+                        <select
+                          value={c.objectId ?? ''}
+                          disabled={ro}
+                          aria-label={t('ch.linkObject')}
+                          data-tip={t('ch.linkObject')}
+                          onChange={(e) => {
+                            const v = (e.target as HTMLSelectElement).value;
+                            updCh(c.id, (x) => {
+                              if (v) x.objectId = v;
+                              else delete x.objectId;
+                            });
+                          }}
+                          data-testid={`ch-link-${idx + 1}`}
                         >
-                          <span class="ellipsis">{objectName(linked, st.ui.lang, st.project)}</span>
-                        </button>
-                      ) : (
-                        <span class="muted">—</span>
-                      )}
+                          <option value="">{t('ch.noObject')}</option>
+                          {linkTargets.map((o) => (
+                            <option key={o.id} value={o.id}>
+                              {o.name}
+                            </option>
+                          ))}
+                          {linked && !linkTargets.some((x) => x.id === linked.id) && (
+                            <option value={linked.id}>{objectName(linked, st.ui.lang, st.project)}</option>
+                          )}
+                        </select>
+                        {linked && (
+                          <IconButton icon="eye" label={t('ch.showOnPlan')} onClick={() => store.select([linked.id])} />
+                        )}
+                      </div>
                     </td>
                   )}
                   {show('notes') && (
