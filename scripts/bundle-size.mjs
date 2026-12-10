@@ -1,8 +1,8 @@
-// Controllo del budget di peso al primo caricamento (decisione 54).
+// Controllo del budget di peso al primo caricamento (decisione 63).
 // Somma in gzip i file che il browser scarica prima del primo disegno:
 // quelli collegati da dist/index.html (JS, modulepreload, CSS), il dizionario
 // della lingua più pesante e il catalogo dei modelli (attesi all'avvio).
-// Sopra BUDGET_KB stampa un avviso; per ora non blocca (decisione 54, aggiornamento):
+// Sopra BUDGET_KB stampa un avviso; per ora non blocca (decisione 63, aggiornamento):
 // esce con errore solo con `--strict`. Da lanciare dopo `npm run build`.
 import { readFileSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';

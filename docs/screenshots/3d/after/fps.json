@@ -1,0 +1,11 @@
+{
+  "fps": 1.5,
+  "frames": 8,
+  "ms": 5340,
+  "quality": "good",
+  "stats": {
+    "meshes": 569,
+    "instanced": 3993,
+    "triangles": 540754
+  }
+}

@@ -22,5 +22,5 @@ Rules:
 
 ## Performance budget
 
-- First load (everything downloaded before the first paint: entry JS, preloads, CSS, language dictionary, brand models catalogue) has a target of **250 kB gzip**. `npm run check:size` measures it after `npm run build` and CI runs it; for now going over is only a warning, not a failure, because the user asked to ignore the weight limit and optimize later (DECISIONS.md, point 54). Report the number when you change what loads first.
+- First load (everything downloaded before the first paint: entry JS, preloads, CSS, language dictionary, brand models catalogue) has a target of **250 kB gzip**. `npm run check:size` measures it after `npm run build` and CI runs it; for now going over is only a warning, not a failure, because the user asked to ignore the weight limit and optimize later (DECISIONS.md, point 63). Report the number when you change what loads first.
 - Heavy code that the first paint does not need (Three.js, 3D graphics and textures, PDF, secondary pages, dialogs) stays in lazy chunks loaded on demand. Raising the budget is not a reason to put it in the first load.
