@@ -74,3 +74,4 @@ Ogni pulsante solo icona usa `IconButton`, che imposta `aria-label`, `aria-keysh
 
 - `npm run check:contrast` (con `npx vite preview --port 4173` attivo): controlla il contrasto di tutto il testo visibile in ogni pagina, nei due temi.
 - `npm run screenshots`: rigenera `docs/screenshots/redesign/`.
+- `npm run check:size` (dopo `npm run build`): somma in gzip il primo caricamento (JS e CSS di `index.html`, dizionario della lingua, catalogo dei modelli) e sopra i 250 kB stampa un avviso senza fallire (con `--strict` fallisce). Gira anche in CI (decisione 63).

@@ -35,7 +35,7 @@ Ultimo aggiornamento: 9 dicembre 2026.
 
 ## Misure
 
-- Primo caricamento: 149,3 kB gzip in tutto (JS 118,7 + dizionario della lingua 11,9 + fflate 6,6 + runtime 0,8 + CSS 11,3); catalogo dei modelli di marca (8,0) atteso all'avvio in un chunk separato; Three.js, PDF, l'altra lingua, le pagine secondarie e i dialoghi (wizard compreso) caricati a richiesta. Prima del wizard: 149,9 kB.
+- Primo caricamento: 221,7 kB gzip su un obiettivo di 250 kB, oggi solo un avviso (decisione 63), misurato da `npm run check:size`: JS 174,0 (con i simboli per elemento, punto 61) + catalogo dei modelli di marca 16,9 + dizionario della lingua 12,0 + CSS 11,2 + fflate 6,6 + runtime 0,8. Three.js, PDF, l'altra lingua, le pagine secondarie e i dialoghi (wizard compreso) sono caricati a richiesta.
 - Vista 3D (scena d'esempio + 120 oggetti, qualità Bella): 569 draw call, ~541.000 triangoli; Three.js e modelli (~216 kB gzip) caricati solo con la scheda 3D o l'export.
 - 254 oggetti in scena: ~22 ms per fotogramma durante il trascinamento in Chromium headless senza GPU.
 
