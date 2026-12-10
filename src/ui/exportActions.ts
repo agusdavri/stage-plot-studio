@@ -195,21 +195,52 @@ export const DEFAULT_PDF: PdfOptions = {
   },
 };
 
-export async function buildPdfBytes(o: PdfOptions): Promise<Uint8Array> {
+/** inquadrature 3D già calcolate: non cambiano finché non cambiano le scene o la lingua */
+const shotCache = new WeakMap<object, Map<string, Promise<string[]>>>();
+
+function sceneShots(project: Project, scene: Scene, w: number, h: number): Promise<string[]> {
+  // la chiave è l'array delle scene: le opzioni di esportazione non lo ricreano
+  let m = shotCache.get(project.scenes);
+  if (!m) shotCache.set(project.scenes, (m = new Map()));
+  const key = `${scene.id}|${w}|${store.ui.lang}|${project.customItems.length}`;
+  let p = m.get(key);
+  if (!p) {
+    p = import('../three/offscreen').then(({ renderSceneShots }) =>
+      renderSceneShots(project, scene, ['foh', 'top'], w, h, store.ui.lang),
+    );
+    p.catch(() => m!.delete(key));
+    m.set(key, p);
+  }
+  return p;
+}
+
+export interface PdfBuild {
+  bytes: Uint8Array;
+  /** prima pagina di ogni sezione presente nel documento */
+  pages: Record<string, number>;
+}
+
+/** costruisce il PDF; `preview` usa inquadrature 3D più piccole per aggiornare in fretta */
+export async function buildPdfDoc(o: PdfOptions, preview = false): Promise<PdfBuild> {
   const { buildPdf } = await import('../pdf/pdf');
+  const project = store.project;
   let shots: Record<string, string[]> = {};
   if (o.sections.view3d) {
     try {
-      const { renderSceneShots } = await import('../three/offscreen');
-      const scenes = o.allScenes ? store.project.scenes : [store.scene];
-      for (const s of scenes)
-        shots[s.id] = await renderSceneShots(store.project, s, ['foh', 'top'], 1600, 900, store.ui.lang);
+      const scenes = o.allScenes ? project.scenes : [store.scene];
+      for (const s of scenes) shots[s.id] = await sceneShots(project, s, preview ? 960 : 1600, preview ? 540 : 900);
     } catch (e) {
       console.warn('3D non disponibile per il PDF', e);
       shots = {};
     }
   }
-  return buildPdf(store.project, { hierarchy: store.ui.hierarchy, ...o }, store.ui.lang, shots);
+  const pages: Record<string, number> = {};
+  const bytes = await buildPdf(project, { hierarchy: store.ui.hierarchy, ...o }, store.ui.lang, shots, pages);
+  return { bytes, pages };
+}
+
+export async function buildPdfBytes(o: PdfOptions): Promise<Uint8Array> {
+  return (await buildPdfDoc(o)).bytes;
 }
 
 export async function exportPdf(o: PdfOptions) {

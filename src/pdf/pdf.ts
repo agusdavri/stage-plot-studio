@@ -486,7 +486,12 @@ export async function buildPdf(
   o: PdfOptions,
   lang: Lang,
   shots: Record<string, string[]>,
+  /** se passato, riceve la prima pagina di ogni sezione (chiavi di `o.sections`) */
+  pages?: Record<string, number>,
 ): Promise<Uint8Array> {
+  const mark = (key: string) => {
+    if (pages && pages[key] === undefined) pages[key] = doc.getNumberOfPages();
+  };
   const doc = new jsPDF({ orientation: o.orientation, unit: 'mm', format: o.format, compress: true });
   doc.setProperties({ title: pdfText(project.meta.title), subject: t('pdf.techSheet'), creator: 'Stage Plot Studio' });
   const c: Ctx = {
@@ -501,17 +506,19 @@ export async function buildPdf(
   };
   const S = o.sections;
   let first = true;
-  const start = (section: string) => {
+  const start = (key: string, section: string) => {
     if (first) {
       first = false;
       c.section = section;
       c.y = c.M + 12;
       pageTitle(c, section);
     } else newPage(c, section);
+    mark(key);
   };
   if (S.cover) {
     first = false;
     cover(c);
+    mark('cover');
   }
   const scenes = o.allScenes
     ? project.scenes
@@ -522,7 +529,7 @@ export async function buildPdf(
     const draw = { theme: 'light' as const, lang, layers: o.layers, scale: PX_PER_M, hierarchy: o.hierarchy ?? true };
     const elev = { ...draw, viewTitle: false };
     if (S.plan) {
-      start(t('pdf.plan') + sfx);
+      start('plan', t('pdf.plan') + sfx);
       const r = renderPlanSvg(project, scene, draw);
       // scala di stampa esatta e "tonda" (1:50, 1:75, 1:100…), misurabile col righello
       const availW = c.W - 2 * c.M;
@@ -539,7 +546,7 @@ export async function buildPdf(
       c.y = d.y + d.h + 10;
     }
     if (S.elevations) {
-      start(t('pdf.elevations') + sfx);
+      start('elevations', t('pdf.elevations') + sfx);
       const f = renderElevationSvg(project, scene, 'front', elev);
       const sd = renderElevationSvg(project, scene, 'side', elev);
       const availW = c.W - 2 * c.M;
@@ -586,7 +593,7 @@ export async function buildPdf(
     }
     const sh = shots[scene.id] ?? [];
     if (S.view3d && sh.length) {
-      start(t('pdf.view3d') + sfx);
+      start('view3d', t('pdf.view3d') + sfx);
       const availW = c.W - 2 * c.M;
       const names = [t('pdf.shotFoh'), t('pdf.shotTop')];
       const side = c.W > c.H && sh.length > 1;
@@ -624,22 +631,22 @@ export async function buildPdf(
       }
     }
     if (S.inputs && scene.channels.length) {
-      start(t('tbl.inputs') + sfx);
+      start('inputs', t('tbl.inputs') + sfx);
       drawTable(c, inputTable(project, scene, false), 7.6, { dropEmpty: true });
     }
     if (S.outputs && scene.outputs.length) {
-      start(t('tbl.outputs') + sfx);
+      start('outputs', t('tbl.outputs') + sfx);
       drawTable(c, outputTable(scene, lang, project), 7.6, { dropEmpty: true });
     }
     if (S.monitors) {
       const mt = monitorTable(scene, lang, project);
       if (mt.rows.length) {
-        start(t('tab.monitor') + sfx);
+        start('monitors', t('tab.monitor') + sfx);
         drawTable(c, mt, 7.8, { dropEmpty: true });
       }
     }
     if (S.patch && (scene.channels.length || scene.outputs.length)) {
-      start(t('tbl.patch') + sfx);
+      start('patch', t('tbl.patch') + sfx);
       if (scene.stageboxes.length)
         drawTable(
           c,
@@ -654,7 +661,7 @@ export async function buildPdf(
     if (S.bom) {
       const tb = bomTable(project, scene, lang);
       if (tb.rows.length) {
-        start(t('tbl.bom') + sfx);
+        start('bom', t('tbl.bom') + sfx);
         drawTable(c, tb);
         paragraph(c, `${t('rider.totalWeight')}: ${fmtNum(totalWeight(project, scene), 0)} kg`);
       }
@@ -662,7 +669,7 @@ export async function buildPdf(
     if (S.cables) {
       const tb = cablesTable(scene);
       if (tb.rows.length) {
-        start(t('tbl.cables') + sfx);
+        start('cables', t('tbl.cables') + sfx);
         paragraph(c, t('pdf.cablesNote'), 8.5);
         drawTable(c, tb);
       }
@@ -672,7 +679,7 @@ export async function buildPdf(
         objectName(ob, lang, project),
       );
       if (pw.items.length) {
-        start(t('rider.powerTitle') + sfx);
+        start('power', t('rider.powerTitle') + sfx);
         keyValues(c, [
           [
             t('pw.total'),
@@ -696,7 +703,7 @@ export async function buildPdf(
       }
     }
     if (S.notes && scene.notes) {
-      start(t('pdf.notes') + sfx);
+      start('notes', t('pdf.notes') + sfx);
       paragraph(c, scene.notes);
     }
   }
@@ -721,11 +728,12 @@ export async function buildPdf(
         ),
       ],
     ];
-    start(t('tab.rider'));
+    start('rider', t('tab.rider'));
     keyValues(c, rows, 38);
   }
   if (S.notes && project.meta.notes) {
     subTitle(c, t('pdf.notes'));
+    mark('notes');
     paragraph(c, project.meta.notes);
   }
   if (S.checklists) {
@@ -736,7 +744,7 @@ export async function buildPdf(
       ['soundcheck', cl.soundcheck],
     ] as const;
     if (groups.some(([, g]) => g.length)) {
-      start(t('pdf.checklists'));
+      start('checklists', t('pdf.checklists'));
       for (const [k, g] of groups) {
         if (!g.length) continue;
         subTitle(c, t(`cl.${k}`));

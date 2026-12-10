@@ -318,8 +318,41 @@ export const LabelSettingsSchema = z.object({
 });
 export type LabelSettings = z.infer<typeof LabelSettingsSchema>;
 
+const BoolMapSchema = z.record(z.string(), z.boolean());
+
+/**
+ * ultime opzioni di esportazione scelte per questo progetto: tutte facoltative, così i file
+ * vecchi si aprono uguali e le voci mancanti prendono le ultime usate nel browser o i predefiniti
+ */
+export const ExportSettingsSchema = z.object({
+  pdf: z
+    .object({
+      format: z.enum(['a4', 'a3']).optional(),
+      orientation: z.enum(['landscape', 'portrait']).optional(),
+      allScenes: z.boolean().optional(),
+      sections: BoolMapSchema.optional(),
+      layers: BoolMapSchema.optional(),
+    })
+    .optional(),
+  image: z
+    .object({
+      view: z.enum(['plan', 'front', 'side']).optional(),
+      theme: z.enum(['light', 'dark']).optional(),
+      scale: z.number().positive().optional(),
+      margin: z.number().nonnegative().optional(),
+      labels: z.boolean().optional(),
+      grid: z.boolean().optional(),
+      dimensions: z.boolean().optional(),
+      layers: BoolMapSchema.optional(),
+    })
+    .optional(),
+  preset3d: z.string().optional(),
+});
+export type ExportSettings = z.infer<typeof ExportSettingsSchema>;
+
 export const SettingsSchema = z.object({
   labels: LabelSettingsSchema.default({}),
+  export: ExportSettingsSchema.optional(),
   scribbleMax: z.number().int().positive().default(8),
   consoleModel: z.string().default('generic'),
   temperatureC: z.number().default(20),

@@ -3761,3 +3761,108 @@ table.data td select:not([multiple]) {
 table.data td input:not([type='checkbox']) {
   text-overflow: ellipsis;
 }
+
+/* esporta: opzioni a sinistra, anteprima del PDF a destra (decisioni 89-90) */
+.card.export-hero {
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  align-items: stretch;
+}
+.export-opts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.sec-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sec-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--ctl-h-sm);
+}
+.sec-list li .check {
+  flex: 1;
+  min-width: 0;
+}
+.sec-list li.off .check {
+  color: var(--fg-3);
+}
+.sec-page {
+  font-size: var(--t-xs);
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+button.sec-page {
+  border: 0;
+  background: none;
+  padding: var(--s-half) var(--s-2);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+button.sec-page:hover {
+  background: var(--bg-3);
+  color: var(--fg);
+}
+button.sec-page.on {
+  background: var(--bg-3);
+  color: var(--fg);
+}
+.export-preview {
+  min-width: 0;
+}
+.export-preview .preview-status {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+.pdf-frame {
+  position: relative;
+  height: min(76vh, 860px);
+  min-height: 420px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--bg-3);
+  overflow: hidden;
+}
+.pdf-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--bg-3);
+}
+.pdf-frame iframe.loading {
+  opacity: 0;
+  pointer-events: none;
+}
+.pdf-frame.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-3);
+  padding: var(--s-6);
+  text-align: center;
+  color: var(--fg-3);
+}
+@media (max-width: 900px) {
+  .card.export-hero {
+    grid-template-columns: 1fr;
+  }
+  .pdf-frame {
+    height: 60vh;
+    min-height: 320px;
+  }
+}
+@media (max-width: 640px) {
+  .pdf-frame {
+    height: 38vh;
+    min-height: 240px;
+  }
+}

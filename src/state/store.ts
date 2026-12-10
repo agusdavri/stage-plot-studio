@@ -1,6 +1,6 @@
 import { useEffect, useReducer } from 'preact/hooks';
 import { activeScene } from '../model/ops';
-import type { Project, Scene } from '../model/schema';
+import type { ExportSettings, Project, Scene } from '../model/schema';
 import { createProject } from '../model/factory';
 import type { Lang } from '../library';
 
@@ -66,6 +66,12 @@ export interface UIState {
 type Listener = () => void;
 
 const MAX_HISTORY = 1000;
+
+/** le opzioni di esportazione restano quelle attuali quando si annulla o si ripete */
+function keepExportSettings(target: Project, current: Project): Project {
+  if (target.settings.export === current.settings.export) return target;
+  return { ...target, settings: { ...target.settings, export: current.settings.export } };
+}
 
 export class Store {
   project: Project;
@@ -157,6 +163,17 @@ export class Store {
     return true;
   }
 
+  /**
+   * salva le opzioni di esportazione nel progetto senza voce di cronologia: sono preferenze
+   * del documento, non modifiche al palco, e annulla/ripeti non devono toccarle
+   */
+  setExportSettings(x: ExportSettings) {
+    if (this.ui.readOnly) return;
+    const p = this.project;
+    this.project = { ...p, updatedAt: new Date().toISOString(), settings: { ...p.settings, export: x } };
+    this.afterChange();
+  }
+
   /** sostituisce l'intero progetto (apertura file) azzerando la cronologia */
   load(p: Project, readOnly = false) {
     this.project = p;
@@ -208,7 +225,7 @@ export class Store {
     const e = this.undoStack.pop();
     if (!e) return;
     this.redoStack.push({ p: this.project, label: e.label });
-    this.project = e.p;
+    this.project = keepExportSettings(e.p, this.project);
     this.pruneSelection();
     this.afterChange();
   }
@@ -216,7 +233,7 @@ export class Store {
     const e = this.redoStack.pop();
     if (!e) return;
     this.undoStack.push({ p: this.project, label: e.label });
-    this.project = e.p;
+    this.project = keepExportSettings(e.p, this.project);
     this.pruneSelection();
     this.afterChange();
   }
