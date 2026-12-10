@@ -28,18 +28,20 @@ Ultimo aggiornamento: 9 dicembre 2026.
 - [x] Wizard "Nuovo progetto": preset di palco (vuoto, club, teatro, festival, conferenza, semicircolare) e modelli, titolo obbligatorio, evento, data, forma e misure del palco con anteprima dal vivo, scelta di dove salvare.
 - [x] Progetto collegato a un file `.spstudio` sul computer (Chrome/Edge): si riscrive a ogni salvataggio automatico, si ritrova riaprendo il progetto, carica la versione del file se è più recente (sincronizzazione con iCloud/Drive/Dropbox). Su Safari e Firefox il file si scarica. La barra di stato mostra dove è salvato il progetto e lo stato del salvataggio.
 - [x] Secondo giro di rifinitura: numeri nel carattere di sistema, ambra solo per azioni e selezione, frecce dei menu disegnate come le icone, porte del patch con canale e nome leggibili, benvenuto su 3 colonne, campi dei calcoli allineati (decisione 53).
-- [x] Test: 62 unitari, 19 end-to-end (creazione, elementi, canali, salvataggio e ricarica, export PDF/PNG/SVG/DXF/CSV/.spstudio e riapertura, 3D, link condiviso, palette e lingua, modelli e pagine, primo utilizzo senza istruzioni, nomi e tooltip dei pulsanti icona, focus visibile da tastiera, navigazione su telefono, pizzico e spostamento col dito, apertura offline, spostamento nella vista frontale, gerarchia visiva, wizard con misure scelte, file collegato e download dove l'API manca, modelli di marca). Contrasto AA verificato su tutte le pagine nei due temi (`npm run check:contrast`).
+- [x] Vista 3D da pre-produzione: modelli procedurali dettagliati per ogni famiglia, materiali PBR e texture procedurali, environment map, ombre morbide, occlusione ambientale, luci di scena, qualità Auto/Bozza/Bella/Presentazione e inquadrature Regia FOH, Pubblico, Dall'alto, Dalla batteria con transizione (decisioni 54-58, `docs/redesign/3D-AUDIT.md`).
+- [x] Test: 69 unitari (scena 3D d'esempio in tre qualità, ogni oggetto del catalogo con un modello 3D non vuoto), 19 end-to-end (creazione, elementi, canali, salvataggio e ricarica, export PDF/PNG/SVG/DXF/CSV/.spstudio e riapertura, 3D, link condiviso, palette e lingua, modelli e pagine, primo utilizzo senza istruzioni, nomi e tooltip dei pulsanti icona, focus visibile da tastiera, navigazione su telefono, pizzico e spostamento col dito, apertura offline, spostamento nella vista frontale, gerarchia visiva, wizard con misure scelte, file collegato e download dove l'API manca, modelli di marca). Contrasto AA verificato su tutte le pagine nei due temi (`npm run check:contrast`).
 - [x] Documentazione: README, formato file, scorciatoie, decisioni, sistema visivo e primo utilizzo (`docs/redesign/`).
 
 ## Misure
 
 - Primo caricamento: 149,3 kB gzip in tutto (JS 118,7 + dizionario della lingua 11,9 + fflate 6,6 + runtime 0,8 + CSS 11,3); catalogo dei modelli di marca (8,0) atteso all'avvio in un chunk separato; Three.js, PDF, l'altra lingua, le pagine secondarie e i dialoghi (wizard compreso) caricati a richiesta. Prima del wizard: 149,9 kB.
+- Vista 3D (scena d'esempio + 120 oggetti, qualità Bella): 569 draw call, ~541.000 triangoli; Three.js e modelli (~216 kB gzip) caricati solo con la scheda 3D o l'export.
 - 254 oggetti in scena: ~22 ms per fotogramma durante il trascinamento in Chromium headless senza GPU.
 
 ## Limiti noti
 
 - Nelle viste frontale e laterale si spostano gli oggetti in larghezza (o profondità) e in altezza; dimensioni, rotazione e aggiunta di elementi restano in pianta.
-- Gli oggetti 3D sono forme semplificate per categoria, non modelli dei prodotti reali.
+- I modelli 3D sono procedurali e stilizzati: sagome e proporzioni dei prodotti reali, senza loghi né dettagli fotografici.
 - Sul telefono l'app è pensata per consultare ed esportare; l'editing comodo richiede tablet o computer. Sulla pianta si zooma con due dita e si sposta la vista trascinando uno spazio vuoto.
 - I limiti di caratteri delle console sono indicativi.
 - Corrente, protezioni e lunghezze dei cavi sono stime per la pianificazione.
@@ -55,6 +57,5 @@ Ultimo aggiornamento: 9 dicembre 2026.
 - Gesti touch avanzati (rotazione a due dita, selezione rettangolare col dito).
 - Import di una planimetria (PDF/immagine/DXF) come sfondo in scala.
 - Export di scene/nomi canale nei formati nativi delle console più diffuse.
-- Modelli 3D più dettagliati per gli elementi principali.
 - Stampa di etichette per cavi e stagebox.
 - Collaborazione in tempo reale opzionale.
