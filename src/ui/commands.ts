@@ -18,6 +18,8 @@ import {
   generateChannelsFor,
   groupObjects,
   isObjectEditable,
+  moveChannels,
+  nudgeChannels,
   removeObjects,
   reorder,
   translateObject,
@@ -244,6 +246,17 @@ export function addChannel(after?: number) {
     else sc.channels.splice(after + 1, 0, c);
   });
   store.selectChannels([id]);
+}
+
+/** sposta i canali selezionati: di una riga (-1/+1) o in cima/in fondo ('top'/'bottom') */
+export function moveSelectedChannels(to: -1 | 1 | 'top' | 'bottom') {
+  const ids = store.ui.selectedChannels;
+  if (!ids.length || store.ui.readOnly) return;
+  store.commit(t('hist.reorderChannels'), (_p, sc) => {
+    if (to === 'top') moveChannels(sc, ids, 0);
+    else if (to === 'bottom') moveChannels(sc, ids, sc.channels.length);
+    else nudgeChannels(sc, ids, to);
+  });
 }
 
 export function deleteChannels(ids: string[]) {

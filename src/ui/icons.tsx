@@ -92,6 +92,7 @@ const P: Record<string, string> = {
 
   // pagine
   channels: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  columns: 'M3 4h18v16H3zM9 4v16M15 4v16',
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   patch: `${C(6, 6, 2.5)}${C(18, 18, 2.5)}${C(18, 6, 2.5)}M6 8.5V13a5 5 0 0 0 5 5h4.5M15.5 6H11`,
   monitor: 'M3 19h18L18 7H6zM9 7V5h6v2M12 13h.01M9.5 13a2.5 2.5 0 0 0 5 0',

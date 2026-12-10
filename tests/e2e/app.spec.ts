@@ -513,3 +513,45 @@ test('menu Aggiungi uscita sopra la tabella e dentro la finestra anche se è alt
   await menu.locator('button').first().click();
   await expect(page.locator('[data-testid=page-channels] tr')).not.toHaveCount(before);
 });
+
+test('lista canali: caselle di selezione, spostamento di gruppo, colonne nascoste', async ({ page }) => {
+  await startEmpty(page);
+  await page.getByTestId('tab-channels').click();
+  await page.getByTestId('ch-templates').first().click();
+  await page.locator('.menu button').first().click();
+  const table = page.locator('[data-testid=page-channels] [data-testid=channel-table]');
+  const names = () =>
+    table.locator('[data-testid^=ch-name-]').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+  const before = await names();
+  expect(before.length).toBeGreaterThan(4);
+  // due caselle: selezione additiva senza tasti modificatori
+  await page.getByTestId('ch-sel-2').check();
+  await page.getByTestId('ch-sel-4').check();
+  await expect(page.getByTestId('ch-selbar')).toContainText('2');
+  await page.getByTestId('ch-move-up').click();
+  const after = await names();
+  expect(after.slice(0, 4)).toEqual([before[1], before[0], before[3], before[2]]);
+  // shift + clic su un'altra riga: intervallo, senza selezionare il testo delle celle
+  await table.locator('tbody tr[data-ch="6"] td.num').click({ modifiers: ['Shift'] });
+  expect(await page.evaluate(() => String(window.getSelection()))).toBe('');
+  // seleziona tutto / niente dall'intestazione
+  await page.getByTestId('ch-select-all').check();
+  await expect(page.getByTestId('ch-selbar')).toContainText(String(before.length));
+  await page.getByTestId('ch-clear-sel').click();
+  await expect(page.getByTestId('ch-selbar')).toHaveCount(0);
+  // colonne: nascoste e ricordate dopo il ricaricamento
+  const cols = table.locator('thead th');
+  const n = await cols.count();
+  await page.getByTestId('ch-columns').first().click();
+  await page.getByTestId('ch-col-source').uncheck();
+  await expect(cols).toHaveCount(n - 1);
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await page.getByTestId('tab-channels').click();
+  await expect(cols).toHaveCount(n - 1);
+  // elimina i canali selezionati
+  await page.getByTestId('ch-sel-1').check();
+  await page.getByTestId('ch-sel-2').check();
+  await page.getByTestId('ch-delete-sel').click();
+  await expect(table.locator('tbody tr[data-ch]')).toHaveCount(before.length - 2);
+});

@@ -2,7 +2,9 @@
 import { store, type Tab, type Tool } from '../state/store';
 import {
   copySelection,
+  deleteChannels,
   deleteSelection,
+  moveSelectedChannels,
   duplicateSelection,
   generateChannelsForSelection,
   groupSelection,
@@ -137,6 +139,15 @@ export const SHORTCUT_GROUPS: { title: string; items: [string, string][] }[] = [
     ],
   },
   {
+    title: 'shortcuts.channels',
+    items: [
+      ['Shift + click / Ctrl + click', 'shortcuts.chSelect'],
+      ['Alt+↑ / Alt+↓', 'shortcuts.chMove'],
+      ['Ctrl+A', 'shortcuts.chAll'],
+      ['Canc / Backspace', 'shortcuts.chDelete'],
+    ],
+  },
+  {
     title: 'shortcuts.mouse',
     items: [
       ['Shift + click', 'shortcuts.addSel'],
@@ -153,6 +164,8 @@ function isTyping(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null;
   if (!el) return false;
   const tag = el.tagName;
+  // una casella di spunta a fuoco (es. selezione dei canali) non sta ricevendo testo
+  if (tag === 'INPUT' && ['checkbox', 'radio'].includes((el as HTMLInputElement).type)) return false;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
 }
 
@@ -203,6 +216,24 @@ export function installKeyboard(): () => void {
     }
     if (e.key === '?') {
       store.setUI({ dialog: 'shortcuts' });
+      return;
+    }
+    if (store.ui.tab === 'channels' && !mod) {
+      const chs = store.ui.selectedChannels;
+      if ((e.key === 'Delete' || e.key === 'Backspace') && chs.length && !store.ui.readOnly) {
+        e.preventDefault();
+        deleteChannels(chs);
+        return;
+      }
+      if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && chs.length) {
+        e.preventDefault();
+        moveSelectedChannels(e.key === 'ArrowUp' ? -1 : 1);
+        return;
+      }
+    }
+    if (store.ui.tab === 'channels' && mod && k === 'a') {
+      e.preventDefault();
+      store.selectChannels(store.scene.channels.map((c) => c.id));
       return;
     }
     if (!plan) return;

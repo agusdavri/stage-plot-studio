@@ -3435,7 +3435,81 @@ textarea:focus-visible {
   flex: 1;
 }
 table.data .w-grip {
-  width: 24px;
+  width: 52px;
+  white-space: nowrap;
+  padding-left: var(--s-2);
+}
+/* casella di selezione dei canali: area di clic grande quanto la cella */
+.ch-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 28px;
+  cursor: pointer;
+  vertical-align: middle;
+}
+table.data .w-grip .drag-handle {
+  vertical-align: middle;
+}
+.ch-check input {
+  margin: 0;
+  cursor: pointer;
+}
+/* le righe si selezionano, il testo delle celle no; i campi restano modificabili */
+table.ch-table tbody td {
+  user-select: none;
+  -webkit-user-select: none;
+}
+table.ch-table tbody td input,
+table.ch-table tbody td textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+table.ch-table tbody tr {
+  cursor: default;
+}
+/* barra delle azioni sui canali selezionati */
+.sel-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-1) var(--s-3);
+  min-height: 44px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+  overflow-x: auto;
+}
+.sel-bar .sel-count {
+  font-weight: var(--w-bold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.col-pop {
+  min-width: 340px;
+}
+.col-pop > .row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--s-2);
+}
+.menu .col-pop > .row > .btn {
+  flex: 1;
+  width: auto;
+  justify-content: center;
+}
+.col-pop .col-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: var(--s-3);
+}
+.menu.popover .col-pop label.check {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  min-height: 30px;
+  font-size: var(--t-sm);
 }
 table.data .w-n {
   width: 40px;

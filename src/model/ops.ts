@@ -286,6 +286,21 @@ export function moveChannels(scene: Scene, ids: string[], toIndex: number) {
   scene.channels = [...before, ...moving, ...after];
 }
 
+/** sposta di una riga in su (-1) o in giù (+1) i canali indicati, anche non contigui;
+ * quelli già in cima (o in fondo) restano fermi e gli altri non li scavalcano */
+export function nudgeChannels(scene: Scene, ids: string[], dir: -1 | 1) {
+  const set = new Set(ids);
+  const a = scene.channels.slice();
+  if (dir < 0) {
+    for (let i = 1; i < a.length; i++)
+      if (set.has(a[i].id) && !set.has(a[i - 1].id)) [a[i - 1], a[i]] = [a[i], a[i - 1]];
+  } else {
+    for (let i = a.length - 2; i >= 0; i--)
+      if (set.has(a[i].id) && !set.has(a[i + 1].id)) [a[i + 1], a[i]] = [a[i], a[i + 1]];
+  }
+  scene.channels = a;
+}
+
 export function channelNumber(scene: Scene, id: string): number {
   return scene.channels.findIndex((c) => c.id === id) + 1;
 }

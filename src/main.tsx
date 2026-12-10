@@ -17,6 +17,7 @@ interface Prefs {
   bottomOpen: boolean;
   bottomHeight: number;
   onboarded: boolean;
+  chHidden: string[];
 }
 
 const prefs = loadPrefs<Prefs>({
@@ -27,6 +28,7 @@ const prefs = loadPrefs<Prefs>({
   bottomOpen: true,
   bottomHeight: 220,
   onboarded: false,
+  chHidden: [],
 });
 setLang(prefs.lang);
 const narrow = window.innerWidth < 900;
@@ -38,6 +40,7 @@ store.ui = {
   rightOpen: prefs.rightOpen && !narrow,
   bottomOpen: prefs.bottomOpen && window.innerHeight > 560 && window.innerWidth >= 640,
   bottomHeight: prefs.bottomHeight,
+  chHidden: Array.isArray(prefs.chHidden) ? prefs.chHidden.filter((x) => typeof x === 'string') : [],
 };
 
 // ---------------------------------------------------------------- salvataggio automatico
@@ -73,6 +76,7 @@ store.subscribe(() => {
     bottomOpen: u.bottomOpen,
     bottomHeight: Math.round(u.bottomHeight),
     onboarded: true,
+    chHidden: u.chHidden,
   };
   const s = JSON.stringify(next);
   if (s !== prevPrefs) {
