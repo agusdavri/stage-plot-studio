@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'preact/compat';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { downloadBlob, pickFile, readFileBytes } from '../io/download';
 import { GLYPH_NAMES } from '../library/glyphs';
@@ -312,6 +312,9 @@ function CommandPalette() {
     })),
   ];
   useEffect(() => setIdx(0), [q]);
+  // fuoco subito, prima del disegno: l'attributo autofocus scatta un fotogramma dopo e i primi
+  // tasti battuti dopo Ctrl+K finivano alla pagina (e alle sue scorciatoie)
+  useLayoutEffect(() => input.current?.focus(), []);
   const exec = (i: number) => {
     const c = all[i];
     if (!c) return;
