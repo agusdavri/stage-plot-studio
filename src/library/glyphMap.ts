@@ -101,8 +101,12 @@ const groups: Record<string, string[]> = {
   cableramp: ['cable-ramp', 'cable-ramp-5ch', 'cable-tray'],
 };
 
-/** i file per famiglia (./symbols) vincono sulla mappa storica qui sopra */
-export const GLYPH_BY_ITEM: Map<string, string> = new Map([
-  ...Object.entries(groups).flatMap(([g, ids]) => ids.map((id) => [id, g] as [string, string])),
-  ...FAMILY_ITEMS,
-]);
+/**
+ * Simbolo di famiglia (mappa storica qui sopra): la vista 3D lo usa per scegliere il
+ * modello, quindi non cambia quando la pianta usa una sagoma propria.
+ */
+export const FAMILY_BY_ITEM: Map<string, string> = new Map(
+  Object.entries(groups).flatMap(([g, ids]) => ids.map((id) => [id, g] as [string, string])),
+);
+/** simbolo 2D di ogni elemento (file per famiglia in ./symbols) */
+export const GLYPH_BY_ITEM: Map<string, string> = new Map(FAMILY_ITEMS);

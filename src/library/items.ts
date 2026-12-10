@@ -1,5 +1,5 @@
 import type { LayerId, ObjectKind } from '../model/schema';
-import { GLYPH_BY_ITEM } from './glyphMap';
+import { FAMILY_BY_ITEM, GLYPH_BY_ITEM } from './glyphMap';
 
 export type Shape3D =
   | 'box'
@@ -98,7 +98,10 @@ export interface LibraryItem {
   w: number;
   d: number;
   h: number;
+  /** simbolo della pianta (sagoma propria dell'elemento) */
   glyph: string;
+  /** simbolo di famiglia, usato dalla vista 3D per scegliere il modello */
+  family?: string;
   layer: LayerId;
   shape: Shape3D;
   z?: number;
@@ -1804,7 +1807,11 @@ add('annotations', 'note-audience', 'Freccia «Pubblico»', '“Audience” arro
 add('annotations', 'note-north', 'Nord', 'North arrow', 0.8, 0.8, 0, 'box', { kind: 'arrow', shape: 'zone' });
 add('annotations', 'note-zone', 'Area evidenziata', 'Highlighted area', 3, 2, 0, 'zone', { shape: 'zone' });
 
-for (const i of items) i.glyph = GLYPH_BY_ITEM.get(i.id) ?? i.glyph;
+function applySymbols(i: LibraryItem) {
+  i.family = FAMILY_BY_ITEM.get(i.id) ?? i.glyph;
+  i.glyph = GLYPH_BY_ITEM.get(i.id) ?? i.family;
+}
+for (const i of items) applySymbols(i);
 
 export const LIBRARY: LibraryItem[] = items;
 export const LIBRARY_BY_ID: Map<string, LibraryItem> = new Map(items.map((i) => [i.id, i]));
@@ -1818,7 +1825,7 @@ export function extendLibrary(register: (addFn: typeof add) => void): void {
   const from = items.length;
   register(add);
   for (const i of items.slice(from)) {
-    i.glyph = GLYPH_BY_ITEM.get(i.id) ?? i.glyph;
+    applySymbols(i);
     LIBRARY_BY_ID.set(i.id, i);
   }
 }

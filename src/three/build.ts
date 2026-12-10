@@ -196,7 +196,7 @@ function objectModel(
     o,
     item,
     id: item?.id ?? o.type,
-    glyph: item?.glyph ?? 'box',
+    glyph: item?.family ?? item?.glyph ?? 'box',
     tint: familyTint(project, o),
     w: Math.max(0.02, o.w),
     d: Math.max(0.02, o.d),
