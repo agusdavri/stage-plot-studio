@@ -20,6 +20,7 @@ import {
   fmtM,
   planLabelsSvg,
   planFixedObstacles,
+  stageLabelArea,
   objectSymbolSvg,
   PALETTES,
   renderElevationSvg,
@@ -81,6 +82,8 @@ export function Canvas2D() {
   const [measure, setMeasure] = useState<{ a: Point; b: Point } | null>(null);
   const [cablePts, setCablePts] = useState<Point[] | null>(null);
   const [hover, setHover] = useState<Point | null>(null);
+  // oggetto sotto il mouse: la sua etichetta si evidenzia (e viceversa si capisce a chi appartiene)
+  const [hoverId, setHoverId] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [spaceDown, setSpaceDown] = useState(false);
   const readOnly = ui.readOnly;
@@ -245,6 +248,7 @@ export function Canvas2D() {
         tiers,
         undefined,
         planFixedObstacles(scene, ui.lang),
+        stageLabelArea(scene),
       ),
     [scene.objects, scene.channels, scene.layers, scene.stage, ui.theme, ui.lang, ui.hierarchy, ui.selection.join(',')],
   );
@@ -1029,6 +1033,8 @@ export function Canvas2D() {
                   opacity={dimAttr(o).opacity}
                   data-tier={tierOf(o).tier}
                   transform={`translate(${o.x} ${o.y}) rotate(${o.rotation})`}
+                  onPointerEnter={() => setHoverId(o.id)}
+                  onPointerLeave={() => setHoverId((h) => (h === o.id ? null : h))}
                 >
                   <rect x={-o.w / 2} y={-o.d / 2} width={o.w} height={o.d} fill="transparent" />
                   <g dangerouslySetInnerHTML={{ __html: symbolFor(o, ui.theme, tierOf(o).style.stroke) }} />
@@ -1047,6 +1053,14 @@ export function Canvas2D() {
                   )}
                 </g>
               ))}
+              <style>
+                {[...new Set([...ui.selection, ...(hoverId ? [hoverId] : [])])]
+                  .map(
+                    (id) =>
+                      `.plan-labels [data-label="${CSS.escape(id)}"] text{fill:var(--accent);opacity:1}.plan-labels g[data-label="${CSS.escape(id)}"]{stroke:var(--accent);fill:var(--accent);opacity:1}`,
+                  )
+                  .join('')}
+              </style>
               <g style="pointer-events:none" dangerouslySetInnerHTML={{ __html: labelsMarkup }} />
               {notes
                 .filter((o) => o.kind !== 'cable')

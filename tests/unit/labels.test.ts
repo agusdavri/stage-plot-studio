@@ -3,11 +3,40 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { TEMPLATES, buildExampleProject, buildStressScene } from '../../src/templates/projects';
 import { renderPlanSvg } from '../../src/render/svg';
 import { labelOverlaps, layoutLabels, type Obstacle } from '../../src/render/labels';
+import { createProject } from '../../src/model/factory';
+import { objectFromItem } from '../../src/model/ops';
+import { getItem } from '../../src/library';
+import { ChannelSchema } from '../../src/model/schema';
 
-/** riquadri delle targhette nell'SVG della pianta (il primo <rect> di ogni data-label) */
+/** palco piccolo e affollato (come la segnalazione dell'utente): 6×4 m, batteria ruotata, archi e fiati vicini */
+function buildSmall() {
+  const p = createProject('Piccolo');
+  const s = p.scenes[0];
+  Object.assign(s.stage, { width: 6, depth: 4, height: 0.3 });
+  let ch = 0;
+  const add = (type: string, x: number, y: number, extra: Record<string, unknown> = {}, chans = 1) => {
+    const o = objectFromItem(getItem(type)!, x, y, extra);
+    s.objects.push(o);
+    for (let i = 0; i < chans; i++) s.channels.push(ChannelSchema.parse({ id: `c${++ch}`, objectId: o.id }));
+    return o;
+  };
+  add('drumkit-4', 1.9, 1.2, { rotation: 22 }, 7);
+  add('keyboard-61', -1.9, 1.0, { rotation: -28, label: 'Tastiera' }, 2);
+  add('gtr-electric', -0.4, 1.1, { label: 'Chitarra' }, 0);
+  add('bass-4', 1.6, 2.8, { label: 'Basso' }, 1);
+  add('violin', -2.5, 3.4, { label: 'V. 1' });
+  add('violin', -2.0, 2.8, { label: 'V. 2' });
+  add('violin', -1.5, 2.6, { label: 'V. 3' });
+  add('flute', -0.9, 2.5, { label: 'Flauto 1' });
+  add('flute', -0.1, 2.7, { label: 'Flauto 2' });
+  add('vox-lead', 0, 3.4, { label: 'Vox' });
+  return p;
+}
+
+/** riquadri delle etichette nell'SVG della pianta (attributo data-box) */
 function chipRects(svg: string) {
   const out: { id: string; x: number; y: number; w: number; h: number }[] = [];
-  const re = /<g data-label="([^"]+)"><rect x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)"/g;
+  const re = /<g data-label="([^"]+)" data-box="([-\d.]+) ([-\d.]+) ([\d.]+) ([\d.]+)"/g;
   for (const m of svg.matchAll(re)) out.push({ id: m[1], x: +m[2], y: +m[3], w: +m[4], h: +m[5] });
   return out;
 }
@@ -47,6 +76,7 @@ describe('etichette della pianta', () => {
   const cases = [
     ...TEMPLATES.map((t) => ({ id: t.id, build: t.build })),
     { id: 'esempio', build: buildExampleProject },
+    { id: 'piccolo', build: buildSmall },
   ];
   for (const c of cases)
     it(`${c.id}: nessuna targhetta sovrapposta a un'altra`, () => {
@@ -59,6 +89,14 @@ describe('etichette della pianta', () => {
         expect(labelOverlaps(rs)).toEqual([]);
       }
     });
+  it('piccolo: ogni etichetta resta attaccata al suo oggetto (richiamo corto o nessuno)', () => {
+    const p = buildSmall();
+    const { svg } = renderPlanSvg(p, p.scenes[0], { scale: 120 });
+    for (const m of svg.matchAll(
+      /<line x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)" stroke-width="0.012"/g,
+    ))
+      expect(Math.hypot(+m[3] - +m[1], +m[4] - +m[2])).toBeLessThan(0.5);
+  });
   it('160 oggetti: impaginazione in tempi da editor', () => {
     const p = buildStressScene(160);
     const t0 = performance.now();

@@ -574,13 +574,13 @@ export function legendSvg(o: SceneObject, pal: Palette, lang: Lang, project: Pro
 /** contenuto di un'etichetta: nome, riga secondaria e stile secondo forma e piano */
 interface LabelContent {
   o: SceneObject;
-  kind: 'area' | 'long' | 'chip';
+  kind: 'area' | 'long' | 'text';
   name: string;
+  /** canali / mix, in grigio dopo il nome sulla stessa riga */
   sub: string;
   fs: number;
   tier: VisualTier;
   flat: boolean;
-  color: string;
 }
 
 const SANS = 'Inter, -apple-system, Helvetica, Arial, sans-serif';
@@ -590,9 +590,11 @@ function clip(s: string, n: number) {
   return s.length > n ? s.slice(0, n - 1) + '…' : s;
 }
 
+/** corpo delle etichette degli oggetti (m) in primo piano; contesto e sfondo più piccoli */
+export const LABEL_FS = 0.14;
+
 function labelContent(
   o: SceneObject,
-  pal: Palette,
   lang: Lang,
   project: Project,
   chNums: number[] | undefined,
@@ -600,70 +602,56 @@ function labelContent(
   tier: VisualTier,
   style: TierStyle,
 ): LabelContent | undefined {
-  const name = clip(objectName(o, lang, project), 44);
+  const name = clip(objectName(o, lang, project), 28);
   const b = objectBounds(o);
   const shape = resolveItem(o.type, project)?.shape;
-  const color = objectColor(o, pal, project);
   const flat = style === FLAT_STYLE;
   if (shape === 'zone' || shape === 'riser') {
     if (!name) return undefined;
-    const fs = Math.max(0.12, Math.min(0.18, Math.min(o.w, o.d) * 0.12));
-    return { o, kind: 'area', name, sub: '', fs, tier, flat, color };
+    const fs = Math.max(0.11, Math.min(0.15, Math.min(o.w, o.d) * 0.1));
+    return { o, kind: 'area', name, sub: '', fs, tier, flat };
   }
   const bw = b.maxX - b.minX;
   const bd = b.maxY - b.minY;
   if (shape === 'truss' || Math.max(bw, bd) > 5 * Math.max(0.05, Math.min(bw, bd))) {
     if (!name) return undefined;
-    return { o, kind: 'long', name, sub: '', fs: 0.16, tier, flat, color };
+    return { o, kind: 'long', name, sub: '', fs: 0.13, tier, flat };
   }
+  // una riga sola: nome e, in grigio, canali o mix. Modello e strumento restano in Proprietà e legenda.
   const sub: string[] = [];
-  if (o.person?.name && o.person.instrument && o.person.instrument.toLowerCase() !== name.toLowerCase())
-    sub.push(o.person.instrument);
-  if (o.mixNumber) sub.push(o.mixNumber);
   if (badges && chNums?.length) sub.push(`Ch ${compressRanges(chNums)}`);
-  if (o.model && !name.includes(o.model)) sub.push(o.model);
+  // mix solo se breve (numero o sigla): un nome lungo come "Side fill L/R" ripeterebbe il nome
+  if (o.mixNumber && o.mixNumber.length <= 4) sub.push(`Mix ${o.mixNumber}`);
   if (!name && !sub.length) return undefined;
-  // corpo uniforme per piano: le etichette non cambiano grandezza con l'oggetto
-  const fs = 0.17 * style.label;
-  return { o, kind: 'chip', name, sub: clip(sub.join(' · '), 40), fs, tier, flat, color };
+  return { o, kind: 'text', name, sub: sub.join(' '), fs: LABEL_FS * style.label, tier, flat };
 }
 
-/** nomi lunghi su due righe (spezzati tra parole): targhette più compatte */
-function wrapName(name: string): string[] {
-  if (!name) return [];
-  if (name.length <= 22) return [name];
-  const words = name.split(' ');
-  let best = [name];
-  let bestW = Infinity;
-  for (let i = 1; i < words.length; i++) {
-    const a = words.slice(0, i).join(' ');
-    const b = words.slice(i).join(' ');
-    const w = Math.max(a.length, b.length);
-    if (w < bestW) {
-      bestW = w;
-      best = [a, b];
-    }
-  }
-  return best;
-}
-
-/** misure interne della targhetta (chip) */
-function chipMetrics(c: LabelContent) {
-  const fs = c.fs;
-  const padX = fs * 0.42;
-  const padY = fs * 0.24;
-  const dot = fs * 0.2;
-  const gap = fs * 0.34;
-  const subFs = fs * 0.8;
-  const lines = wrapName(c.name);
-  const nameW = Math.max(0, ...lines.map((l) => textWidth(l, fs)));
+/** misure dell'etichetta a una riga: nome + spazio + canali */
+function textLabelMetrics(c: LabelContent) {
+  const subFs = c.fs * 0.86;
+  const gap = c.name && c.sub ? c.fs * 0.4 : 0;
+  const nameW = c.name ? textWidth(c.name, c.fs) : 0;
   const subW = c.sub ? textWidth(c.sub, subFs, 'mono') : 0;
-  const lineH = fs * 1.18;
-  const subH = c.sub ? subFs * 1.22 : 0;
-  const textX = padX + dot * 2 + gap;
-  const w = textX + Math.max(nameW, subW) + padX;
-  const h = padY * 2 + lines.length * lineH + subH;
-  return { padX, padY, dot, gap, subFs, lineH, subH, textX, w, h, lines };
+  return { subFs, gap, nameW, w: nameW + gap + subW, h: c.fs * 1.22 };
+}
+
+/** sagoma (4 vertici) di un oggetto ruotato, o undefined se è allineato agli assi */
+function rotatedPoly(o: SceneObject) {
+  const r = ((o.rotation % 90) + 90) % 90;
+  if (r < 1 || r > 89 || o.points?.length) return undefined;
+  const a = (o.rotation * Math.PI) / 180;
+  const c = Math.cos(a);
+  const sn = Math.sin(a);
+  return [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([sx, sy]) => {
+    const x = (sx * o.w) / 2;
+    const y = (sy * o.d) / 2;
+    return { x: o.x + x * c - y * sn, y: o.y + x * sn + y * c };
+  });
 }
 
 /** peso di un oggetto come ostacolo per le etichette */
@@ -696,18 +684,19 @@ export function planLabelsSvg(
   tiers: Map<string, { tier: VisualTier; style: TierStyle }>,
   view?: Rect,
   extraObstacles: Obstacle[] = [],
+  stage?: Rect,
 ): string {
   const contents: LabelContent[] = [];
   for (const o of objs) {
     const t = tiers.get(o.id) ?? { tier: 'fg' as VisualTier, style: FLAT_STYLE };
-    const c = labelContent(o, pal, lang, project, chMap.get(o.id), badges, t.tier, t.style);
+    const c = labelContent(o, lang, project, chMap.get(o.id), badges, t.tier, t.style);
     if (c) contents.push(c);
   }
   const boxes: LabelBox[] = contents.map((c) => {
     const b = objectBounds(c.o);
-    if (c.kind === 'chip') {
-      const m = chipMetrics(c);
-      return { id: c.o.id, anchor: b, w: m.w, h: m.h, priority: TIER_ORDER[c.tier] };
+    if (c.kind === 'text') {
+      const m = textLabelMetrics(c);
+      return { id: c.o.id, anchor: b, w: m.w, h: m.h, priority: TIER_ORDER[c.tier], poly: rotatedPoly(c.o) };
     }
     const w = textWidth(c.name, c.fs);
     const h = c.fs * 1.2;
@@ -722,40 +711,46 @@ export function planLabelsSvg(
       id: o.id,
       rect: objectBounds(o),
       weight: obstacleWeight(o, project, tiers.get(o.id)?.tier),
+      poly: rotatedPoly(o),
     })),
     ...extraObstacles,
   ];
-  const placements = layoutLabels(boxes, obs, { view });
+  const placements = layoutLabels(boxes, obs, { view, stage });
   let leaders = '';
-  let chips = '';
+  let texts = '';
   contents.forEach((c, i) => {
     const p = placements[i];
     const dim = !c.flat && c.tier !== 'fg';
-    if (c.kind !== 'chip') {
-      chips += `<text x="${f2(p.x)}" y="${f2(p.y + c.fs * 0.92)}" font-size="${f2(c.fs)}" fill="${pal.muted}" font-family="${SANS}" font-weight="600" paint-order="stroke" stroke="${pal.bg}" stroke-width="${f2(c.fs * 0.25)}">${esc(c.name)}</text>`;
+    const halo = `paint-order="stroke" stroke="${pal.bg}" stroke-width="${f2(c.fs * 0.32)}" stroke-linejoin="round"`;
+    if (c.kind !== 'text') {
+      texts += `<text x="${f2(p.x)}" y="${f2(p.y + c.fs * 0.92)}" font-size="${f2(c.fs)}" fill="${pal.muted}" font-family="${SANS}" font-weight="500" ${halo}>${esc(c.name)}</text>`;
       return;
     }
-    const m = chipMetrics(c);
-    const fs = c.fs;
+    const m = textLabelMetrics(c);
     if (p.leader) {
       const { from, to } = p.leader;
-      leaders += `<g stroke="${c.color}" fill="${c.color}" opacity="${dim ? 0.55 : 0.85}"><line x1="${f2(from.x)}" y1="${f2(from.y)}" x2="${f2(to.x)}" y2="${f2(to.y)}" stroke-width="${f2(fs * 0.07)}" stroke-linecap="round"/><circle cx="${f2(from.x)}" cy="${f2(from.y)}" r="${f2(fs * 0.15)}" stroke="${pal.bg}" stroke-width="${f2(fs * 0.05)}"/></g>`;
+      leaders += `<g data-label="${esc(c.o.id)}" stroke="${pal.muted}" fill="${pal.muted}" opacity="${dim ? 0.5 : 0.8}"><line x1="${f2(from.x)}" y1="${f2(from.y)}" x2="${f2(to.x)}" y2="${f2(to.y)}" stroke-width="0.012" stroke-linecap="round"/><circle cx="${f2(from.x)}" cy="${f2(from.y)}" r="0.025" stroke="none"/></g>`;
     }
-    let g = `<rect x="${f2(p.x)}" y="${f2(p.y)}" width="${f2(p.w)}" height="${f2(p.h)}" rx="${f2(Math.min(p.h / 2, fs * 0.34))}" fill="${pal.bg}" fill-opacity="${dim ? 0.82 : 0.94}"`;
-    g += dim ? '/>' : ` stroke="${c.color}" stroke-opacity="0.5" stroke-width="${f2(fs * 0.055)}"/>`;
-    const nameY = p.y + m.padY + m.lineH * 0.8;
-    const dotY = c.name ? p.y + m.padY + m.lineH / 2 : p.y + p.h / 2;
-    g += `<circle cx="${f2(p.x + m.padX + m.dot)}" cy="${f2(dotY)}" r="${f2(m.dot)}" fill="${c.color}"${dim ? ' fill-opacity="0.6"' : ''}/>`;
-    m.lines.forEach((line, li) => {
-      g += `<text x="${f2(p.x + m.textX)}" y="${f2(nameY + li * m.lineH)}" font-size="${f2(fs)}" fill="${dim ? pal.muted : pal.ink}" font-family="${SANS}" font-weight="${dim ? 500 : 600}">${esc(line)}</text>`;
-    });
-    if (c.sub) {
-      const subY = p.y + m.padY + m.lines.length * m.lineH + m.subFs * 0.92;
-      g += `<text x="${f2(p.x + m.textX)}" y="${f2(subY)}" font-size="${f2(m.subFs)}" fill="${pal.muted}" font-family="${MONO}">${esc(c.sub)}</text>`;
-    }
-    chips += `<g data-label="${esc(c.o.id)}">${g}</g>`;
+    const base = p.y + c.fs * 0.93;
+    let g = '';
+    if (c.name)
+      g += `<text x="${f2(p.x)}" y="${f2(base)}" font-size="${f2(c.fs)}" fill="${dim ? pal.muted : pal.ink}" font-family="${SANS}" font-weight="${dim ? 500 : 600}" ${halo}>${esc(c.name)}</text>`;
+    if (c.sub)
+      g += `<text x="${f2(p.x + m.nameW + m.gap)}" y="${f2(base)}" font-size="${f2(m.subFs)}" fill="${pal.muted}" font-family="${MONO}" ${halo}>${esc(c.sub)}</text>`;
+    texts += `<g data-label="${esc(c.o.id)}" data-box="${f2(p.x)} ${f2(p.y)} ${f2(p.w)} ${f2(p.h)}">${g}</g>`;
   });
-  return `<g class="plan-labels">${leaders}${chips}</g>`;
+  return `<g class="plan-labels">${leaders}${texts}</g>`;
+}
+
+/** palco con le quinte: le etichette preferiscono restarci dentro */
+export function stageLabelArea(scene: Scene): Rect {
+  const pts = stageOutline(scene);
+  return {
+    minX: Math.min(...pts.map((p) => p.x)) - scene.stage.wings,
+    maxX: Math.max(...pts.map((p) => p.x)) + scene.stage.wings,
+    minY: Math.min(...pts.map((p) => p.y)),
+    maxY: Math.max(...pts.map((p) => p.y)) + scene.stage.pit,
+  };
 }
 
 export function objectSvg(o: SceneObject, pal: Palette, project: Project, style: TierStyle = FLAT_STYLE): string {
@@ -840,6 +835,7 @@ export function renderPlanSvg(project: Project, scene: Scene, partial: Partial<P
       tiers,
       bounds,
       [...riserTags, ...planFixedObstacles(scene, opts.lang)],
+      stageLabelArea(scene),
     );
   const title = opts.title
     ? `<text x="${f2(bounds.minX + 0.3)}" y="${f2(bounds.minY - titleH + 0.55)}" font-size="0.4" font-weight="700" fill="${pal.ink}" font-family="Inter, Helvetica, Arial, sans-serif">${esc(opts.title)}</text>`
