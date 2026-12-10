@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { t } from '../i18n';
 import { dataUrlToBytes, downloadBlob, safeFileName } from '../io/download';
-import { LIBRARY } from '../library';
+import { LIBRARY, objectName } from '../library';
+import { performerGroups } from '../library/performers';
 import { uid } from '../model/factory';
 import { objectFromItem } from '../model/ops';
 import type { Scene } from '../model/schema';
@@ -23,6 +24,8 @@ interface Opts {
   shadows: boolean;
   beams: boolean;
   labels: boolean;
+  /** musicisti generati per gli strumenti suonati */
+  musicians: boolean;
   quality: QualityPick;
   ao: boolean;
   mood: boolean;
@@ -33,6 +36,7 @@ const SHOTS = ['foh', 'audience', 'top', 'drummer'] as const;
 const MORE = ['left', 'right', 'back'] as const;
 const QUALITIES: QualityPick[] = ['auto', 'draft', 'good', 'presentation'];
 const QKEY = 'sps-3d-quality';
+const MKEY = 'sps-3d-musicians';
 
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
@@ -76,6 +80,7 @@ export default function View3D() {
       shadows: true,
       beams: true,
       labels: true,
+      musicians: localStorage.getItem(MKEY) !== '0',
       quality: QUALITIES.includes(q) ? q : 'auto',
       ao: q === 'presentation',
       mood: false,
@@ -277,6 +282,7 @@ export default function View3D() {
       quality,
       mood: opts.mood,
       instancing: true,
+      musicians: opts.musicians,
     };
     c.built = buildThreeScene(st.project, withStress(scene, stress), bo);
     c.scene.add(c.built.root);
@@ -302,6 +308,7 @@ export default function View3D() {
     opts.wireframe,
     opts.beams,
     opts.labels,
+    opts.musicians,
     opts.mood,
     quality,
     stress,
@@ -431,7 +438,7 @@ export default function View3D() {
   async function glb() {
     setBusy(true);
     try {
-      const bytes = await exportSceneGlb(st.project, scene);
+      const bytes = await exportSceneGlb(st.project, scene, { musicians: opts.musicians });
       downloadBlob(`${safeFileName(st.project.meta.title)}.glb`, bytes, 'model/gltf-binary');
     } catch (e) {
       store.toast(t('err.export') + ': ' + (e as Error).message, 'error');
@@ -452,7 +459,17 @@ export default function View3D() {
     setOpts({ ...opts, quality: q, ao: q === 'auto' ? false : QUALITY[q].ao });
   }
 
-  const performers = scene.objects.filter((o) => o.person && !o.hidden);
+  // punti di vista: persone in pianta e musicisti generati per gli strumenti
+  const performers = [
+    ...scene.objects
+      .filter((o) => o.person && !o.hidden)
+      .map((o) => ({ id: o.id, name: o.person?.name || o.label || o.person?.role || o.type })),
+    ...(opts.musicians
+      ? performerGroups(scene, st.project)
+          .filter((g) => !g.claimedBy)
+          .map((g) => ({ id: 'mus:' + g.primary.id, name: g.name || objectName(g.primary, st.ui.lang, st.project) }))
+      : []),
+  ];
 
   return (
     <div class="view3d" data-testid="view-3d">
@@ -506,7 +523,7 @@ export default function View3D() {
                 <option value="">{t('v3d.povPick')}</option>
                 {performers.map((o) => (
                   <option value={o.id} key={o.id}>
-                    {o.person?.name || o.label || o.person?.role || o.type}
+                    {o.name}
                   </option>
                 ))}
               </select>
@@ -563,13 +580,17 @@ export default function View3D() {
         <div class="section">
           <h3>{t('v3d.display')}</h3>
           <div class="opt-list">
-            {(['shadows', 'ao', 'mood', 'beams', 'labels', 'wireframe'] as const).map((k) => (
+            {(['shadows', 'ao', 'mood', 'beams', 'labels', 'musicians', 'wireframe'] as const).map((k) => (
               <label class="check" key={k}>
                 <input
                   type="checkbox"
                   checked={opts[k]}
                   disabled={k === 'ao' && quality === 'draft'}
-                  onChange={(e) => setOpts({ ...opts, [k]: (e.target as HTMLInputElement).checked })}
+                  onChange={(e) => {
+                    const on = (e.target as HTMLInputElement).checked;
+                    if (k === 'musicians') localStorage.setItem(MKEY, on ? '1' : '0');
+                    setOpts({ ...opts, [k]: on });
+                  }}
                   data-testid={`opt3d-${k}`}
                 />
                 {t(`v3d.${k}`)}

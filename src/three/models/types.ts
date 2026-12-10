@@ -20,6 +20,8 @@ export interface ModelIn {
   beams: boolean;
   /** +1 se il centro del palco è verso +z locale, -1 se verso -z (puntamento dei proiettori) */
   aim: 1 | -1;
+  /** lo strumento è in mano al musicista generato (vista 3D): resta solo il supporto */
+  played?: boolean;
 }
 
 export type ModelFn = (m: M, x: ModelIn) => void;

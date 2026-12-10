@@ -66,6 +66,8 @@ export const SceneObjectSchema = z.object({
   text: z.string().optional(),
   fontSize: z.number().optional(),
   person: PersonSchema.optional(),
+  /** strumenti: chi lo suona (vista 3D). Stesso nome = stessa persona, "-" = nessuno, vuoto = automatico */
+  performer: z.string().optional(),
   /** dati tecnici */
   model: z.string().optional(),
   mixNumber: z.string().optional(),

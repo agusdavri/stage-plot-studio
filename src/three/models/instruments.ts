@@ -567,6 +567,7 @@ export const guitarModel: ModelFn = (m, x) => {
   // banjo: tamburo con pelle e manico
   if (x.glyph === 'banjo') {
     guitarStand(m, 0.62);
+    if (x.played) return;
     const g = m.group([0, 0.13, 0.05], [-0.18, 0, 0]);
     m.cyl(0.14, 0.07, 'woodDark', [0, 0.14, 0], [Math.PI / 2, 0, 0], 32, g);
     m.cyl(0.135, 0.004, 'head', [0, 0.14, 0.037], [Math.PI / 2, 0, 0], 32, g);
@@ -576,6 +577,17 @@ export const guitarModel: ModelFn = (m, x) => {
   }
   // archi grandi in piedi sul puntale, con supporto; piccoli e chitarre sul supporto
   const big = id === 'cello' || id === 'double-bass';
+  if (x.played && !big) {
+    // la chitarra è a tracolla del musicista: sul pavimento resta il supporto vuoto
+    if (x.glyph === 'violin') {
+      tripodBase(m, 0.2, 0.25, 0.007, m.group([0, 0, 0]));
+      m.cyl(0.01, 0.55, 'blackMetal', [0, 0.27, 0], [0, 0, 0], 8);
+      return;
+    }
+    const len = guitar(m, { glyph: x.glyph, id, tint: x.tint }, new THREE.Group());
+    guitarStand(m, 0.1 + len * 0.62);
+    return;
+  }
   const g = m.group([0, big ? 0.05 : 0.1, 0.06], [big ? -0.12 : -0.2, 0, 0]);
   const len = guitar(m, { glyph: x.glyph, id, tint: x.tint }, g);
   if (big) {
@@ -593,7 +605,7 @@ export const guitarModel: ModelFn = (m, x) => {
 };
 
 /** fiati: tubo conico, campana, chiavi; su supporto da strumento */
-function bell(
+export function bell(
   m: M,
   at: V3,
   r: number,
@@ -627,6 +639,20 @@ export const windModel: ModelFn = (m, x) => {
     tripodBase(m, 0.18, 0.12, 0.006);
     m.cyl(0.008, h, 'blackMetal', [0, h / 2, 0], [0, 0, 0], 8);
   };
+  if (x.played) {
+    // lo strumento è in mano al musicista: resta il supporto
+    if (x.glyph === 'sax') {
+      tripodBase(m, 0.22, 0.1, 0.007);
+      m.cone(0.04, 0.06, 0.12, 'blackMetal', [0, 0.16, 0], [0, 0, 0], 16);
+      return;
+    }
+    if (x.glyph === 'horn') {
+      tripodBase(m, 0.25, 0.1, 0.007);
+      m.cyl(0.01, 0.3, 'blackMetal', [0, 0.25, 0], [0, 0, 0], 8);
+      return;
+    }
+    if (x.glyph !== 'harp' && x.glyph !== 'harmonica') return peg(x.glyph === 'trombone' ? 0.4 : 0.35);
+  }
   switch (x.glyph) {
     case 'sax': {
       const k = id.includes('baritone') ? 1.5 : id.includes('tenor') ? 1.2 : id.includes('soprano') ? 0.8 : 1;
@@ -741,3 +767,101 @@ export const windModel: ModelFn = (m, x) => {
   }
   m.box(x.w, x.h, x.d, m.m('paint', x.tint), [0, x.h / 2, 0], 0.01);
 };
+
+/**
+ * Fiato in mano al musicista, nel riferimento della bocca (origine sulle labbra,
+ * +z davanti al viso, +x alla sinistra del musicista). Solo la vista 3D lo usa.
+ */
+export function heldWind(m: M, glyph: string, id: string, mouth: THREE.Object3D) {
+  switch (glyph) {
+    case 'trumpet': {
+      // canneggio orizzontale, pistoni in alto, campana in avanti
+      const g = m.group([0, -0.02, 0], [0.12, 0, 0], mouth);
+      m.cyl(0.006, 0.03, 'chrome', [0, 0, 0.015], [Math.PI / 2, 0, 0], 10, g); // bocchino
+      m.rod([0, 0, 0.03], [0, 0, 0.3], 0.006, 'brass', g);
+      m.rod([0, -0.045, 0.08], [0, -0.045, 0.3], 0.006, 'brass', g);
+      for (let i = 0; i < 3; i++) m.cyl(0.009, 0.075, 'chrome', [0, -0.02, 0.13 + i * 0.026], [0, 0, 0], 10, g);
+      bell(m, [0, 0, 0.27], id === 'flugelhorn' ? 0.07 : 0.06, 0.24, [Math.PI / 2, 0, 0], 'brass', g);
+      return;
+    }
+    case 'trombone': {
+      const g = m.group([0, -0.02, 0], [0.18, 0, 0], mouth);
+      m.cyl(0.007, 0.03, 'chrome', [0, 0, 0.015], [Math.PI / 2, 0, 0], 10, g);
+      // coulisse in avanti e in basso, campana alla sinistra sopra la spalla
+      m.rod([0, 0, 0.03], [0, 0, 0.75], 0.007, 'chrome', g);
+      m.rod([0, -0.07, 0.03], [0, -0.07, 0.75], 0.007, 'chrome', g);
+      m.rod([0, 0, 0.75], [0, -0.07, 0.75], 0.007, 'chrome', g);
+      m.rod([0.07, 0.01, 0.0], [0.07, 0.01, 0.3], 0.007, 'brass', g);
+      bell(m, [0.07, 0.01, 0.3], 0.1, 0.32, [Math.PI / 2, 0, 0], 'brass', g);
+      return;
+    }
+    case 'sax': {
+      const k = id.includes('baritone') ? 1.4 : id.includes('tenor') ? 1.15 : 1;
+      if (id.includes('soprano')) {
+        const g = m.group([0, 0, 0], [-0.75, 0, 0], mouth);
+        m.cone(0.008, 0.03, 0.6, 'brass', [0, -0.3, 0], [0, 0, 0], 16, false, g);
+        bell(m, [0, -0.6, 0], 0.035, 0.06, [Math.PI, 0, 0], 'brass', g);
+        return;
+      }
+      // collo in giù, corpo a J davanti al busto, campana in su alla destra della gamba
+      const g = m.group([0, 0, 0], [0, 0.35, 0], mouth);
+      m.rod([0, 0, 0.01], [0, -0.06 * k, 0.12], 0.007 * k, 'brass', g);
+      const body = m.group([0, -0.08 * k, 0.15], [-0.12, 0, 0.18], g);
+      m.cone(0.018 * k, 0.04 * k, 0.48 * k, 'brass', [0, -0.24 * k, 0], [0, 0, 0], 20, false, body);
+      m.ring(0.045 * k, 0.018 * k, 'brass', [0.04 * k, -0.5 * k, 0], [0, 0, 0], body);
+      bell(m, [0.09 * k, -0.48 * k, 0], 0.06 * k, 0.26 * k, [0, 0, -0.15], 'brass', body);
+      if (!m.k.detail)
+        for (let i = 0; i < 6; i++)
+          m.cyl(0.008, 0.006, 'ivory', [-0.02 * k, (-0.1 - i * 0.05) * k, 0.03], [Math.PI / 2, 0, 0], 10, body);
+      return;
+    }
+    case 'woodwind': {
+      if (id === 'flute' || id === 'piccolo-fl') {
+        // traverso: verso la destra del musicista, appena inclinato
+        const len = id === 'flute' ? 0.67 : 0.32;
+        const g = m.group([0.05, -0.005, 0.02], [0, 0.25, -0.12], mouth);
+        m.cyl(0.0095, len, 'chrome', [-len / 2 + 0.05, 0, 0], [0, 0, Math.PI / 2], 14, g);
+        if (!m.k.detail)
+          for (let i = 0; i < 6; i++) m.cyl(0.008, 0.004, 'chrome', [-0.12 - i * 0.06, 0.01, 0], [0, 0, 0], 8, g);
+        return;
+      }
+      const k = id === 'bassoon' ? 1.4 : id === 'bass-clarinet' ? 1.25 : 1;
+      // clarinetto, oboe, fagotto: dalla bocca in basso e in avanti
+      const g = m.group([0, 0, 0.01], [-2.35, 0, 0], mouth);
+      const wood = id === 'bassoon' ? m.m('wood', '#6a3a1a') : m.m('ebony');
+      m.cone(0.011 * k, 0.017 * k, 0.6 * k, wood, [0, 0.3 * k, 0], [0, 0, 0], 16, false, g);
+      bell(m, [0, 0.6 * k, 0], 0.035 * k, 0.07, [0, 0, 0], id === 'bass-clarinet' ? 'chrome' : 'brass', g);
+      if (!m.k.detail)
+        for (let i = 0; i < 7; i++)
+          m.cyl(0.006, 0.02, 'chrome', [0, (0.1 + i * 0.07) * k, 0.014], [Math.PI / 2, 0, 0], 8, g);
+      return;
+    }
+    case 'horn': {
+      // corno e tuba tenuti davanti al petto
+      const tuba = id === 'tuba';
+      const R = tuba ? 0.2 : 0.14;
+      const g = m.group([0.02, tuba ? -0.38 : -0.24, tuba ? 0.22 : 0.18], [0, 0, 0], mouth);
+      m.rod([-0.02, tuba ? 0.38 : 0.24, -0.16], [0, R * 0.6, -0.02], 0.006, 'brass', g);
+      m.ring(R, tuba ? 0.035 : 0.012, 'brass', [0, 0, 0], [0, Math.PI / 2, 0], g);
+      if (!m.k.detail) m.ring(R * 0.7, 0.01, 'brass', [0, 0, 0], [0, Math.PI / 2, 0], g);
+      bell(
+        m,
+        tuba ? [0, R * 0.4, 0.05] : [-0.08, -R * 0.3, 0.06],
+        tuba ? 0.2 : 0.15,
+        tuba ? 0.42 : 0.25,
+        tuba ? [0, 0, 0] : [0, 0, 1.6],
+        'brass',
+        g,
+      );
+      return;
+    }
+    case 'bagpipe': {
+      const g = m.group([0.16, -0.32, 0.1], [0, 0, 0], mouth);
+      m.rod([-0.16, 0.32, 0], [-0.02, 0.1, 0], 0.008, 'ebony', g);
+      m.sphere(0.15, m.m('fabric', '#3b2a5a'), [0, 0, 0], [0.8, 0.9, 0.7], g);
+      for (let i = 0; i < 3; i++) m.rod([0, 0.08, -0.02], [0.05 + i * 0.05, 0.55 - i * 0.1, -0.12], 0.01, 'ebony', g);
+      m.rod([-0.02, -0.08, 0.05], [-0.1, -0.4, 0.1], 0.01, 'ebony', g); // chanter
+      return;
+    }
+  }
+}

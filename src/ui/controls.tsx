@@ -116,9 +116,12 @@ export function TextInput({
   multiline,
   class: cls,
   testid,
+  list,
 }: {
   value: string;
   onCommit: (v: string) => void;
+  /** id di un <datalist> con i suggerimenti */
+  list?: string;
   placeholder?: string;
   disabled?: boolean;
   ariaLabel?: string;
@@ -143,6 +146,7 @@ export function TextInput({
     maxLength,
     class: cls,
     'data-testid': testid,
+    list,
     onFocus: () => (focused.current = true),
     onInput: (e: Event) => setTxt((e.target as HTMLInputElement).value),
     onBlur: () => {

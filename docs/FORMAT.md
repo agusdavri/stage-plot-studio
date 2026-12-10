@@ -53,24 +53,25 @@ Project
 
 ### SceneObject
 
-| Campo                                      | Tipo                                                                           | Note                                                                      |
-| ------------------------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| `id`                                       | string                                                                         | univoco nella scena                                                       |
-| `kind`                                     | `item` \| `text` \| `arrow` \| `dimension` \| `callout` \| `cable` \| `legend` |                                                                           |
-| `type`                                     | string                                                                         | id dell'elemento di libreria (es. `mic-sm58`, `wedge-12`) o `custom:<id>` |
-| `label`                                    | string                                                                         | etichetta mostrata (vuota = nome di libreria)                             |
-| `x`, `y`, `z`, `w`, `d`, `h`, `rotation`   | number                                                                         | metri / gradi                                                             |
-| `layer`                                    | LayerId                                                                        |                                                                           |
-| `locked`, `hidden`                         | boolean                                                                        |                                                                           |
-| `groupId`                                  | string?                                                                        | oggetti con lo stesso valore formano un gruppo                            |
-| `color`                                    | string?                                                                        | colore esadecimale                                                        |
-| `points`                                   | {x,y}[]?                                                                       | frecce, quote, cavi, richiami                                             |
-| `text`, `fontSize`                         |                                                                                | annotazioni                                                               |
-| `person`                                   | {name, role, instrument, notes}?                                               | musicisti e tecnici                                                       |
-| `model`, `mixNumber`, `powerW`, `weightKg` |                                                                                |                                                                           |
-| `phase`                                    | `auto` \| `L1` \| `L2` \| `L3`                                                 | assegnazione di fase                                                      |
-| `owned`                                    | `own` \| `rental` \| `venue`                                                   | provenienza                                                               |
-| `cableType`, `notes`                       | string?                                                                        |                                                                           |
+| Campo                                      | Tipo                                                                           | Note                                                                        |
+| ------------------------------------------ | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `id`                                       | string                                                                         | univoco nella scena                                                         |
+| `kind`                                     | `item` \| `text` \| `arrow` \| `dimension` \| `callout` \| `cable` \| `legend` |                                                                             |
+| `type`                                     | string                                                                         | id dell'elemento di libreria (es. `mic-sm58`, `wedge-12`) o `custom:<id>`   |
+| `label`                                    | string                                                                         | etichetta mostrata (vuota = nome di libreria)                               |
+| `x`, `y`, `z`, `w`, `d`, `h`, `rotation`   | number                                                                         | metri / gradi                                                               |
+| `layer`                                    | LayerId                                                                        |                                                                             |
+| `locked`, `hidden`                         | boolean                                                                        |                                                                             |
+| `groupId`                                  | string?                                                                        | oggetti con lo stesso valore formano un gruppo                              |
+| `color`                                    | string?                                                                        | colore esadecimale                                                          |
+| `points`                                   | {x,y}[]?                                                                       | frecce, quote, cavi, richiami                                               |
+| `text`, `fontSize`                         |                                                                                | annotazioni                                                                 |
+| `person`                                   | {name, role, instrument, notes}?                                               | musicisti e tecnici                                                         |
+| `performer`                                | string?                                                                        | strumenti: chi lo suona in 3D (stesso nome = stessa persona, `-` = nessuno) |
+| `model`, `mixNumber`, `powerW`, `weightKg` |                                                                                |                                                                             |
+| `phase`                                    | `auto` \| `L1` \| `L2` \| `L3`                                                 | assegnazione di fase                                                        |
+| `owned`                                    | `own` \| `rental` \| `venue`                                                   | provenienza                                                                 |
+| `cableType`, `notes`                       | string?                                                                        |                                                                             |
 
 ### Channel
 

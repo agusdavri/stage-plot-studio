@@ -5,7 +5,8 @@
  * condivisi; un passaggio finale raggruppa i pezzi uguali in InstancedMesh.
  */
 import * as THREE from 'three';
-import { objectName, resolveItem, type Lang } from '../library';
+import { itemName, objectName, resolveItem, type Lang } from '../library';
+import { performerGroups, type PerformerGroup } from '../library/performers';
 import { isObjectVisible, pointInPolygon, stageOutline, supportHeight } from '../model/ops';
 import type { Project, Scene, SceneObject } from '../model/schema';
 import { itemColor, PALETTES, type Theme } from '../render/svg';
@@ -14,6 +15,7 @@ import { countStats, instanceize, type SceneStats } from './instancing';
 import { material } from './kit/materials';
 import { M, type Detail, type Kit } from './kit/model';
 import { pickModel, type ModelIn } from './models';
+import { figure, musicianPose, type Hold } from './models/people';
 import { stageSet } from './models/stage';
 
 export type { SceneStats } from './instancing';
@@ -35,6 +37,8 @@ export interface BuildOptions {
   mood?: boolean;
   /** raggruppa i pezzi uguali in InstancedMesh (spento per l'export GLB) */
   instancing?: boolean;
+  /** musicisti generati per gli strumenti suonati (solo 3D) */
+  musicians?: boolean;
 }
 
 export const DEFAULT_BUILD: BuildOptions = {
@@ -48,6 +52,7 @@ export const DEFAULT_BUILD: BuildOptions = {
   quality: 'good',
   mood: false,
   instancing: true,
+  musicians: true,
 };
 
 const fadeCache = new Map<string, THREE.Material>();
@@ -187,6 +192,7 @@ function objectModel(
   opts: BuildOptions,
   kit: Kit,
   base: number,
+  played = false,
 ): THREE.Object3D | null {
   const pal = PALETTES[opts.theme === 'dark' ? 'dark' : 'light'];
   const item = resolveItem(o.type, project);
@@ -204,6 +210,7 @@ function objectModel(
     base,
     beams: opts.beams,
     aim: aimSign(scene, o),
+    played,
   };
   const m = new M(kit);
   pickModel(x)(m, x);
@@ -241,6 +248,9 @@ export function buildThreeScene(project: Project, scene: Scene, opts: BuildOptio
   // pavimento, palco, fondale, quinte, scale
   root.add(stageSet(scene, outline, kit, opts.theme));
   const performers: Built['performers'] = [];
+  // musicisti generati: gruppi di strumenti per persona (src/library/performers.ts)
+  const groups = opts.musicians ? performerGroups(scene, project).filter((g) => !g.claimedBy) : [];
+  const played = new Set(groups.map((g) => g.held?.id).filter(Boolean) as string[]);
   const cableMat = (c: string) => material('cable', kit, c);
   for (const o of scene.objects) {
     if (!isObjectVisible(scene, o)) continue;
@@ -259,7 +269,7 @@ export function buildThreeScene(project: Project, scene: Scene, opts: BuildOptio
     }
     if (o.kind !== 'item') continue;
     const base = baseElevation(scene, o, outline);
-    const obj = objectModel(project, scene, o, opts, kit, base);
+    const obj = objectModel(project, scene, o, opts, kit, base, played.has(o.id));
     if (!obj) continue;
     const tier = visualTier(o, resolveItem(o.type, project));
     if (opts.hierarchy) applyTier(obj, tier, opts.theme);
@@ -290,6 +300,22 @@ export function buildThreeScene(project: Project, scene: Scene, opts: BuildOptio
       }
     }
   }
+  for (const g of groups) {
+    const fig = musician(project, scene, g, opts, kit, outline);
+    root.add(fig.holder);
+    performers.push(fig.performer);
+    if (opts.labels && g.name) {
+      const sp = textSprite(
+        g.name,
+        opts.theme === 'dark' ? '#f3f4f6' : '#111827',
+        opts.theme === 'dark' ? '#111317' : '#ffffff',
+      );
+      if (sp) {
+        sp.position.copy(fig.performer.pos).add(new THREE.Vector3(0, 0.42, 0));
+        root.add(sp);
+      }
+    }
+  }
   // fasci luce: solo quelli dei proiettori appesi, a richiesta
   if (!opts.beams) {
     const drop: THREE.Object3D[] = [];
@@ -308,6 +334,64 @@ export function buildThreeScene(project: Project, scene: Scene, opts: BuildOptio
   root.updateMatrixWorld(true);
   const stats = opts.instancing ? instanceize(root) : countStats(root);
   return { root, performers, stageTop: s.height, stats };
+}
+
+/** abiti dei musicisti generati: colori da palco sobri, scelti in modo stabile per persona */
+const CLOTHES = ['#1d1f24', '#2b3a55', '#4a4f57', '#5b2a2a', '#3d4a35', '#6b5a45', '#33304a', '#7a7d84'];
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** figura del musicista di un gruppo di strumenti, già posizionata sul palco */
+function musician(
+  project: Project,
+  scene: Scene,
+  g: PerformerGroup,
+  opts: BuildOptions,
+  kit: Kit,
+  outline: { x: number; y: number }[],
+): { holder: THREE.Group; performer: Built['performers'][number] } {
+  const heldItem = g.held ? resolveItem(g.held.type, project) : undefined;
+  const glyph = heldItem?.family ?? heldItem?.glyph ?? '';
+  let hold: Hold | undefined;
+  if (g.held && heldItem) {
+    const tint = familyTint(project, g.held);
+    if (g.kind === 'guitar' || g.kind === 'bass') hold = { type: 'sling', glyph, id: heldItem.id, tint };
+    else if (g.kind === 'violin') hold = { type: 'violin', glyph, id: heldItem.id, tint };
+    else if (g.kind === 'wind') hold = { type: 'wind', glyph, id: heldItem.id };
+  }
+  const pose = musicianPose(g.kind, glyph, heldItem?.id);
+  const m = new M(kit);
+  figure(m, {
+    H: 1.75,
+    pose,
+    shirt: CLOTHES[hash(g.key) % CLOTHES.length],
+    seatH: g.seat?.h,
+    seat: g.seat?.draw ?? undefined,
+    hold,
+  });
+  const base = baseElevation(scene, { ...g.primary, x: g.x, y: g.y }, outline);
+  const holder = new THREE.Group();
+  holder.add(m.g);
+  holder.position.set(g.x, base, g.y);
+  holder.rotation.y = (-g.rotation * Math.PI) / 180;
+  // un clic sul musicista seleziona il suo strumento principale
+  holder.userData = { id: g.primary.id, tier: 'fg', musician: g.key };
+  const label = g.name || itemName(resolveItem(g.primary.type, project), opts.lang);
+  holder.name = `${opts.lang === 'it' ? 'Musicista' : 'Musician'}: ${label}`;
+  const headY = base + (pose.seated ? (g.seat?.h ?? 0.55) + 0.75 : 1.62);
+  return {
+    holder,
+    performer: {
+      id: 'mus:' + g.primary.id,
+      name: label,
+      type: g.primary.type,
+      pos: new THREE.Vector3(g.x, headY, g.y),
+    },
+  };
 }
 
 /** luci: cielo/terra morbido, luce chiave con ombre, controluce; luci di scena a richiesta */

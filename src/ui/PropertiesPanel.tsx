@@ -1,5 +1,6 @@
 import { t, fmtNum } from '../i18n';
 import { itemName, objectName, resolveItem } from '../library';
+import { groupOf, NO_PERFORMER, performerGroups, performerNames, playKind } from '../library/performers';
 import { isObjectEditable, polylineLength, supportHeight } from '../model/ops';
 import { LAYER_IDS, type LayerId, type Scene, type SceneObject, type StageShape } from '../model/schema';
 import { store, useStore } from '../state/store';
@@ -317,6 +318,8 @@ function ObjectProps({ o }: { o: SceneObject }) {
         </Section>
       )}
 
+      {!isAnn && playKind(item) && <PerformerProps o={o} ro={ro} />}
+
       {!isAnn && (
         <Section id="tech" title={t('props.tech')} sub={t('props.techSub')} collapsible defaultOpen={false}>
           <Field label={t('props.model')}>
@@ -442,6 +445,89 @@ function ObjectProps({ o }: { o: SceneObject }) {
   );
 }
 
+/** chi suona lo strumento nella vista 3D: nome (stesso nome = stessa persona), nessuno o automatico */
+function PerformerProps({ o, ro }: { o: SceneObject; ro: boolean }) {
+  const st = store;
+  const scene = st.scene;
+  const L = st.ui.lang;
+  const none = o.performer === NO_PERFORMER;
+  const names = performerNames(scene, st.project);
+  const g = none ? undefined : groupOf(performerGroups(scene, st.project), o.id);
+  const others = g ? g.members.filter((m) => m.id !== o.id).map((m) => objectName(m, L, st.project)) : [];
+  const hint = none
+    ? t('perf.hintNone')
+    : g?.claimedBy
+      ? t('perf.hintPerson', { name: objectName(g.claimedBy, L, st.project) })
+      : others.length
+        ? t('perf.hintWith', { list: others.join(', ') })
+        : t('perf.hintAlone');
+  const upd = (v: string | undefined) =>
+    updateObj(o.id, t('hist.edit'), (x) => {
+      x.performer = v;
+    });
+  return (
+    <Section id="performer" title={t('perf.title')} sub={t('perf.sub')}>
+      <Field label={t('perf.name')}>
+        <TextInput
+          value={none ? '' : (o.performer ?? '')}
+          placeholder={t('perf.auto')}
+          list="performer-names"
+          disabled={ro || none}
+          onCommit={(v) => upd(v.trim() || undefined)}
+          testid="prop-performer"
+        />
+      </Field>
+      <datalist id="performer-names">
+        {names.map((n) => (
+          <option value={n} key={n} />
+        ))}
+      </datalist>
+      <label class="check">
+        <input
+          type="checkbox"
+          checked={none}
+          disabled={ro}
+          onChange={(e) => upd((e.target as HTMLInputElement).checked ? NO_PERFORMER : undefined)}
+          data-testid="prop-performer-none"
+        />
+        {t('perf.none')}
+      </label>
+      <p class="hint m-0" data-testid="prop-performer-hint">
+        {hint}
+      </p>
+    </Section>
+  );
+}
+
+/** più strumenti selezionati: assegnali alla stessa persona (un solo musicista in 3D) */
+function SamePerformer({ objs, ro }: { objs: SceneObject[]; ro: boolean }) {
+  const playable = objs.filter((o) => playKind(resolveItem(o.type, store.project)));
+  if (playable.length < 2) return null;
+  const ids = playable.map((o) => o.id);
+  const same = () => {
+    const existing = playable.map((o) => o.performer?.trim()).find((v) => v && v !== NO_PERFORMER);
+    const name = existing || t('perf.defaultName', { n: performerNames(store.scene, store.project).length + 1 });
+    updateMany(ids, t('perf.same'), (o) => (o.performer = name));
+  };
+  return (
+    <>
+      <div class="sublabel">{t('perf.title')}</div>
+      <div class="row mb-3 gap-1">
+        <button class="btn sm" disabled={ro} onClick={same} data-testid="perf-same">
+          {t('perf.same')}
+        </button>
+        <button
+          class="btn sm ghost"
+          disabled={ro}
+          onClick={() => updateMany(ids, t('perf.reset'), (o) => (o.performer = undefined))}
+        >
+          {t('perf.reset')}
+        </button>
+      </div>
+    </>
+  );
+}
+
 function MultiProps({ objs }: { objs: SceneObject[] }) {
   const ro = store.ui.readOnly;
   const ids = objs.map((o) => o.id);
@@ -485,6 +571,7 @@ function MultiProps({ objs }: { objs: SceneObject[] }) {
           onClick={() => distributeSelection('y')}
         />
       </div>
+      <SamePerformer objs={objs} ro={ro} />
       <Field label={t('props.layer')}>
         <select
           disabled={ro}
