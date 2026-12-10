@@ -463,6 +463,57 @@ test('modelli di marca: ricerca, aggiunta e riapertura dopo il ricaricamento', a
   await expect(page.locator('[data-testid=canvas]')).toContainText('Fender Stratocaster');
 });
 
+for (const vp of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  test(`menu Griglia e Annota si aprono sopra la pianta e rispondono ai clic (${vp.width} px)`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    await page.goto('./');
+    await page.getByTestId('welcome-example').click();
+    // il menu stava dentro la barra (che scorre in orizzontale) e veniva tagliato: invisibile
+    await page.getByTestId('grid-menu').click();
+    const show = page.getByTestId('grid-visible');
+    await expect(show).toBeVisible();
+    // senza scorrere nulla, il punto al centro della casella deve appartenere al pannello
+    const onTop = await show.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return !!hit && !!el.closest('.menu')?.contains(hit);
+    });
+    expect(onTop).toBe(true);
+    const before = await show.isChecked();
+    await show.click(); // fallisce se un altro elemento copre la casella
+    await expect(show).toBeChecked({ checked: !before });
+    await page.keyboard.press('Escape');
+    await expect(show).toBeHidden();
+    await page.getByTestId('annotate-menu').click();
+    await page.getByTestId('tool-text').click();
+    await expect(page.locator('.annotate.on')).toHaveCount(1);
+  });
+}
+
+test('menu Aggiungi uscita sopra la tabella e dentro la finestra anche se è alto', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 760 });
+  await page.goto('./');
+  await page.getByTestId('welcome-example').click();
+  await page.getByTestId('tab-channels').click();
+  await page.getByTestId('add-output').click();
+  const menu = page.getByTestId('add-output').locator('xpath=..').locator('.menu');
+  await expect(menu).toBeVisible();
+  // prima le voci finivano sotto le righe della tabella e oltre il bordo della finestra
+  const res = await menu.evaluate((m) => {
+    const mr = m.getBoundingClientRect();
+    const first = m.querySelector('button')!.getBoundingClientRect();
+    const hit = document.elementFromPoint(first.x + first.width / 2, first.y + first.height / 2);
+    return { inside: mr.top >= 0 && mr.bottom <= innerHeight, onTop: m.contains(hit) };
+  });
+  expect(res).toEqual({ inside: true, onTop: true });
+  const before = await page.locator('[data-testid=page-channels] tr').count();
+  await menu.locator('button').first().click();
+  await expect(page.locator('[data-testid=page-channels] tr')).not.toHaveCount(before);
+});
+
 test('lista canali: caselle di selezione, spostamento di gruppo, colonne nascoste', async ({ page }) => {
   await startEmpty(page);
   await page.getByTestId('tab-channels').click();

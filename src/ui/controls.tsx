@@ -254,38 +254,52 @@ export function Dropdown({
   popover?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<Record<string, string> | null>(null);
   const ref = useRef<HTMLDivElement>(null);
-  // menu in posizione fissa, calcolata dal pulsante: le barre che scorrono in orizzontale
-  // (overflow-x: auto) e le tabelle con overflow nascosto non lo tagliano più
+  const menuRef = useRef<HTMLDivElement>(null);
+  // Il menu è "fixed" e messo accanto al pulsante con le coordinate della finestra:
+  // così nessun antenato con overflow (la barra della pianta scorre in orizzontale) lo taglia.
   useLayoutEffect(() => {
-    if (!open) {
-      setPos(null);
-      return;
-    }
+    if (!open) return;
     const place = () => {
-      const r = ref.current?.getBoundingClientRect();
-      if (!r) return;
+      const btn = ref.current?.querySelector<HTMLElement>('[aria-haspopup]');
+      const m = menuRef.current;
+      if (!btn || !m) return;
+      const b = btn.getBoundingClientRect();
       const gap = 4;
-      const p: Record<string, string> = { position: 'fixed' };
-      if (up) p.bottom = `${window.innerHeight - r.top + gap}px`;
-      else p.top = `${r.bottom + gap}px`;
-      if (right) p.right = `${Math.max(4, window.innerWidth - r.right)}px`;
-      else p.left = `${Math.max(4, r.left)}px`;
-      p.left = p.left ?? 'auto';
-      p.right = p.right ?? 'auto';
-      p.top = p.top ?? 'auto';
-      p.bottom = p.bottom ?? 'auto';
-      setPos(p);
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      m.style.position = 'fixed';
+      m.style.right = 'auto';
+      m.style.bottom = 'auto';
+      m.style.maxHeight = '';
+      const w = m.offsetWidth;
+      const full = m.offsetHeight;
+      const below = vh - b.bottom - 2 * gap;
+      const above = b.top - 2 * gap;
+      // si apre dal lato richiesto; passa all'altro se lì non entra e dall'altro c'è più spazio
+      const goUp = up ? full <= above || above >= below : full > below && above > below;
+      const room = Math.max(120, goUp ? above : below);
+      const h = Math.min(full, room);
+      if (full > room) m.style.maxHeight = `${Math.floor(room)}px`;
+      let left = right ? b.right - w : b.left;
+      left = Math.max(gap, Math.min(left, vw - w - gap));
+      let top = goUp ? b.top - gap - h : b.bottom + gap;
+      top = Math.max(gap, Math.min(top, vh - h - gap));
+      m.style.left = `${Math.round(left)}px`;
+      m.style.top = `${Math.round(top)}px`;
     };
     place();
+    const onScroll = (e: Event) => {
+      if (menuRef.current?.contains(e.target as Node)) return;
+      place();
+    };
     window.addEventListener('resize', place);
-    window.addEventListener('scroll', place, true);
+    window.addEventListener('scroll', onScroll, true);
     return () => {
       window.removeEventListener('resize', place);
-      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('scroll', onScroll, true);
     };
-  }, [open, up, right]);
+  }, [open, right, up]);
   useEffect(() => {
     if (!open) return;
     const h = (e: PointerEvent) => {
@@ -333,8 +347,8 @@ export function Dropdown({
       </button>
       {open && (
         <div
+          ref={menuRef}
           class={`menu${right ? ' right' : ''}${up ? ' up' : ''}${popover ? ' popover' : ''}`}
-          style={pos ?? undefined}
           role={popover ? 'dialog' : 'menu'}
           aria-label={title}
         >
