@@ -12,6 +12,7 @@ import {
   toggleLockSelection,
 } from './commands';
 import { Dropdown, IconButton } from './controls';
+import type { LabelSettings } from '../model/schema';
 import { Icon } from './icons';
 
 /** strumenti sempre visibili */
@@ -43,6 +44,98 @@ const ALIGN: { id: AlignMode; icon: string }[] = [
   { id: 'centerY', icon: 'alignCenterV' },
   { id: 'bottom', icon: 'alignBottom' },
 ];
+
+/** opzioni delle etichette della pianta: valgono per il progetto, quindi anche per PNG, SVG e PDF */
+function LabelsMenu() {
+  const st = useStore();
+  const ls = st.project.settings.labels;
+  const ro = st.ui.readOnly;
+  const set = (fn: (l: LabelSettings) => void) => store.commit(t('hist.labels'), (p) => fn(p.settings.labels));
+  return (
+    <Dropdown
+      icon="text"
+      label={<span class="label-wide">{t('labels.title')}</span>}
+      title={t('labels.title')}
+      size="sm"
+      variant="default"
+      popover
+      testid="labels-menu"
+    >
+      {() => (
+        <div class="stack">
+          <label class="check">
+            <input
+              type="checkbox"
+              checked={ls.show}
+              disabled={ro}
+              onChange={() => set((l) => (l.show = !l.show))}
+              data-testid="labels-show"
+            />
+            {t('labels.show')}
+          </label>
+          <label class="mini">
+            <span>
+              {t('labels.size')} <span class="muted">{Math.round(ls.scale * 100)} %</span>
+            </span>
+            <input
+              type="range"
+              min={0.6}
+              max={2}
+              step={0.1}
+              value={ls.scale}
+              disabled={ro || !ls.show}
+              onChange={(e) => set((l) => (l.scale = +(e.target as HTMLInputElement).value))}
+              data-testid="labels-size"
+            />
+          </label>
+          <label class="check">
+            <input
+              type="checkbox"
+              checked={ls.box}
+              disabled={ro || !ls.show || ls.layout === 'numbers'}
+              onChange={() => set((l) => (l.box = !l.box))}
+              data-testid="labels-box"
+            />
+            {t('labels.box')}
+          </label>
+          <label class="mini">
+            <span>{t('labels.font')}</span>
+            <select
+              value={ls.font}
+              disabled={ro || !ls.show}
+              onChange={(e) => set((l) => (l.font = (e.target as HTMLSelectElement).value as LabelSettings['font']))}
+              data-testid="labels-font"
+            >
+              {(['sans', 'serif', 'mono'] as const).map((f) => (
+                <option key={f} value={f}>
+                  {t(`labels.font.${f}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label class="mini">
+            <span>{t('labels.layout')}</span>
+            <select
+              value={ls.layout}
+              disabled={ro || !ls.show}
+              onChange={(e) =>
+                set((l) => (l.layout = (e.target as HTMLSelectElement).value as LabelSettings['layout']))
+              }
+              data-testid="labels-layout"
+            >
+              {(['below', 'side', 'numbers'] as const).map((f) => (
+                <option key={f} value={f}>
+                  {t(`labels.layout.${f}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p class="hint">{t('labels.hint')}</p>
+        </div>
+      )}
+    </Dropdown>
+  );
+}
 
 function AnnotateMenu() {
   const st = useStore();
@@ -178,6 +271,7 @@ export function PlanToolbar() {
           )}
         </Dropdown>
       )}
+      {plan && <LabelsMenu />}
       <button
         class="btn sm"
         aria-pressed={ui.hierarchy}

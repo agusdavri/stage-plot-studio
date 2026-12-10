@@ -227,7 +227,9 @@ export function prepareSvgForPdf(root: Element) {
   const texts = Array.from(root.querySelectorAll('text, tspan'));
   const groups = Array.from(root.querySelectorAll('[font-family], [font-weight]'));
   for (const el of groups) {
-    if (el.hasAttribute('font-family')) el.setAttribute('font-family', 'helvetica');
+    // le etichette degli oggetti possono usare Times o Courier (carattere scelto dall'utente)
+    if (el.hasAttribute('font-family'))
+      el.setAttribute('font-family', el.closest('[data-pdf-font]')?.getAttribute('data-pdf-font') ?? 'helvetica');
     const w = el.getAttribute('font-weight');
     if (w) el.setAttribute('font-weight', w === 'bold' || parseInt(w, 10) >= 600 ? 'bold' : 'normal');
   }

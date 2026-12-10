@@ -103,4 +103,34 @@ describe('etichette della pianta', () => {
     renderPlanSvg(p, p.scenes[0]);
     expect(performance.now() - t0).toBeLessThan(1500);
   });
+  it('niente numeri di canale nelle etichette (stanno nella lista canali)', () => {
+    const p = buildSmall();
+    const { svg } = renderPlanSvg(p, p.scenes[0]);
+    expect(svg).toContain('data-label=');
+    expect(svg).not.toMatch(/>Ch \d/);
+  });
+  it('opzioni: nascoste, riquadro, carattere, a lato', () => {
+    const p = buildSmall();
+    p.settings.labels.show = false;
+    expect(renderPlanSvg(p, p.scenes[0]).svg).not.toContain('data-label=');
+    p.settings.labels = { show: true, scale: 1.5, box: true, font: 'serif', layout: 'side' };
+    const { svg } = renderPlanSvg(p, p.scenes[0]);
+    expect(svg).toContain('data-pdf-font="times"');
+    expect(svg).toMatch(/<g data-label="[^"]+" data-box="[^"]+"><rect /);
+    const rs = chipRects(svg).map((r) => ({ ...r, leader: undefined }));
+    expect(labelOverlaps(rs)).toEqual([]);
+    if (dir) writeFileSync(`${dir}/piccolo-lato.svg`, svg);
+  });
+  it('numeri e legenda: un numero per oggetto e la legenda dentro il disegno', () => {
+    const p = buildSmall();
+    p.settings.labels.layout = 'numbers';
+    const r = renderPlanSvg(p, p.scenes[0]);
+    if (dir) writeFileSync(`${dir}/piccolo-numeri.svg`, r.svg);
+    const n = p.scenes[0].objects.length;
+    expect(r.svg).toContain('class="label-key"');
+    expect(chipRects(r.svg)).toHaveLength(n);
+    expect(labelOverlaps(chipRects(r.svg).map((x) => ({ ...x, leader: undefined })))).toEqual([]);
+    // la legenda sta nel riquadro esportato
+    expect(r.bounds.maxX).toBeGreaterThan(4);
+  });
 });

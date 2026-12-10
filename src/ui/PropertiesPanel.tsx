@@ -108,6 +108,16 @@ export function PropertiesPanel() {
   );
 }
 
+/** collega (o scollega, con objectId undefined) un canale della lista a un oggetto della pianta */
+export function linkChannel(channelId: string, objectId: string | undefined) {
+  store.commit(t('hist.editChannel'), (_p, sc) => {
+    const c = sc.channels.find((x) => x.id === channelId);
+    if (!c) return;
+    if (objectId) c.objectId = objectId;
+    else delete c.objectId;
+  });
+}
+
 function ObjectProps({ o }: { o: SceneObject }) {
   const st = store;
   const scene = st.scene;
@@ -118,6 +128,10 @@ function ObjectProps({ o }: { o: SceneObject }) {
   const L = st.ui.lang;
   const upd = (label: string, fn: (o: SceneObject) => void) => updateObj(o.id, label, fn);
   const isAnn = o.kind !== 'item';
+  const linkedName = (id: string) => {
+    const x = scene.objects.find((y) => y.id === id);
+    return x ? objectName(x, L, st.project) : '?';
+  };
   return (
     <>
       <Section id="object" title={t('props.object')} sub={itemName(item, L)}>
@@ -405,11 +419,41 @@ function ObjectProps({ o }: { o: SceneObject }) {
                   <b>{c.name || '—'}</b>
                   <span class="muted">{c.mic}</span>
                   {c.phantom && <span class="badge">48V</span>}
+                  {!ro && (
+                    <IconButton
+                      icon="x"
+                      size="sm"
+                      label={t('props.unlinkChannel')}
+                      onClick={() => linkChannel(c.id, undefined)}
+                      testid={`unlink-ch-${n}`}
+                    />
+                  )}
                 </li>
               ))}
             </ul>
           ) : (
             <p class="small muted">{t('props.noChannels')}</p>
+          )}
+          {!ro && scene.channels.length > chs.length && (
+            <select
+              class="mt-2"
+              value=""
+              aria-label={t('props.linkChannel')}
+              onChange={(e) => {
+                const id = (e.target as HTMLSelectElement).value;
+                if (id) linkChannel(id, o.id);
+              }}
+              data-testid="link-channel"
+            >
+              <option value="">{t('props.linkChannel')}</option>
+              {scene.channels.map((c, i) =>
+                c.objectId === o.id ? null : (
+                  <option key={c.id} value={c.id}>
+                    {`${i + 1} · ${c.name || '—'}${c.objectId ? ` (${linkedName(c.objectId)})` : ''}`}
+                  </option>
+                ),
+              )}
+            </select>
           )}
           <div class="row mt-2">
             <button class="btn sm" disabled={ro} onClick={generateChannelsForSelection} data-testid="gen-channels">

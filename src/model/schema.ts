@@ -304,7 +304,22 @@ export const CustomItemSchema = z.object({
 });
 export type CustomItem = z.infer<typeof CustomItemSchema>;
 
+/** aspetto delle etichette degli oggetti nella pianta (vale anche per PNG, SVG e PDF) */
+export const LabelSettingsSchema = z.object({
+  /** mostra le etichette degli oggetti */
+  show: z.boolean().default(true),
+  /** moltiplicatore della dimensione (0,6–2) */
+  scale: z.number().min(0.4).max(3).default(1),
+  /** riquadro dietro il testo */
+  box: z.boolean().default(false),
+  font: z.enum(['sans', 'serif', 'mono']).default('sans'),
+  /** sotto il simbolo, a lato, oppure numeri sul disegno con la legenda accanto al palco */
+  layout: z.enum(['below', 'side', 'numbers']).default('below'),
+});
+export type LabelSettings = z.infer<typeof LabelSettingsSchema>;
+
 export const SettingsSchema = z.object({
+  labels: LabelSettingsSchema.default({}),
   scribbleMax: z.number().int().positive().default(8),
   consoleModel: z.string().default('generic'),
   temperatureC: z.number().default(20),

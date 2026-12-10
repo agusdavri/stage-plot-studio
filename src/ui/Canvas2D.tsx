@@ -250,7 +250,17 @@ export function Canvas2D() {
         planFixedObstacles(scene, ui.lang),
         stageLabelArea(scene),
       ),
-    [scene.objects, scene.channels, scene.layers, scene.stage, ui.theme, ui.lang, ui.hierarchy, ui.selection.join(',')],
+    [
+      scene.objects,
+      scene.channels,
+      scene.layers,
+      scene.stage,
+      project.settings.labels,
+      ui.theme,
+      ui.lang,
+      ui.hierarchy,
+      ui.selection.join(','),
+    ],
   );
 
   // ---------------------------------------------------- interazione
