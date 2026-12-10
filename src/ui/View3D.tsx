@@ -3,12 +3,18 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { t } from '../i18n';
 import { dataUrlToBytes, downloadBlob, safeFileName } from '../io/download';
+import { LIBRARY } from '../library';
 import { uid } from '../model/factory';
+import { objectFromItem } from '../model/ops';
+import type { Scene } from '../model/schema';
 import { store, useStore } from '../state/store';
-import { buildThreeScene, presetCamera, type Built, type BuildOptions } from '../three/build';
+import { buildThreeScene, presetCamera, type Built, type BuildOptions, type Quality } from '../three/build';
 import { disposeTree, exportSceneGlb } from '../three/offscreen';
+import { configureRenderer, disposeEnvironment, dressScene, Pipeline, QUALITY } from '../three/render';
 import { Icon } from './icons';
 import { IconButton } from './controls';
+
+type QualityPick = 'auto' | Quality;
 
 interface Opts {
   ortho: boolean;
@@ -17,9 +23,31 @@ interface Opts {
   shadows: boolean;
   beams: boolean;
   labels: boolean;
+  quality: QualityPick;
+  ao: boolean;
+  mood: boolean;
 }
 
-const PRESETS = ['foh', 'audience', 'top', 'left', 'right', 'back'] as const;
+/** inquadrature principali (in evidenza) e secondarie */
+const SHOTS = ['foh', 'audience', 'top', 'drummer'] as const;
+const MORE = ['left', 'right', 'back'] as const;
+const QUALITIES: QualityPick[] = ['auto', 'draft', 'good', 'presentation'];
+const QKEY = 'sps-3d-quality';
+
+const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+/** oggetti in più per la prova di carico (solo nella vista, il progetto non cambia) */
+function withStress(scene: Scene, n: number): Scene {
+  if (!n) return scene;
+  const pool = LIBRARY.filter((i) => i.shape !== 'zone' && (i.kind ?? 'item') === 'item' && i.w < 2.5 && i.d < 2.5);
+  const extra = Array.from({ length: n }, (_, i) => {
+    const item = pool[(i * 37) % pool.length];
+    const x = -scene.stage.width / 2 + 0.5 + ((i * 0.73) % (scene.stage.width - 1));
+    const y = 0.4 + ((i * 1.37) % (scene.stage.depth - 0.8));
+    return objectFromItem(item, x, y);
+  });
+  return { ...scene, objects: [...scene.objects, ...extra] };
+}
 
 export default function View3D() {
   const st = useStore();
@@ -28,25 +56,41 @@ export default function View3D() {
   const ctx = useRef<{
     renderer: THREE.WebGLRenderer;
     scene: THREE.Scene;
+    pipe: Pipeline;
     persp: THREE.PerspectiveCamera;
     ortho: THREE.OrthographicCamera;
     controls: OrbitControls;
     built: Built | null;
     raf: number;
     dirty: boolean;
+    tween: { from: [THREE.Vector3, THREE.Vector3]; to: [THREE.Vector3, THREE.Vector3]; t0: number; ms: number } | null;
+    frames: number;
+    force: boolean;
   } | null>(null);
-  const [opts, setOpts] = useState<Opts>({
-    ortho: false,
-    fov: 50,
-    wireframe: false,
-    shadows: true,
-    beams: true,
-    labels: true,
+  const [opts, setOpts] = useState<Opts>(() => {
+    const q = (localStorage.getItem(QKEY) as QualityPick | null) ?? 'auto';
+    return {
+      ortho: false,
+      fov: 50,
+      wireframe: false,
+      shadows: true,
+      beams: true,
+      labels: true,
+      quality: QUALITIES.includes(q) ? q : 'auto',
+      ao: q === 'presentation',
+      mood: false,
+    };
   });
+  /** qualità scelta in automatico dagli FPS misurati */
+  const [autoQ, setAutoQ] = useState<Quality>('good');
+  const [stress, setStress] = useState(0);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const optsRef = useRef(opts);
   optsRef.current = opts;
+  const quality: Quality = opts.quality === 'auto' ? autoQ : opts.quality;
+  const qualityRef = useRef(quality);
+  qualityRef.current = quality;
 
   const cam = () => (ctx.current ? (optsRef.current.ortho ? ctx.current.ortho : ctx.current.persp) : null);
 
@@ -55,14 +99,17 @@ export default function View3D() {
     const el = host.current!;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        preserveDrawingBuffer: true,
+        powerPreference: 'high-performance',
+      });
     } catch {
       setErr(t('v3d.noWebgl'));
       return;
     }
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    configureRenderer(renderer);
+    renderer.setPixelRatio(Math.min(QUALITY[qualityRef.current].pixelRatio, window.devicePixelRatio));
     renderer.domElement.setAttribute('data-testid', 'canvas-3d');
     renderer.domElement.setAttribute('aria-label', t('v3d.aria'));
     el.appendChild(renderer.domElement);
@@ -73,13 +120,29 @@ export default function View3D() {
     controls.enableDamping = true;
     controls.dampingFactor = 0.12;
     controls.maxPolarAngle = Math.PI * 0.495;
-    const c = { renderer, scene: sc, persp, ortho, controls, built: null as Built | null, raf: 0, dirty: true };
+    const pipe = new Pipeline(renderer, sc);
+    const c = {
+      renderer,
+      scene: sc,
+      pipe,
+      persp,
+      ortho,
+      controls,
+      built: null as Built | null,
+      raf: 0,
+      dirty: true,
+      tween: null as NonNullable<typeof ctx.current>['tween'],
+      frames: 0,
+      force: false,
+    };
     ctx.current = c;
     controls.addEventListener('change', () => (c.dirty = true));
+    controls.addEventListener('start', () => (c.tween = null));
     const resize = () => {
       const w = el.clientWidth || 1;
       const h = el.clientHeight || 1;
       renderer.setSize(w, h);
+      pipe.setSize(w, h);
       persp.aspect = w / h;
       persp.updateProjectionMatrix();
       const span = ortho.userData.span ?? 20;
@@ -93,23 +156,104 @@ export default function View3D() {
     const ro = new ResizeObserver(resize);
     ro.observe(el);
     resize();
-    const loop = () => {
+    const loop = (now: number) => {
       c.raf = requestAnimationFrame(loop);
+      const camera = optsRef.current.ortho ? ortho : persp;
+      if (c.tween) {
+        const k = Math.min(1, (now - c.tween.t0) / c.tween.ms);
+        const e = ease(k);
+        camera.position.lerpVectors(c.tween.from[0], c.tween.to[0], e);
+        controls.target.lerpVectors(c.tween.from[1], c.tween.to[1], e);
+        camera.lookAt(controls.target);
+        if (k >= 1) c.tween = null;
+        c.dirty = true;
+      }
       const moved = controls.update();
-      if (c.dirty || moved) {
+      if (c.dirty || moved || c.force) {
         c.dirty = false;
-        renderer.render(sc, optsRef.current.ortho ? ortho : persp);
+        c.frames++;
+        pipe.render(camera);
       }
     };
-    loop();
+    c.raf = requestAnimationFrame(loop);
+    // aggancio per test, screenshot e misura degli FPS (nessun effetto sull'uso normale)
+    const hook = {
+      setCamera(pos: [number, number, number], target: [number, number, number]) {
+        c.tween = null;
+        const camera = optsRef.current.ortho ? ortho : persp;
+        camera.position.set(...pos);
+        controls.target.set(...target);
+        camera.lookAt(controls.target);
+        controls.update();
+        c.dirty = true;
+      },
+      setQuality(q: QualityPick) {
+        setOpts((o) => ({ ...o, quality: q, ao: q === 'auto' ? false : QUALITY[q].ao }));
+      },
+      addStress(n: number) {
+        setStress(n);
+      },
+      stats: () => c.built?.stats,
+      quality: () => qualityRef.current,
+      /** FPS medi con resa continua e camera in orbita lenta */
+      measureFps(
+        ms = 5000,
+      ): Promise<{ fps: number; frames: number; ms: number; quality: Quality; stats?: Built['stats'] }> {
+        return new Promise((done) => {
+          const start = performance.now();
+          const f0 = c.frames;
+          const camera = optsRef.current.ortho ? ortho : persp;
+          const p0 = camera.position.clone();
+          c.force = true;
+          const spin = () => {
+            const el2 = performance.now() - start;
+            const a = (el2 / ms) * Math.PI * 0.5;
+            const rel = p0.clone().sub(controls.target);
+            rel.applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
+            camera.position.copy(controls.target).add(rel);
+            camera.lookAt(controls.target);
+            if (el2 < ms) requestAnimationFrame(spin);
+            else {
+              c.force = false;
+              camera.position.copy(p0);
+              camera.lookAt(controls.target);
+              c.dirty = true;
+              const frames = c.frames - f0;
+              done({
+                fps: Math.round((frames / el2) * 10000) / 10,
+                frames,
+                ms: Math.round(el2),
+                quality: qualityRef.current,
+                stats: c.built?.stats,
+              });
+            }
+          };
+          requestAnimationFrame(spin);
+        });
+      },
+    };
+    (window as unknown as { __stageio3d?: unknown }).__stageio3d = hook;
+    // qualità automatica: 1,5 s di resa continua, poi bozza se sotto i 30 FPS
+    let autoTimer = 0;
+    if (optsRef.current.quality === 'auto') {
+      autoTimer = window.setTimeout(async () => {
+        if (!ctx.current || optsRef.current.quality !== 'auto') return;
+        const r = await hook.measureFps(1500);
+        if (ctx.current && optsRef.current.quality === 'auto') setAutoQ(r.fps < 30 ? 'draft' : 'good');
+      }, 1200);
+    }
     return () => {
+      clearTimeout(autoTimer);
       cancelAnimationFrame(c.raf);
       ro.disconnect();
       controls.dispose();
+      pipe.dispose();
       if (c.built) disposeTree(c.built.root);
+      disposeEnvironment(renderer);
       renderer.dispose();
       renderer.domElement.remove();
       ctx.current = null;
+      delete (window as unknown as { __stageio3d?: unknown }).__stageio3d;
     };
   }, []);
 
@@ -130,15 +274,22 @@ export default function View3D() {
       labels: opts.labels,
       lang: st.ui.lang,
       hierarchy: st.ui.hierarchy,
+      quality,
+      mood: opts.mood,
+      instancing: true,
     };
-    c.built = buildThreeScene(st.project, scene, bo);
+    c.built = buildThreeScene(st.project, withStress(scene, stress), bo);
     c.scene.add(c.built.root);
-    c.scene.background = new THREE.Color(st.ui.theme === 'dark' ? '#0f1114' : '#eef0f3');
-    c.scene.fog = new THREE.Fog(st.ui.theme === 'dark' ? 0x0f1114 : 0xeef0f3, 40, 140);
+    dressScene(c.scene, c.renderer, st.ui.theme, opts.mood);
     c.renderer.shadowMap.enabled = opts.shadows;
+    c.renderer.shadowMap.needsUpdate = true;
+    c.renderer.setPixelRatio(Math.min(QUALITY[quality].pixelRatio, window.devicePixelRatio));
+    const el = host.current!;
+    c.renderer.setSize(el.clientWidth || 1, el.clientHeight || 1);
+    c.pipe.setSize(el.clientWidth || 1, el.clientHeight || 1);
     if (firstBuild.current) {
       firstBuild.current = false;
-      applyPreset('foh');
+      applyPreset('foh', false);
     }
     c.dirty = true;
   }, [
@@ -151,7 +302,18 @@ export default function View3D() {
     opts.wireframe,
     opts.beams,
     opts.labels,
+    opts.mood,
+    quality,
+    stress,
   ]);
+
+  // occlusione ambientale (solo fuori dalla bozza)
+  useEffect(() => {
+    const c = ctx.current;
+    if (!c) return;
+    c.pipe.setAO(opts.ao && quality !== 'draft' && !opts.wireframe, cam()!);
+    c.dirty = true;
+  }, [opts.ao, quality, opts.wireframe, opts.ortho]);
 
   // camera ortho/persp e FOV
   const prevOrtho = useRef(opts.ortho);
@@ -193,19 +355,36 @@ export default function View3D() {
     c.dirty = true;
   }, [opts.ortho, opts.fov]);
 
-  function applyPreset(p: string) {
+  /** porta la camera su un'inquadratura, con transizione morbida */
+  function flyTo(pos: THREE.Vector3, target: THREE.Vector3, animate = true) {
+    const c = ctx.current;
+    if (!c) return;
+    const camera = cam()!;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!animate || reduce) {
+      c.tween = null;
+      camera.position.copy(pos);
+      c.controls.target.copy(target);
+      camera.lookAt(target);
+      c.controls.update();
+    } else
+      c.tween = {
+        from: [camera.position.clone(), c.controls.target.clone()],
+        to: [pos.clone(), target.clone()],
+        t0: performance.now(),
+        ms: 750,
+      };
+    c.dirty = true;
+  }
+
+  function applyPreset(p: string, animate = true) {
     const c = ctx.current;
     if (!c || !c.built) return;
     const pc = presetCamera(scene, c.built, p);
-    const camera = cam()!;
-    camera.position.copy(pc.pos);
-    c.controls.target.copy(pc.target);
-    if (pc.fov && !optsRef.current.ortho) {
-      setOpts({ ...optsRef.current, fov: pc.fov });
-    }
-    camera.lookAt(pc.target);
-    c.controls.update();
-    c.dirty = true;
+    if (pc.fov && !optsRef.current.ortho) setOpts({ ...optsRef.current, fov: pc.fov });
+    else if (!pc.fov && optsRef.current.fov !== 50 && SHOTS.includes(p as never) && !optsRef.current.ortho)
+      setOpts({ ...optsRef.current, fov: 50 });
+    flyTo(pc.pos, pc.target, animate);
   }
 
   function saveView() {
@@ -230,15 +409,9 @@ export default function View3D() {
     const v = scene.views.find((x) => x.id === id);
     const c = ctx.current;
     if (!v || !c) return;
+    const switching = v.ortho !== opts.ortho;
     setOpts({ ...opts, ortho: v.ortho, fov: v.fov });
-    requestAnimationFrame(() => {
-      const camera = cam()!;
-      camera.position.set(...v.position);
-      c.controls.target.set(...v.target);
-      camera.lookAt(c.controls.target);
-      c.controls.update();
-      c.dirty = true;
-    });
+    requestAnimationFrame(() => flyTo(new THREE.Vector3(...v.position), new THREE.Vector3(...v.target), !switching));
   }
 
   function deleteView(id: string) {
@@ -250,7 +423,7 @@ export default function View3D() {
   function snapshot() {
     const c = ctx.current;
     if (!c) return;
-    c.renderer.render(c.scene, cam()!);
+    c.pipe.render(cam()!);
     const url = c.renderer.domElement.toDataURL('image/png');
     downloadBlob(`${safeFileName(st.project.meta.title)}-3d.png`, dataUrlToBytes(url), 'image/png');
   }
@@ -272,6 +445,11 @@ export default function View3D() {
     if (!el) return;
     if (document.fullscreenElement) document.exitFullscreen?.();
     else el.requestFullscreen?.().catch(() => {});
+  }
+
+  function pickQuality(q: QualityPick) {
+    localStorage.setItem(QKEY, q);
+    setOpts({ ...opts, quality: q, ao: q === 'auto' ? false : QUALITY[q].ao });
   }
 
   const performers = scene.objects.filter((o) => o.person && !o.hidden);
@@ -302,7 +480,14 @@ export default function View3D() {
         <div class="section">
           <h3>{t('v3d.presets')}</h3>
           <div class="btn-grid">
-            {PRESETS.map((p) => (
+            {SHOTS.map((p) => (
+              <button class="btn sm" key={p} onClick={() => applyPreset(p)} data-testid={`preset-${p}`}>
+                {t(`v3d.p.${p}`)}
+              </button>
+            ))}
+          </div>
+          <div class="seg block mt-2" role="group" aria-label={t('v3d.more')}>
+            {MORE.map((p) => (
               <button class="btn sm" key={p} onClick={() => applyPreset(p)} data-testid={`preset-${p}`}>
                 {t(`v3d.p.${p}`)}
               </button>
@@ -326,6 +511,27 @@ export default function View3D() {
                 ))}
               </select>
             </label>
+          )}
+        </div>
+        <div class="section">
+          <h3>{t('v3d.quality')}</h3>
+          <div class="seg block" role="group" aria-label={t('v3d.quality')}>
+            {QUALITIES.map((q) => (
+              <button
+                class="btn sm"
+                key={q}
+                aria-pressed={opts.quality === q}
+                onClick={() => pickQuality(q)}
+                data-testid={`quality-${q}`}
+              >
+                {t(`v3d.q.${q}`)}
+              </button>
+            ))}
+          </div>
+          {opts.quality === 'auto' && (
+            <p class="hint m-0" data-testid="quality-auto-note">
+              {t('v3d.q.autoNote', { q: t(`v3d.q.${autoQ}`) })}
+            </p>
           )}
         </div>
         <div class="section">
@@ -357,12 +563,14 @@ export default function View3D() {
         <div class="section">
           <h3>{t('v3d.display')}</h3>
           <div class="opt-list">
-            {(['wireframe', 'shadows', 'beams', 'labels'] as const).map((k) => (
+            {(['shadows', 'ao', 'mood', 'beams', 'labels', 'wireframe'] as const).map((k) => (
               <label class="check" key={k}>
                 <input
                   type="checkbox"
                   checked={opts[k]}
+                  disabled={k === 'ao' && quality === 'draft'}
                   onChange={(e) => setOpts({ ...opts, [k]: (e.target as HTMLInputElement).checked })}
+                  data-testid={`opt3d-${k}`}
                 />
                 {t(`v3d.${k}`)}
               </label>
