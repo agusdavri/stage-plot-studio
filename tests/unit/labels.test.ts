@@ -134,3 +134,19 @@ describe('etichette della pianta', () => {
     expect(r.bounds.maxX).toBeGreaterThan(4);
   });
 });
+
+describe('testo delle quote automatiche', () => {
+  it('lascia il centro libero e si sposta se il centro è coperto', async () => {
+    const { dimensionTextT, dimensionTextRect } = await import('../../src/render/svg');
+    expect(dimensionTextT(0, 0, 4, 0, '4 m', 0.18, [])).toBe(0.5);
+    const block = { minX: 1.6, maxX: 2.4, minY: -0.5, maxY: 0.5 };
+    const t = dimensionTextT(0, 0, 4, 0, '4 m', 0.18, [block]);
+    expect(t).not.toBe(0.5);
+    const r = dimensionTextRect(0, 0, 4, 0, '4 m', 0.18, t);
+    expect(r.maxX <= block.minX || r.minX >= block.maxX).toBe(true);
+    // verticale: resta dentro il segmento
+    const tv = dimensionTextT(0, 0, 0, 1, '1 m', 0.18, [{ minX: -1, maxX: 1, minY: 0.3, maxY: 0.7 }]);
+    expect(tv).toBeGreaterThan(0);
+    expect(tv).toBeLessThan(1);
+  });
+});

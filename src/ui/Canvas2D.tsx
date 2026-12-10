@@ -17,6 +17,7 @@ import {
   annotationSvg,
   channelNumbersByObject,
   dimensionSvg,
+  dimensionTextT,
   fmtM,
   planLabelsSvg,
   planFixedObstacles,
@@ -890,11 +891,23 @@ export function Canvas2D() {
     let s = '';
     const yMid = (b.minY + b.maxY) / 2;
     const xMid = (b.minX + b.maxX) / 2;
-    if (b.minX > -hw) s += dimensionSvg(-hw, yMid, b.minX, yMid, fmtM(b.minX + hw), col, 0, 0.18);
-    if (b.maxX < hw) s += dimensionSvg(b.maxX, yMid, hw, yMid, fmtM(hw - b.maxX), col, 0, 0.18);
-    if (b.maxY < scene.stage.depth)
-      s += dimensionSvg(xMid, b.maxY, xMid, scene.stage.depth, fmtM(scene.stage.depth - b.maxY), col, 0, 0.18);
-    if (b.minY > 0) s += dimensionSvg(xMid, 0, xMid, b.minY, fmtM(b.minY), col, 0, 0.18);
+    // il testo di ogni quota va dove copre meno simboli ed etichette, con un alone del colore di fondo
+    const obstacles = [
+      ...visible.filter((x) => x.id !== o.id && x.kind === 'item').map(objectBounds),
+      ...[...labelsMarkup.matchAll(/data-box="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/g)].map((m) => {
+        const [x, y, w, h] = m.slice(1).map(Number);
+        return { minX: x, minY: y, maxX: x + w, maxY: y + h };
+      }),
+    ];
+    const dim = (x1: number, y1: number, x2: number, y2: number, v: number) => {
+      const label = fmtM(v);
+      const t = dimensionTextT(x1, y1, x2, y2, label, 0.18, obstacles);
+      s += dimensionSvg(x1, y1, x2, y2, label, col, 0, 0.18, { t, halo: pal.bg });
+    };
+    if (b.minX > -hw) dim(-hw, yMid, b.minX, yMid, b.minX + hw);
+    if (b.maxX < hw) dim(b.maxX, yMid, hw, yMid, hw - b.maxX);
+    if (b.maxY < scene.stage.depth) dim(xMid, b.maxY, xMid, scene.stage.depth, scene.stage.depth - b.maxY);
+    if (b.minY > 0) dim(xMid, 0, xMid, b.minY, b.minY);
     return s;
   };
 
@@ -1065,10 +1078,12 @@ export function Canvas2D() {
               ))}
               <style>
                 {[...new Set([...ui.selection, ...(hoverId ? [hoverId] : [])])]
-                  .map(
-                    (id) =>
-                      `.plan-labels [data-label="${CSS.escape(id)}"] text{fill:var(--accent);opacity:1}.plan-labels g[data-label="${CSS.escape(id)}"]{stroke:var(--accent);fill:var(--accent);opacity:1}`,
-                  )
+                  .map((id) => {
+                    // solo colori: niente stroke ereditato dal gruppo, che sui testi senza
+                    // stroke-width proprio diventava un tratto largo 1 m (la "macchia" arancione)
+                    const sel = `.plan-labels [data-label="${CSS.escape(id)}"]`;
+                    return `${sel} text{fill:var(--accent)}${sel}{opacity:1}${sel} .lbl-num{stroke:var(--accent)}.plan-labels g.lbl-leader[data-label="${CSS.escape(id)}"]{stroke:var(--accent);fill:var(--accent)}`;
+                  })
                   .join('')}
               </style>
               <g style="pointer-events:none" dangerouslySetInnerHTML={{ __html: labelsMarkup }} />

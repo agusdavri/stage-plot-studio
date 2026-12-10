@@ -255,6 +255,7 @@ export function dimensionSvg(
   color: string,
   offset = 0,
   size = 0.22,
+  opts: { t?: number; halo?: string } = {},
 ): string {
   const a = Math.atan2(y2 - y1, x2 - x1);
   const nx = -Math.sin(a) * offset;
@@ -266,8 +267,9 @@ export function dimensionSvg(
   const tick = 0.12;
   const tx = Math.cos(a + Math.PI / 4) * tick;
   const ty = Math.sin(a + Math.PI / 4) * tick;
-  const mx = (ax + bx) / 2;
-  const my = (ay + by) / 2;
+  const pt = opts.t ?? 0.5;
+  const mx = ax + (bx - ax) * pt;
+  const my = ay + (by - ay) * pt;
   let deg = (a * 180) / Math.PI;
   // testo sempre leggibile: le quote verticali si leggono dal basso (come le scritte dei lati)
   if (deg > 89.99 || deg < -90.01) deg += 180;
@@ -280,8 +282,66 @@ export function dimensionSvg(
     `<line x1="${f2(ax)}" y1="${f2(ay)}" x2="${f2(bx)}" y2="${f2(by)}"/>` +
     `<line x1="${f2(ax - tx)}" y1="${f2(ay - ty)}" x2="${f2(ax + tx)}" y2="${f2(ay + ty)}"/>` +
     `<line x1="${f2(bx - tx)}" y1="${f2(by - ty)}" x2="${f2(bx + tx)}" y2="${f2(by + ty)}"/></g>` +
-    `<text x="${f2(mx)}" y="${f2(my)}" transform="rotate(${f2(deg)} ${f2(mx)} ${f2(my)}) translate(0 ${f2(-size * 0.6)})" font-size="${f2(size)}" text-anchor="middle" fill="${color}" font-family="JetBrains Mono, Menlo, monospace" paint-order="stroke" stroke="${'#0000'}">${esc(label)}</text>`
+    `<text x="${f2(mx)}" y="${f2(my)}" transform="rotate(${f2(deg)} ${f2(mx)} ${f2(my)}) translate(0 ${f2(-size * 0.6)})" font-size="${f2(size)}" text-anchor="middle" fill="${color}" font-family="JetBrains Mono, Menlo, monospace" paint-order="stroke" stroke="${opts.halo ?? '#0000'}" stroke-width="${f2(opts.halo ? size * 0.3 : 0)}" stroke-linejoin="round">${esc(label)}</text>`
   );
+}
+
+/**
+ * Rettangolo (allineato agli assi) occupato dal testo di una quota orizzontale o verticale
+ * disegnata da dimensionSvg con offset 0, nel punto t del segmento.
+ */
+export function dimensionTextRect(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  label: string,
+  size: number,
+  t: number,
+): Rect {
+  const mx = x1 + (x2 - x1) * t;
+  const my = y1 + (y2 - y1) * t;
+  const w = label.length * size * 0.62;
+  if (Math.abs(x2 - x1) >= Math.abs(y2 - y1))
+    return { minX: mx - w / 2, maxX: mx + w / 2, minY: my - size * 1.45, maxY: my - size * 0.1 };
+  // verticale: il testo ruotato di -90° si sposta verso sinistra
+  return { minX: mx - size * 1.45, maxX: mx - size * 0.1, minY: my - w / 2, maxY: my + w / 2 };
+}
+
+/**
+ * Punto lungo la quota dove il suo testo copre meno simboli ed etichette:
+ * prova il centro e poi posizioni via via più laterali, restando dentro il segmento.
+ */
+export function dimensionTextT(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  label: string,
+  size: number,
+  obstacles: Rect[],
+): number {
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  const half = (label.length * size * 0.62) / 2 / Math.max(len, 1e-6);
+  const lo = Math.min(0.5, half + 0.02);
+  const hi = 1 - lo;
+  const cands = [0.5, 0.38, 0.62, 0.26, 0.74, 0.14, 0.86].map((t) => Math.min(hi, Math.max(lo, t)));
+  let best = 0.5;
+  let bestCost = Infinity;
+  for (const t of cands) {
+    const r = dimensionTextRect(x1, y1, x2, y2, label, size, t);
+    let cost = Math.abs(t - 0.5) * 0.01; // a parità, il centro
+    for (const o of obstacles) {
+      const ox = Math.min(r.maxX, o.maxX) - Math.max(r.minX, o.minX);
+      const oy = Math.min(r.maxY, o.maxY) - Math.max(r.minY, o.minY);
+      if (ox > 0 && oy > 0) cost += ox * oy;
+    }
+    if (cost < bestCost - 1e-9) {
+      bestCost = cost;
+      best = t;
+    }
+  }
+  return best;
 }
 
 export const fmtM = (m: number) =>
@@ -778,7 +838,7 @@ export function planLabelsSvg(
     }
     if (p.leader) {
       const { from, to } = p.leader;
-      leaders += `<g data-label="${esc(c.o.id)}" stroke="${pal.muted}" fill="${pal.muted}" opacity="${dim ? 0.5 : 0.8}"><line x1="${f2(from.x)}" y1="${f2(from.y)}" x2="${f2(to.x)}" y2="${f2(to.y)}" stroke-width="0.012" stroke-linecap="round"/><circle cx="${f2(from.x)}" cy="${f2(from.y)}" r="0.025" stroke="none"/></g>`;
+      leaders += `<g class="lbl-leader" data-label="${esc(c.o.id)}" stroke="${pal.muted}" fill="${pal.muted}" opacity="${dim ? 0.5 : 0.8}"><line x1="${f2(from.x)}" y1="${f2(from.y)}" x2="${f2(to.x)}" y2="${f2(to.y)}" stroke-width="0.012" stroke-linecap="round"/><circle cx="${f2(from.x)}" cy="${f2(from.y)}" r="0.025" stroke="none"/></g>`;
     }
     const ink = dim ? pal.muted : pal.ink;
     const n = numbers?.get(c.o.id);
@@ -786,7 +846,7 @@ export function planLabelsSvg(
     if (n) {
       // numero in un cerchio (o pillola per due cifre), legenda accanto al palco
       const r = p.h / 2;
-      g += `<rect x="${f2(p.x)}" y="${f2(p.y)}" width="${f2(p.w)}" height="${f2(p.h)}" rx="${f2(r)}" fill="${pal.bg}" stroke="${ink}" stroke-width="${f2(c.fs * 0.07)}"/>`;
+      g += `<rect class="lbl-num" x="${f2(p.x)}" y="${f2(p.y)}" width="${f2(p.w)}" height="${f2(p.h)}" rx="${f2(r)}" fill="${pal.bg}" stroke="${ink}" stroke-width="${f2(c.fs * 0.07)}"/>`;
       g += `<text x="${f2(p.x + p.w / 2)}" y="${f2(p.y + r + c.fs * 0.29)}" font-size="${f2(c.fs * 0.8)}" text-anchor="middle" fill="${ink}" ${fam} font-weight="600">${n}</text>`;
     } else {
       const m = textLabelMetrics(c, ls);
