@@ -271,13 +271,20 @@ export function Dropdown({
       m.style.position = 'fixed';
       m.style.right = 'auto';
       m.style.bottom = 'auto';
+      m.style.maxHeight = '';
       const w = m.offsetWidth;
-      const h = m.offsetHeight;
+      const full = m.offsetHeight;
+      const below = vh - b.bottom - 2 * gap;
+      const above = b.top - 2 * gap;
+      // si apre dal lato richiesto; passa all'altro se lì non entra e dall'altro c'è più spazio
+      const goUp = up ? full <= above || above >= below : full > below && above > below;
+      const room = Math.max(120, goUp ? above : below);
+      const h = Math.min(full, room);
+      if (full > room) m.style.maxHeight = `${Math.floor(room)}px`;
       let left = right ? b.right - w : b.left;
       left = Math.max(gap, Math.min(left, vw - w - gap));
-      let top = up ? b.top - gap - h : b.bottom + gap;
-      if (!up && top + h > vh - gap && b.top - gap - h >= gap) top = b.top - gap - h;
-      top = Math.max(gap, top);
+      let top = goUp ? b.top - gap - h : b.bottom + gap;
+      top = Math.max(gap, Math.min(top, vh - h - gap));
       m.style.left = `${Math.round(left)}px`;
       m.style.top = `${Math.round(top)}px`;
     };

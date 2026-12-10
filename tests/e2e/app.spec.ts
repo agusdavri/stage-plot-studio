@@ -492,3 +492,24 @@ for (const vp of [
     await expect(page.locator('.annotate.on')).toHaveCount(1);
   });
 }
+
+test('menu Aggiungi uscita sopra la tabella e dentro la finestra anche se è alto', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 760 });
+  await page.goto('./');
+  await page.getByTestId('welcome-example').click();
+  await page.getByTestId('tab-channels').click();
+  await page.getByTestId('add-output').click();
+  const menu = page.getByTestId('add-output').locator('xpath=..').locator('.menu');
+  await expect(menu).toBeVisible();
+  // prima le voci finivano sotto le righe della tabella e oltre il bordo della finestra
+  const res = await menu.evaluate((m) => {
+    const mr = m.getBoundingClientRect();
+    const first = m.querySelector('button')!.getBoundingClientRect();
+    const hit = document.elementFromPoint(first.x + first.width / 2, first.y + first.height / 2);
+    return { inside: mr.top >= 0 && mr.bottom <= innerHeight, onTop: m.contains(hit) };
+  });
+  expect(res).toEqual({ inside: true, onTop: true });
+  const before = await page.locator('[data-testid=page-channels] tr').count();
+  await menu.locator('button').first().click();
+  await expect(page.locator('[data-testid=page-channels] tr')).not.toHaveCount(before);
+});
