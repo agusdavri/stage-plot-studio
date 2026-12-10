@@ -4,6 +4,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import type { Lang } from '../library';
 import type { Project, Scene } from '../model/schema';
 import { buildThreeScene, presetCamera, DEFAULT_BUILD } from './build';
+import { configureRenderer, disposeEnvironment, dressScene, Pipeline } from './render';
 
 export async function renderSceneShots(
   project: Project,
@@ -18,20 +19,24 @@ export async function renderSceneShots(
   canvas.height = h;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   try {
+    configureRenderer(renderer);
     renderer.setSize(w, h, false);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
     const three = new THREE.Scene();
-    three.background = new THREE.Color('#f4f5f7');
+    // immagini per il PDF: tema chiaro, modelli completi, ombre fini e occlusione ambientale
     const built = buildThreeScene(project, scene, {
       ...DEFAULT_BUILD,
       theme: 'light',
       lang,
       beams: false,
       labels: true,
+      quality: 'presentation',
     });
     three.add(built.root);
+    dressScene(three, renderer, 'light', false);
     const cam = new THREE.PerspectiveCamera(45, w / h, 0.05, 500);
+    const pipe = new Pipeline(renderer, three);
+    pipe.setSize(w, h);
+    pipe.setAO(true, cam);
     const out: string[] = [];
     for (const p of presets) {
       const c = presetCamera(scene, built, p);
@@ -39,12 +44,14 @@ export async function renderSceneShots(
       cam.position.copy(c.pos);
       cam.lookAt(c.target);
       cam.updateProjectionMatrix();
-      renderer.render(three, cam);
+      pipe.render(cam);
       out.push(canvas.toDataURL('image/png'));
     }
+    pipe.dispose();
     disposeTree(built.root);
     return out;
   } finally {
+    disposeEnvironment(renderer);
     renderer.dispose();
     renderer.forceContextLoss?.();
   }
@@ -57,6 +64,9 @@ export async function exportSceneGlb(project: Project, scene: Scene): Promise<Ui
     shadows: false,
     beams: false,
     labels: false,
+    quality: 'presentation',
+    // pezzi separati e nominati per oggetto: niente InstancedMesh nel GLB
+    instancing: false,
     // il modello GLB resta opaco: la gerarchia è solo una scelta di visualizzazione
     hierarchy: false,
   });
@@ -73,17 +83,17 @@ export async function exportSceneGlb(project: Project, scene: Scene): Promise<Ui
   return new Uint8Array(res as ArrayBuffer);
 }
 
+/** libera geometrie e materiali propri della scena; quelli condivisi in cache restano */
 export function disposeTree(root: THREE.Object3D) {
   root.traverse((o) => {
     const m = o as THREE.Mesh;
-    m.geometry?.dispose?.();
-    const mat = m.material as THREE.Material | THREE.Material[] | undefined;
-    // i materiali in cache sono condivisi: si liberano solo le texture degli sprite
-    if (o instanceof THREE.Sprite) {
-      (o.material as THREE.SpriteMaterial).map?.dispose();
-      (o.material as THREE.Material).dispose();
-    } else if (mat && !Array.isArray(mat) && (mat as THREE.MeshBasicMaterial).transparent && o.type === 'Mesh') {
-      // materiali creati ad hoc (zone, coni) non in cache
+    if ((m as unknown as THREE.InstancedMesh).isInstancedMesh) (m as unknown as THREE.InstancedMesh).dispose();
+    if (m.geometry && !m.geometry.userData.shared) m.geometry.dispose();
+    const mats = m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : [];
+    for (const mat of mats) {
+      if (mat.userData.shared) continue;
+      (mat as THREE.SpriteMaterial).map?.dispose();
+      mat.dispose();
     }
   });
 }
