@@ -147,6 +147,8 @@ test('palette comandi, scorciatoie e lingua', async ({ page }) => {
   await startEmpty(page);
   await page.keyboard.press('Control+k');
   await expect(page.getByTestId('palette')).toBeVisible();
+  // la palette è un chunk caricato a richiesta: si scrive solo quando il campo ha il focus
+  await expect(page.locator('.palette-input')).toBeFocused();
   await page.keyboard.type('spia 12');
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-testid=canvas] .obj')).toHaveCount(1);
