@@ -18,7 +18,8 @@ import {
   channelNumbersByObject,
   dimensionSvg,
   fmtM,
-  objectLabelSvg,
+  planLabelsSvg,
+  planFixedObstacles,
   objectSymbolSvg,
   PALETTES,
   renderElevationSvg,
@@ -229,9 +230,24 @@ export function Canvas2D() {
     ...visible.filter((o) => o.kind === 'cable'),
     ...visible.filter((o) => o.kind !== 'item' && o.kind !== 'cable'),
   ];
-  const labelsMarkup = others
-    .map((o) => objectLabelSvg(o, pal, ui.lang, project, chMap.get(o.id), true, tierOf(o).tier, tierOf(o).style))
-    .join('');
+  // etichette disposte senza collisioni (stesso algoritmo degli export): si ricalcolano
+  // solo quando cambiano oggetti, canali, tema, lingua o gerarchia
+  const labelsMarkup = useMemo(
+    () =>
+      planLabelsSvg(
+        others,
+        visible,
+        pal,
+        ui.lang,
+        project,
+        chMap,
+        true,
+        tiers,
+        undefined,
+        planFixedObstacles(scene, ui.lang),
+      ),
+    [scene.objects, scene.channels, scene.layers, scene.stage, ui.theme, ui.lang, ui.hierarchy, ui.selection.join(',')],
+  );
 
   // ---------------------------------------------------- interazione
   const objectAt = (target: EventTarget | null): SceneObject | undefined => {

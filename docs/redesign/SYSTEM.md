@@ -48,6 +48,10 @@ Stati dei controlli: hover `--bg-3`, premuto `--bg-4` o `aria-pressed` (neutro, 
 - Ogni lista vuota usa `Empty`: icona, cosa manca, cosa fare, pulsante per farlo.
 - Le unità sono suffissi dentro il campo (`.unit-input`), mai tra parentesi nelle etichette. Etichette in frase normale, non in maiuscolo (il maiuscoletto resta solo per le intestazioni di sezione dei pannelli).
 
+## Etichette della pianta
+
+Targhetta: fondo del colore di sfondo (94 %), raggio 0,34 em, bordo 0,055 em nel colore dell'oggetto al 50 %, pallino del colore dell'oggetto, nome sans 600, riga secondaria monospazio grigia all'80 %. Corpo 17 cm × moltiplicatore del piano. Contesto e sfondo: senza bordo, testo grigio 500. Posizione scelta da `layoutLabels()` (`src/render/labels.ts`); linea di richiamo nel colore dell'oggetto con un punto sul bordo dell'oggetto. Mai etichette sovrapposte.
+
 ## Icone
 
 `src/ui/icons.tsx`, un solo standard:
