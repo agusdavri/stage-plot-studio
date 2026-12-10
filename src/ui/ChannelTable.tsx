@@ -8,8 +8,15 @@ import { createOutput } from '../model/factory';
 import { moveChannels } from '../model/ops';
 import { OutputKindSchema, type Channel, type Output, type OutputKind } from '../model/schema';
 import { store, useStore } from '../state/store';
-import { addChannel, applyChannelTemplate, deleteChannels, importChannels, runAutoPatch } from './commands';
-import { Dropdown, Empty, NumberInput, PageHead, TextInput } from './controls';
+import {
+  addChannel,
+  applyChannelTemplate,
+  deleteChannels,
+  importChannels,
+  moveSelectedChannels,
+  runAutoPatch,
+} from './commands';
+import { Dropdown, Empty, IconButton, NumberInput, PageHead, TextInput } from './controls';
 import { Icon } from './icons';
 import { exportTable } from './exportActions';
 
@@ -36,6 +43,51 @@ const MIC_MODELS = [...new Set(LIBRARY.filter((i) => i.cat === 'mics' && i.model
   'Bodypack + headset',
 ]);
 
+/** colonne che si possono nascondere (nome e numero restano sempre) */
+export const CH_COLUMNS = [
+  'source',
+  'mic',
+  'stand',
+  'phantom',
+  'pad',
+  'hpf',
+  'polarity',
+  'gain',
+  'insert',
+  'group',
+  'mixes',
+  'stagebox',
+  'port',
+  'console',
+  'color',
+  'linked',
+  'notes',
+] as const;
+export type ChColumn = (typeof CH_COLUMNS)[number];
+/** il pannello in basso mostra solo queste */
+const COMPACT_HIDDEN: ChColumn[] = ['pad', 'hpf', 'polarity', 'gain', 'insert', 'group', 'mixes', 'console', 'color'];
+/** preset "Solo essenziali": quello che serve davvero a montare il palco */
+const ESSENTIAL: ChColumn[] = ['source', 'mic', 'stand', 'phantom', 'stagebox', 'port', 'notes'];
+const COL_LABEL: Record<ChColumn, string> = {
+  source: 'col.source',
+  mic: 'col.mic',
+  stand: 'col.stand',
+  phantom: 'ch.colPhantom',
+  pad: 'col.pad',
+  hpf: 'ch.colHpf',
+  polarity: 'ch.colPolarity',
+  gain: 'col.gain',
+  insert: 'col.insert',
+  group: 'col.group',
+  mixes: 'col.mixes',
+  stagebox: 'col.stagebox',
+  port: 'col.port',
+  console: 'col.console',
+  color: 'col.color',
+  linked: 'col.linked',
+  notes: 'col.notes',
+};
+
 function updCh(id: string, fn: (c: Channel) => void) {
   store.commit(t('hist.editChannel'), (_p, sc) => {
     const c = sc.channels.find((x) => x.id === id);
@@ -58,9 +110,72 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
     if (i.channelId && !issueBy.has(i.channelId) && i.severity !== 'info') issueBy.set(i.channelId, i.severity);
   const objs = new Map(scene.objects.map((o) => [o.id, o]));
   const outs = new Map(scene.outputs.map((o) => [o.id, o.name]));
+  const hidden = new Set<string>(st.ui.chHidden);
+  const show = (k: ChColumn) => !hidden.has(k) && !(compact && COMPACT_HIDDEN.includes(k));
+  const allSel = scene.channels.length > 0 && scene.channels.every((c) => sel.has(c.id));
+  const atTop = scene.channels.slice(0, sel.size).every((c) => sel.has(c.id));
+  const atBottom = scene.channels.slice(scene.channels.length - sel.size).every((c) => sel.has(c.id));
+  const setHidden = (h: string[]) => st.setUI({ chHidden: h });
+  const columnsMenu = (
+    <Dropdown
+      icon="columns"
+      label={compact ? undefined : t('ch.columnsBtn')}
+      size="sm"
+      right
+      popover
+      title={t('ch.columns')}
+      testid="ch-columns"
+    >
+      {() => (
+        <div class="stack col-pop">
+          <div class="row">
+            <button class="btn sm" onClick={() => setHidden(CH_COLUMNS.filter((k) => !ESSENTIAL.includes(k)))}>
+              {t('ch.columnsEssential')}
+            </button>
+            <button class="btn sm ghost" onClick={() => setHidden([])} disabled={!hidden.size}>
+              {t('ch.columnsAll')}
+            </button>
+          </div>
+          <div class="menu-label">{t('ch.columnsShow')}</div>
+          <div class="col-grid">
+            {CH_COLUMNS.filter((k) => !(compact && COMPACT_HIDDEN.includes(k))).map((k) => (
+              <label key={k} class="check">
+                <input
+                  type="checkbox"
+                  checked={!hidden.has(k)}
+                  onChange={(e) =>
+                    setHidden(
+                      (e.target as HTMLInputElement).checked
+                        ? st.ui.chHidden.filter((x) => x !== k)
+                        : [...st.ui.chHidden, k],
+                    )
+                  }
+                  data-testid={`ch-col-${k}`}
+                />
+                {t(COL_LABEL[k])}
+              </label>
+            ))}
+          </div>
+          <p class="hint">{t('ch.columnsHint')}</p>
+        </div>
+      )}
+    </Dropdown>
+  );
+  const toggleOne = (id: string) =>
+    store.selectChannels(
+      sel.has(id) ? st.ui.selectedChannels.filter((x) => x !== id) : [...st.ui.selectedChannels, id],
+    );
+
+  // shift/ctrl + clic o trascinamento sulla riga: niente selezione del testo delle celle
+  const onRowMouseDown = (e: MouseEvent) => {
+    if ((e.target as HTMLElement).closest('input,select,button,textarea,.drag-handle')) return;
+    if (e.shiftKey || e.metaKey || e.ctrlKey || e.detail > 1) e.preventDefault();
+  };
 
   const onRowClick = (e: MouseEvent, c: Channel, idx: number) => {
-    if ((e.target as HTMLElement).closest('input,select,button,textarea')) {
+    const el = e.target as HTMLElement;
+    if (el.closest('.ch-check')) return;
+    if (el.closest('input,select,button,textarea')) {
       if (!sel.has(c.id)) store.selectChannels([c.id]);
       return;
     }
@@ -123,11 +238,6 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
         >
           <Icon name="plus" /> {t('ch.add')}
         </button>
-        {sel.size > 0 && (
-          <button class="btn sm danger" disabled={ro} onClick={() => deleteChannels([...sel])}>
-            <Icon name="trash" /> {t('ch.deleteN', { n: sel.size })}
-          </button>
-        )}
         {templates}
         {!compact && (
           <>
@@ -160,6 +270,7 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
               )}
             </Dropdown>
             <span class="spacer" />
+            {columnsMenu}
             <Dropdown
               label={
                 <>
@@ -229,58 +340,121 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
             </button>
           </>
         )}
+        {compact && <span class="ml-auto" />}
+        {compact && columnsMenu}
         {compact && (
-          <button class="btn sm ghost ml-auto" onClick={() => st.setUI({ tab: 'channels' })}>
+          <button class="btn sm ghost" onClick={() => st.setUI({ tab: 'channels' })}>
             {t('ch.openFull')} <Icon name="chevronRight" />
           </button>
         )}
       </div>
+      {sel.size > 0 && (
+        <div class="sel-bar" role="toolbar" aria-label={t('ch.selActions')} data-testid="ch-selbar">
+          <span class="sel-count">{t('ch.selected', { n: sel.size })}</span>
+          <span class="sep" />
+          <IconButton
+            icon="chevronUp"
+            label={t('ch.moveUp')}
+            kbd="Alt+↑"
+            disabled={ro || atTop}
+            onClick={() => moveSelectedChannels(-1)}
+            testid="ch-move-up"
+          />
+          <IconButton
+            icon="chevronDown"
+            label={t('ch.moveDown')}
+            kbd="Alt+↓"
+            disabled={ro || atBottom}
+            onClick={() => moveSelectedChannels(1)}
+            testid="ch-move-down"
+          />
+          <Dropdown label={t('ch.moveTo')} size="sm" testid="ch-move-to">
+            {(close) => (
+              <>
+                <button disabled={ro || atTop} onClick={() => (close(), moveSelectedChannels('top'))}>
+                  {t('ch.moveTop')}
+                </button>
+                <button disabled={ro || atBottom} onClick={() => (close(), moveSelectedChannels('bottom'))}>
+                  {t('ch.moveBottom')}
+                </button>
+              </>
+            )}
+          </Dropdown>
+          <button
+            class="btn sm danger"
+            disabled={ro}
+            onClick={() => deleteChannels([...sel])}
+            data-testid="ch-delete-sel"
+          >
+            <Icon name="trash" /> {t('ch.deleteN', { n: sel.size })}
+          </button>
+          <button class="btn sm ghost ml-auto" onClick={() => store.selectChannels([])} data-testid="ch-clear-sel">
+            {t('ch.clearSel')}
+          </button>
+        </div>
+      )}
       <div class="table-wrap">
-        <table class="data" aria-label={t('tbl.inputs')} data-testid="channel-table">
+        <table class="data ch-table" aria-label={t('tbl.inputs')} data-testid="channel-table">
           <thead>
             <tr>
               <th class="w-grip">
+                <label class="ch-check">
+                  <input
+                    type="checkbox"
+                    checked={allSel}
+                    ref={(el) => {
+                      if (el) el.indeterminate = sel.size > 0 && !allSel;
+                    }}
+                    disabled={!scene.channels.length}
+                    aria-label={t('ch.selectAll')}
+                    data-tip={t('ch.selectAll')}
+                    onChange={() => store.selectChannels(allSel ? [] : scene.channels.map((c) => c.id))}
+                    data-testid="ch-select-all"
+                  />
+                </label>
                 <span class="sr-only">{t('ch.dragHint')}</span>
               </th>
               <th class="w-n num">#</th>
               <th>{t('col.name')}</th>
-              <th>{t('col.source')}</th>
-              <th>{t('col.mic')}</th>
-              <th>{t('col.stand')}</th>
-              <th class="c">
-                <abbr data-tip={t('ch.phantomTip')}>48V</abbr>
-              </th>
-              {!compact && (
+              {show('source') && <th>{t('col.source')}</th>}
+              {show('mic') && <th>{t('col.mic')}</th>}
+              {show('stand') && <th>{t('col.stand')}</th>}
+              {show('phantom') && (
+                <th class="c">
+                  <abbr data-tip={t('ch.phantomTip')}>48V</abbr>
+                </th>
+              )}
+              {show('pad') && (
                 <th class="c">
                   <abbr data-tip={t('ch.padTip')}>Pad</abbr>
                 </th>
               )}
-              {!compact && (
+              {show('hpf') && (
                 <th>
                   <abbr data-tip={t('ch.hpfTip')}>HPF</abbr>
                   <span class="unit">Hz</span>
                 </th>
               )}
-              {!compact && (
+              {show('polarity') && (
                 <th class="c">
                   <abbr data-tip={t('ch.polarityTip')}>Ø</abbr>
                 </th>
               )}
-              {!compact && (
+              {show('gain') && (
                 <th>
                   {t('col.gain')}
                   <span class="unit">dB</span>
                 </th>
               )}
-              {!compact && <th>{t('col.insert')}</th>}
-              {!compact && <th>{t('col.group')}</th>}
-              {!compact && <th>{t('col.mixes')}</th>}
-              <th>{t('col.stagebox')}</th>
-              <th>{t('col.port')}</th>
-              {!compact && <th>{t('col.console')}</th>}
-              {!compact && <th>{t('col.color')}</th>}
-              <th>{t('col.linked')}</th>
-              <th>{t('col.notes')}</th>
+              {show('insert') && <th>{t('col.insert')}</th>}
+              {show('group') && <th>{t('col.group')}</th>}
+              {show('mixes') && <th>{t('col.mixes')}</th>}
+              {show('stagebox') && <th>{t('col.stagebox')}</th>}
+              {show('port') && <th>{t('col.port')}</th>}
+              {show('console') && <th>{t('col.console')}</th>}
+              {show('color') && <th>{t('col.color')}</th>}
+              {show('linked') && <th>{t('col.linked')}</th>}
+              {show('notes') && <th>{t('col.notes')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -292,6 +466,8 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                   key={c.id}
                   class={`${sel.has(c.id) ? 'sel' : ''}${overIdx === idx ? ' drop-target' : ''}`}
                   onClick={(e) => onRowClick(e as MouseEvent, c, idx)}
+                  onMouseDown={(e) => onRowMouseDown(e as MouseEvent)}
+                  aria-selected={sel.has(c.id)}
                   onDragOver={(e) => {
                     if (dragId) {
                       e.preventDefault();
@@ -304,7 +480,16 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                   }}
                   data-ch={idx + 1}
                 >
-                  <td>
+                  <td class="w-grip">
+                    <label class="ch-check">
+                      <input
+                        type="checkbox"
+                        checked={sel.has(c.id)}
+                        aria-label={t('ch.selectN', { n: idx + 1 })}
+                        onChange={() => toggleOne(c.id)}
+                        data-testid={`ch-sel-${idx + 1}`}
+                      />
+                    </label>
                     <span
                       class="drag-handle"
                       draggable={!ro}
@@ -344,42 +529,50 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                       testid={`ch-name-${idx + 1}`}
                     />
                   </td>
-                  <td class="w-l">
-                    <TextInput
-                      value={c.source}
-                      disabled={ro}
-                      ariaLabel={`${t('col.source')} ${idx + 1}`}
-                      onCommit={(v) => updCh(c.id, (x) => (x.source = v))}
-                    />
-                  </td>
-                  <td class="w-l">
-                    <input
-                      list="mic-models"
-                      value={c.mic}
-                      disabled={ro}
-                      aria-label={`${t('col.mic')} ${idx + 1}`}
-                      onChange={(e) => updCh(c.id, (x) => (x.mic = (e.target as HTMLInputElement).value))}
-                    />
-                  </td>
-                  <td class="w-m">
-                    <input
-                      list="stand-types"
-                      value={c.stand}
-                      disabled={ro}
-                      aria-label={`${t('col.stand')} ${idx + 1}`}
-                      onChange={(e) => updCh(c.id, (x) => (x.stand = (e.target as HTMLInputElement).value))}
-                    />
-                  </td>
-                  <td class="c">
-                    <input
-                      type="checkbox"
-                      checked={c.phantom}
-                      disabled={ro}
-                      aria-label={`48V ${idx + 1}`}
-                      onChange={(e) => updCh(c.id, (x) => (x.phantom = (e.target as HTMLInputElement).checked))}
-                    />
-                  </td>
-                  {!compact && (
+                  {show('source') && (
+                    <td class="w-l">
+                      <TextInput
+                        value={c.source}
+                        disabled={ro}
+                        ariaLabel={`${t('col.source')} ${idx + 1}`}
+                        onCommit={(v) => updCh(c.id, (x) => (x.source = v))}
+                      />
+                    </td>
+                  )}
+                  {show('mic') && (
+                    <td class="w-l">
+                      <input
+                        list="mic-models"
+                        value={c.mic}
+                        disabled={ro}
+                        aria-label={`${t('col.mic')} ${idx + 1}`}
+                        onChange={(e) => updCh(c.id, (x) => (x.mic = (e.target as HTMLInputElement).value))}
+                      />
+                    </td>
+                  )}
+                  {show('stand') && (
+                    <td class="w-m">
+                      <input
+                        list="stand-types"
+                        value={c.stand}
+                        disabled={ro}
+                        aria-label={`${t('col.stand')} ${idx + 1}`}
+                        onChange={(e) => updCh(c.id, (x) => (x.stand = (e.target as HTMLInputElement).value))}
+                      />
+                    </td>
+                  )}
+                  {show('phantom') && (
+                    <td class="c">
+                      <input
+                        type="checkbox"
+                        checked={c.phantom}
+                        disabled={ro}
+                        aria-label={`48V ${idx + 1}`}
+                        onChange={(e) => updCh(c.id, (x) => (x.phantom = (e.target as HTMLInputElement).checked))}
+                      />
+                    </td>
+                  )}
+                  {show('pad') && (
                     <td class="c">
                       <input
                         type="checkbox"
@@ -390,7 +583,7 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                       />
                     </td>
                   )}
-                  {!compact && (
+                  {show('hpf') && (
                     <td class="w-s">
                       <NumberInput
                         value={c.hpf}
@@ -403,7 +596,7 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                       />
                     </td>
                   )}
-                  {!compact && (
+                  {show('polarity') && (
                     <td class="c">
                       <input
                         type="checkbox"
@@ -414,7 +607,7 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                       />
                     </td>
                   )}
-                  {!compact && (
+                  {show('gain') && (
                     <td class="w-s">
                       <TextInput
                         value={c.gain}
@@ -424,17 +617,17 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                       />
                     </td>
                   )}
-                  {!compact && (
+                  {show('insert') && (
                     <td class="w-m">
                       <TextInput value={c.insert} disabled={ro} onCommit={(v) => updCh(c.id, (x) => (x.insert = v))} />
                     </td>
                   )}
-                  {!compact && (
+                  {show('group') && (
                     <td class="w-s">
                       <TextInput value={c.group} disabled={ro} onCommit={(v) => updCh(c.id, (x) => (x.group = v))} />
                     </td>
                   )}
-                  {!compact && (
+                  {show('mixes') && (
                     <td class="small muted">
                       {c.monitorMixes
                         .map((id) => outs.get(id))
@@ -442,32 +635,38 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                         .join(', ')}
                     </td>
                   )}
-                  <td class="w-m">
-                    <select
-                      value={c.patch.stageboxId}
-                      disabled={ro}
-                      aria-label={`${t('col.stagebox')} ${idx + 1}`}
-                      onChange={(e) => updCh(c.id, (x) => (x.patch.stageboxId = (e.target as HTMLSelectElement).value))}
-                    >
-                      <option value="">—</option>
-                      {scene.stageboxes.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.name}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td class="w-s">
-                    <NumberInput
-                      value={c.patch.port}
-                      min={0}
-                      step={1}
-                      disabled={ro}
-                      ariaLabel={`${t('col.port')} ${idx + 1}`}
-                      onCommit={(v) => updCh(c.id, (x) => (x.patch.port = Math.round(v)))}
-                    />
-                  </td>
-                  {!compact && (
+                  {show('stagebox') && (
+                    <td class="w-m">
+                      <select
+                        value={c.patch.stageboxId}
+                        disabled={ro}
+                        aria-label={`${t('col.stagebox')} ${idx + 1}`}
+                        onChange={(e) =>
+                          updCh(c.id, (x) => (x.patch.stageboxId = (e.target as HTMLSelectElement).value))
+                        }
+                      >
+                        <option value="">—</option>
+                        {scene.stageboxes.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  )}
+                  {show('port') && (
+                    <td class="w-s">
+                      <NumberInput
+                        value={c.patch.port}
+                        min={0}
+                        step={1}
+                        disabled={ro}
+                        ariaLabel={`${t('col.port')} ${idx + 1}`}
+                        onCommit={(v) => updCh(c.id, (x) => (x.patch.port = Math.round(v)))}
+                      />
+                    </td>
+                  )}
+                  {show('console') && (
                     <td class="w-s">
                       <NumberInput
                         value={c.consoleInput || idx + 1}
@@ -480,7 +679,7 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                       />
                     </td>
                   )}
-                  {!compact && (
+                  {show('color') && (
                     <td>
                       <select
                         value={c.color}
@@ -496,22 +695,26 @@ export function ChannelTable({ compact = false }: { compact?: boolean }) {
                       </select>
                     </td>
                   )}
-                  <td class="small w-link">
-                    {linked ? (
-                      <button
-                        class="btn sm ghost link-btn"
-                        onClick={() => store.select([linked.id])}
-                        data-tip={t('ch.showOnPlan')}
-                      >
-                        <span class="ellipsis">{objectName(linked, st.ui.lang, st.project)}</span>
-                      </button>
-                    ) : (
-                      <span class="muted">—</span>
-                    )}
-                  </td>
-                  <td class="w-l">
-                    <TextInput value={c.notes} disabled={ro} onCommit={(v) => updCh(c.id, (x) => (x.notes = v))} />
-                  </td>
+                  {show('linked') && (
+                    <td class="small w-link">
+                      {linked ? (
+                        <button
+                          class="btn sm ghost link-btn"
+                          onClick={() => store.select([linked.id])}
+                          data-tip={t('ch.showOnPlan')}
+                        >
+                          <span class="ellipsis">{objectName(linked, st.ui.lang, st.project)}</span>
+                        </button>
+                      ) : (
+                        <span class="muted">—</span>
+                      )}
+                    </td>
+                  )}
+                  {show('notes') && (
+                    <td class="w-l">
+                      <TextInput value={c.notes} disabled={ro} onCommit={(v) => updCh(c.id, (x) => (x.notes = v))} />
+                    </td>
+                  )}
                 </tr>
               );
             })}
