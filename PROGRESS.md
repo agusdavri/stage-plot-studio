@@ -23,6 +23,7 @@ Ultimo aggiornamento: 9 dicembre 2026.
 - [x] Interfaccia IT/EN, tema chiaro/scuro, scorciatoie, palette comandi, benvenuto con esempio e 6 modelli, presentazione, sola lettura.
 - [x] Redesign dell'interfaccia: token, icone a standard unico, tooltip con scorciatoie, schede raggruppate, Esporta come azione primaria, stati vuoti con azione al posto del tour, unità nei campi, pagine con intestazione e sezioni comprimibili, navigazione in basso su telefono (`docs/redesign/`).
 - [x] Simboli della pianta ridisegnati: ~100 simboli a toni con dettagli realistici, un simbolo specifico per microfoni, fiati, chitarre, tastiere e dispositivi, tinte per famiglia di strumenti.
+- [x] Una sagoma propria per ognuno dei ~720 elementi del catalogo (anche i modelli di marca), simboli divisi per famiglia in `src/library/symbols/`, test che vieta simboli condivisi tra oggetti diversi (decisioni 59-62).
 - [x] Interfaccia in stile Apple: grigi di sistema, controlli segmentati, menu traslucidi, libreria a riquadri, strumenti di annotazione in un menu, etichette di zone e americane senza sovrapposizioni.
 - [x] Gerarchia visiva a tre piani (primo piano, contesto, sfondo) in pianta, viste frontale e laterale, 3D, PNG, SVG e PDF, con interruttore "Gerarchia" (acceso di default).
 - [x] Wizard "Nuovo progetto": preset di palco (vuoto, club, teatro, festival, conferenza, semicircolare) e modelli, titolo obbligatorio, evento, data, forma e misure del palco con anteprima dal vivo, scelta di dove salvare.

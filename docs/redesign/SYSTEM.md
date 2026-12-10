@@ -34,7 +34,7 @@ Stati dei controlli: hover `--bg-3`, premuto `--bg-4` o `aria-pressed` (neutro, 
 
 ## Simboli della pianta
 
-`src/library/glyphs.ts`, vista dall'alto in metri, +y verso il pubblico. Un colore per oggetto, declinato in toni: `soft` (corpo), `mid` (parti in rilievo), `strong` (dettagli scuri), `solid`, `bg` (fori e superfici chiare). `sw` moltiplica il tratto (0 = senza contorno). Niente testo dentro i simboli. Il simbolo specifico per elemento è in `src/library/glyphMap.ts`; le tinte per famiglia in `PALETTES[theme].cats`.
+`src/library/glyphs.ts`, vista dall'alto in metri, +y verso il pubblico. Un colore per oggetto, declinato in toni: `soft` (corpo), `mid` (parti in rilievo), `strong` (dettagli scuri), `solid`, `bg` (fori e superfici chiare). `sw` moltiplica il tratto (0 = senza contorno). Niente testo dentro i simboli. Ogni elemento ha la sua sagoma reale (decisione 59): primitive in `src/library/glyphKit.ts`, simboli per famiglia in `src/library/symbols/*.ts` (`GLYPHS`, `ITEMS`, `VARIANTS`), modelli di marca in `modelGlyphs.ts` (`MODEL_SYMBOLS`). Un simbolo si condivide solo tra misure dello stesso oggetto (`VARIANTS`); `tests/unit/glyphUnique.test.ts` lo verifica. Leggibilità: una sagoma esterna caratteristica e 2-5 dettagli forti; sugli oggetti piccoli dettagli pieni o tratto ≥ 1 (i tratti sottili spariscono). Tavole di controllo: `tests/unit/glyphSheet.test.ts` + `scripts/glyph-sheet.mjs`. Le tinte per famiglia sono in `PALETTES[theme].cats`.
 
 ## Gerarchia visiva dei disegni
 

@@ -70,7 +70,7 @@ export function visualTier(o: SceneObject, item: LibraryItem | undefined, active
       return item.shape === 'mic' ? 'fg' : 'ctx';
     case 'wireless':
       // palmari, bodypack e ricevitori in-ear in primo piano; rack e antenne come contesto
-      return item.shape === 'mic' || item.output === 'iem' || item.glyph === 'bodypack' ? 'fg' : 'ctx';
+      return item.shape === 'mic' || item.output === 'iem' || /bodypack/i.test(item.en) ? 'fg' : 'ctx';
     case 'signal':
       return item.id.startsWith('di-') ? 'fg' : 'ctx';
     case 'monitors':
