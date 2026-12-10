@@ -57,9 +57,14 @@ export async function renderSceneShots(
   }
 }
 
-export async function exportSceneGlb(project: Project, scene: Scene): Promise<Uint8Array> {
+export async function exportSceneGlb(
+  project: Project,
+  scene: Scene,
+  o: { musicians?: boolean } = {},
+): Promise<Uint8Array> {
   const built = buildThreeScene(project, scene, {
     ...DEFAULT_BUILD,
+    musicians: o.musicians ?? true,
     theme: 'light',
     shadows: false,
     beams: false,

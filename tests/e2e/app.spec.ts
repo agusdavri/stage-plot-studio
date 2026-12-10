@@ -555,3 +555,35 @@ test('lista canali: caselle di selezione, spostamento di gruppo, colonne nascost
   await page.getByTestId('ch-delete-sel').click();
   await expect(table.locator('tbody tr[data-ch]')).toHaveCount(before.length - 2);
 });
+
+test('musicisti 3D: due tastiere della stessa persona, campo nel pannello e interruttore', async ({ page }) => {
+  await startEmpty(page);
+  await addItem(page, 'tastiera 76', 'keyboard-76');
+  await addItem(page, 'synth 49', 'synth-49');
+  const objs = page.locator('[data-testid=canvas] .obj');
+  await expect(objs).toHaveCount(2);
+  // una tastiera selezionata: campo "Suonato da" con la spiegazione di cosa succede in 3D
+  await objs.first().click();
+  await expect(page.getByTestId('prop-performer')).toBeVisible();
+  await expect(page.getByTestId('prop-performer-hint')).toBeVisible();
+  // entrambe selezionate: "Stesso musicista" dà lo stesso nome a tutte e due
+  await objs.last().click({ modifiers: ['Shift'] });
+  await page.getByTestId('perf-same').click();
+  await page.keyboard.press('Escape');
+  await objs.first().click();
+  const name = await page.getByTestId('prop-performer').inputValue();
+  expect(name).not.toBe('');
+  await page.keyboard.press('Escape');
+  await objs.last().click();
+  await expect(page.getByTestId('prop-performer')).toHaveValue(name);
+  await expect(page.getByTestId('prop-performer-hint')).toContainText(/Tastiera|Keyboard/);
+  // strumento di scorta: il campo si disattiva
+  await page.getByTestId('prop-performer-none').check();
+  await expect(page.getByTestId('prop-performer')).toBeDisabled();
+  // vista 3D: l'interruttore dei musicisti c'è ed è acceso
+  await page.getByTestId('tab-3d').click();
+  await expect(page.getByTestId('canvas-3d')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('opt3d-musicians')).toBeChecked();
+  await page.getByTestId('opt3d-musicians').uncheck();
+  await expect(page.getByTestId('opt3d-musicians')).not.toBeChecked();
+});
