@@ -255,6 +255,44 @@ export function Dropdown({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  // Il menu è "fixed" e messo accanto al pulsante con le coordinate della finestra:
+  // così nessun antenato con overflow (la barra della pianta scorre in orizzontale) lo taglia.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const btn = ref.current?.querySelector<HTMLElement>('[aria-haspopup]');
+      const m = menuRef.current;
+      if (!btn || !m) return;
+      const b = btn.getBoundingClientRect();
+      const gap = 4;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      m.style.position = 'fixed';
+      m.style.right = 'auto';
+      m.style.bottom = 'auto';
+      const w = m.offsetWidth;
+      const h = m.offsetHeight;
+      let left = right ? b.right - w : b.left;
+      left = Math.max(gap, Math.min(left, vw - w - gap));
+      let top = up ? b.top - gap - h : b.bottom + gap;
+      if (!up && top + h > vh - gap && b.top - gap - h >= gap) top = b.top - gap - h;
+      top = Math.max(gap, top);
+      m.style.left = `${Math.round(left)}px`;
+      m.style.top = `${Math.round(top)}px`;
+    };
+    place();
+    const onScroll = (e: Event) => {
+      if (menuRef.current?.contains(e.target as Node)) return;
+      place();
+    };
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [open, right, up]);
   useEffect(() => {
     if (!open) return;
     const h = (e: PointerEvent) => {
@@ -302,6 +340,7 @@ export function Dropdown({
       </button>
       {open && (
         <div
+          ref={menuRef}
           class={`menu${right ? ' right' : ''}${up ? ' up' : ''}${popover ? ' popover' : ''}`}
           role={popover ? 'dialog' : 'menu'}
           aria-label={title}

@@ -1852,6 +1852,7 @@ td.warn input {
 .menu.popover {
   padding: var(--s-3);
   min-width: 240px;
+  max-width: min(300px, calc(100vw - 8px));
 }
 .menu.popover label.check {
   min-height: var(--ctl-h);
@@ -1864,6 +1865,10 @@ td.warn input {
   position: relative;
   flex: none;
 }
+.menu {
+  max-width: calc(100vw - 8px);
+}
+/* posizione iniziale; Dropdown la sostituisce con coordinate fixed della finestra */
 .dropdown > .menu {
   position: absolute;
   top: calc(100% + var(--s-1));

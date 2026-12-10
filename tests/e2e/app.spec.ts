@@ -462,3 +462,33 @@ test('modelli di marca: ricerca, aggiunta e riapertura dopo il ricaricamento', a
   await expect(page.locator('[data-testid=canvas] .obj')).toHaveCount(2);
   await expect(page.locator('[data-testid=canvas]')).toContainText('Fender Stratocaster');
 });
+
+for (const vp of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  test(`menu Griglia e Annota si aprono sopra la pianta e rispondono ai clic (${vp.width} px)`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    await page.goto('./');
+    await page.getByTestId('welcome-example').click();
+    // il menu stava dentro la barra (che scorre in orizzontale) e veniva tagliato: invisibile
+    await page.getByTestId('grid-menu').click();
+    const show = page.getByTestId('grid-visible');
+    await expect(show).toBeVisible();
+    // senza scorrere nulla, il punto al centro della casella deve appartenere al pannello
+    const onTop = await show.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return !!hit && !!el.closest('.menu')?.contains(hit);
+    });
+    expect(onTop).toBe(true);
+    const before = await show.isChecked();
+    await show.click(); // fallisce se un altro elemento copre la casella
+    await expect(show).toBeChecked({ checked: !before });
+    await page.keyboard.press('Escape');
+    await expect(show).toBeHidden();
+    await page.getByTestId('annotate-menu').click();
+    await page.getByTestId('tool-text').click();
+    await expect(page.locator('.annotate.on')).toHaveCount(1);
+  });
+}
