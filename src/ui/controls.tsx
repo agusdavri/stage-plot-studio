@@ -254,7 +254,38 @@ export function Dropdown({
   popover?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<Record<string, string> | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  // menu in posizione fissa, calcolata dal pulsante: le barre che scorrono in orizzontale
+  // (overflow-x: auto) e le tabelle con overflow nascosto non lo tagliano più
+  useLayoutEffect(() => {
+    if (!open) {
+      setPos(null);
+      return;
+    }
+    const place = () => {
+      const r = ref.current?.getBoundingClientRect();
+      if (!r) return;
+      const gap = 4;
+      const p: Record<string, string> = { position: 'fixed' };
+      if (up) p.bottom = `${window.innerHeight - r.top + gap}px`;
+      else p.top = `${r.bottom + gap}px`;
+      if (right) p.right = `${Math.max(4, window.innerWidth - r.right)}px`;
+      else p.left = `${Math.max(4, r.left)}px`;
+      p.left = p.left ?? 'auto';
+      p.right = p.right ?? 'auto';
+      p.top = p.top ?? 'auto';
+      p.bottom = p.bottom ?? 'auto';
+      setPos(p);
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open, up, right]);
   useEffect(() => {
     if (!open) return;
     const h = (e: PointerEvent) => {
@@ -303,6 +334,7 @@ export function Dropdown({
       {open && (
         <div
           class={`menu${right ? ' right' : ''}${up ? ' up' : ''}${popover ? ' popover' : ''}`}
+          style={pos ?? undefined}
           role={popover ? 'dialog' : 'menu'}
           aria-label={title}
         >

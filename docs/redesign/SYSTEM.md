@@ -45,6 +45,7 @@ Stati dei controlli: hover `--bg-3`, premuto `--bg-4` o `aria-pressed` (neutro, 
 - Una sola azione primaria (`.btn.primary`) per schermata: "Esporta" nella barra superiore, "Scarica PDF" nella pagina Esporta, "+ Canale" in Canali, "Patch automatico" in Patch, "Aggiungi mix" in Monitor.
 - Azioni secondarie raggruppate in menu a tendina (`Dropdown`) o popover; azioni avanzate in sezioni comprimibili (`details.section`) chiuse di default.
 - Ogni pagina comincia con `PageHead`: titolo, una frase che dice a cosa serve, azioni a destra.
+- Le tabelle con selezione multipla hanno una casella per riga e una nell'intestazione; le azioni sui selezionati stanno in una barra (`.sel-bar`) sopra la tabella che compare solo con una selezione. Le celle non selezionano testo (`user-select: none`), i campi sì.
 - Ogni lista vuota usa `Empty`: icona, cosa manca, cosa fare, pulsante per farlo.
 - Le unità sono suffissi dentro il campo (`.unit-input`), mai tra parentesi nelle etichette. Etichette in frase normale, non in maiuscolo (il maiuscoletto resta solo per le intestazioni di sezione dei pannelli).
 

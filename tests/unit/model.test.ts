@@ -7,6 +7,8 @@ import {
   distributeObjects,
   duplicateObjects,
   moveChannel,
+  moveChannels,
+  nudgeChannels,
   removeObjects,
   stageOutline,
   groupObjects,
@@ -69,6 +71,25 @@ describe('modello dati', () => {
     const first = s.channels[0].id;
     moveChannel(s, 0, 5);
     expect(s.channels[5].id).toBe(first);
+    expect(s.channels).toHaveLength(12);
+  });
+
+  it('sposta più canali insieme, anche non contigui', () => {
+    const p = sample();
+    const s = p.scenes[0];
+    const ids = s.channels.map((c) => c.id);
+    const name = () => s.channels.map((c) => ids.indexOf(c.id));
+    // 0 è già in cima: resta fermo; 3 e 5 salgono di una riga senza scavalcarsi
+    nudgeChannels(s, [ids[0], ids[3], ids[5]], -1);
+    expect(name().slice(0, 6)).toEqual([0, 1, 3, 2, 5, 4]);
+    // blocco contiguo che scende
+    nudgeChannels(s, [ids[3], ids[2]], 1);
+    expect(name().slice(0, 6)).toEqual([0, 1, 5, 3, 2, 4]);
+    // in fondo alla lista, l'ordine relativo resta
+    moveChannels(s, [ids[1], ids[0]], s.channels.length);
+    expect(name().slice(-2)).toEqual([0, 1]);
+    nudgeChannels(s, [ids[0], ids[1]], 1);
+    expect(name().slice(-2)).toEqual([0, 1]);
     expect(s.channels).toHaveLength(12);
   });
 
