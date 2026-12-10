@@ -587,3 +587,78 @@ test('musicisti 3D: due tastiere della stessa persona, campo nel pannello e inte
   await page.getByTestId('opt3d-musicians').uncheck();
   await expect(page.getByTestId('opt3d-musicians')).not.toBeChecked();
 });
+
+/** nessun testo o forma delle etichette con un tratto colorato più largo di 0,1 m (la "macchia" arancione) */
+async function wideLabelStrokes(page: Page) {
+  return page.evaluate(
+    () =>
+      [...document.querySelectorAll('[data-testid=canvas] .plan-labels :is(text, rect, circle, line, path, polyline)')]
+        .map((el) => {
+          const cs = getComputedStyle(el);
+          const transparent = cs.stroke === 'none' || /rgba\(0, 0, 0, 0\)|#0000/.test(cs.stroke);
+          return transparent ? 0 : parseFloat(cs.strokeWidth);
+        })
+        .filter((w) => w > 0.1).length,
+  );
+}
+
+test('selezione in pianta con etichette numerate: niente macchie, quote leggibili, multipla e ruotata', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await page.getByTestId('welcome-example').click();
+  await expect(page.locator('[data-testid=canvas] .obj').first()).toBeVisible();
+  await page.evaluate(() =>
+    (
+      window as unknown as {
+        __sps: { commit: (l: string, fn: (d: { settings: { labels: { layout: string } } }) => void) => void };
+      }
+    ).__sps.commit('numeri', (d) => {
+      d.settings.labels.layout = 'numbers';
+    }),
+  );
+  const items = page.locator('[data-testid=canvas] .obj');
+  const ids = await items.evaluateAll((els) => els.map((e) => e.getAttribute('data-id')!));
+  const sps = (fn: string, ...args: unknown[]) =>
+    page.evaluate(
+      ([f, a]) => {
+        const s = (window as unknown as { __sps: Record<string, (...x: unknown[]) => void> }).__sps;
+        s[f as string](...(a as unknown[]));
+      },
+      [fn, args] as const,
+    );
+
+  // selezione singola: etichetta evidenziata solo nel colore, quote con alone
+  await sps('select', [ids[20]]);
+  await expect(page.locator(`.plan-labels [data-label="${ids[20]}"] rect`)).toBeVisible();
+  expect(await wideLabelStrokes(page)).toBe(0);
+  const dimTexts = page.locator('[data-testid=canvas] text[font-family^="JetBrains"][stroke-width]');
+  expect(await dimTexts.count()).toBeGreaterThan(0);
+  await expect(page.locator('[data-handle="rotate"]')).toHaveCount(1);
+
+  // passaggio del mouse su un altro oggetto
+  await items.nth(10).hover({ force: true });
+  expect(await wideLabelStrokes(page)).toBe(0);
+
+  // selezione multipla
+  await sps('select', [ids[20], ids[22], ids[25]]);
+  await expect(page.locator('[data-handle]')).toHaveCount(0);
+  expect(await wideLabelStrokes(page)).toBe(0);
+
+  // oggetto ruotato: maniglie nel riquadro ruotato, etichetta sempre pulita
+  await page.evaluate((id) => {
+    const s = (
+      window as unknown as {
+        __sps: {
+          commit: (l: string, fn: (d: unknown, sc: { objects: { id: string; rotation: number }[] }) => void) => void;
+        };
+      }
+    ).__sps;
+    s.commit('ruota', (_d, sc) => {
+      sc.objects.find((o) => o.id === id)!.rotation = 35;
+    });
+  }, ids[20]);
+  await sps('select', [ids[20]]);
+  await expect(page.locator('[data-handle="rotate"]').locator('xpath=..')).toHaveAttribute('transform', /rotate\(35\)/);
+  expect(await wideLabelStrokes(page)).toBe(0);
+});
