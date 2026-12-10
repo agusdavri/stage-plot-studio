@@ -55,6 +55,10 @@ Testo semplice su una riga, senza riquadri: nome in sans 600 (inchiostro) e, dop
 
 Opzioni per progetto (`settings.labels`, menu "Etichette" della barra): mostra/nascondi, dimensione 60–200 %, riquadro neutro (fondo, bordo grigio 0,05 em, raggio 0,22 em), carattere Moderno/Classico/Tecnico (PDF: Helvetica/Times/Courier, attributo `data-pdf-font`), disposizione Sotto / A lato / Numeri e legenda. I canali non compaiono in pianta.
 
+## Esporta
+
+Scheda PDF in due colonne: opzioni (≈ 340 px) e anteprima del documento vero (`.pdf-frame`, visore del browser). Accanto a ogni sezione la sua pagina come pulsante (`.sec-page`, neutro, attivo su `--bg-3`). Le scelte si salvano da sole in `settings.export` e nel browser (decisioni 89-90); sotto 900 px l'anteprima va sopra le opzioni, sotto 640 px si accorcia.
+
 ## Icone
 
 `src/ui/icons.tsx`, un solo standard:

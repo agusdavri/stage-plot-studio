@@ -662,3 +662,24 @@ test('selezione in pianta con etichette numerate: niente macchie, quote leggibil
   await expect(page.locator('[data-handle="rotate"]').locator('xpath=..')).toHaveAttribute('transform', /rotate\(35\)/);
   expect(await wideLabelStrokes(page)).toBe(0);
 });
+
+test('esporta: anteprima con le pagine delle sezioni e scelte ricordate', async ({ page }) => {
+  await page.goto('./');
+  await page.getByTestId('welcome-example').click();
+  await page.getByTestId('tab-export').click();
+  // il documento è costruito subito: ogni sezione mostra la sua pagina
+  await expect(page.getByTestId('exp-page-bom')).toBeVisible({ timeout: 30000 });
+  const count = page.getByTestId('export-pagecount');
+  await expect(count).toContainText(/\d+/);
+  const before = Number((await count.textContent())!.match(/\d+/)![0]);
+  await page.getByTestId('exp-sec-cover').uncheck();
+  await expect(page.getByTestId('exp-page-cover')).toHaveCount(0);
+  await expect(page.getByTestId('exp-page-plan')).toHaveText('p. 1');
+  await expect(count).toContainText(`${before - 1} `);
+  // ricordata dopo aver ricaricato la pagina (progetto e browser)
+  await page.reload();
+  await page.getByTestId('tab-export').click();
+  await expect(page.getByTestId('exp-sec-cover')).not.toBeChecked();
+  await page.getByTestId('export-reset').click();
+  await expect(page.getByTestId('exp-sec-cover')).toBeChecked();
+});
