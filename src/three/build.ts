@@ -11,6 +11,7 @@ import { isObjectVisible, pointInPolygon, stageOutline, supportHeight } from '..
 import type { Project, Scene, SceneObject } from '../model/schema';
 import { itemColor, PALETTES, type Theme } from '../render/svg';
 import { TIER_ORDER, TIER_STYLE, visualTier, type VisualTier } from '../render/tier';
+import { crowd, lightPools } from './show';
 import { countStats, instanceize, type SceneStats } from './instancing';
 import { material } from './kit/materials';
 import { M, type Detail, type Kit } from './kit/model';
@@ -35,6 +36,8 @@ export interface BuildOptions {
   quality?: Quality;
   /** luci di scena: ambiente più buio, proiettori e fasci accesi */
   mood?: boolean;
+  /** pubblico in sagoma davanti al palco (solo con le luci di scena) */
+  crowd?: boolean;
   /** raggruppa i pezzi uguali in InstancedMesh (spento per l'export GLB) */
   instancing?: boolean;
   /** musicisti generati per gli strumenti suonati (solo 3D) */
@@ -51,6 +54,7 @@ export const DEFAULT_BUILD: BuildOptions = {
   hierarchy: true,
   quality: 'good',
   mood: false,
+  crowd: false,
   instancing: true,
   musicians: true,
 };
@@ -132,6 +136,7 @@ function textSprite(text: string, color: string, bg: string, height = 0.2): THRE
   const aspect = c.width / c.height;
   sp.scale.set(height * aspect, height, 1);
   sp.renderOrder = 10;
+  sp.userData.aspect = aspect;
   // dimensione costante sullo schermo (entro limiti): leggibile da lontano, discreta da vicino
   const tmp = new THREE.Vector3();
   sp.onBeforeRender = (_r, _s, cam) => {
@@ -222,6 +227,8 @@ export interface Built {
   /** posizioni testa dei musicisti per i preset camera */
   performers: { id: string; name: string; pos: THREE.Vector3; type: string }[];
   stageTop: number;
+  /** etichette dei nomi, per nascondere quelle sovrapposte */
+  labels: THREE.Sprite[];
   /** numero di mesh e triangoli (per il pannello prestazioni) */
   stats: SceneStats;
 }
@@ -246,8 +253,9 @@ export function buildThreeScene(project: Project, scene: Scene, opts: BuildOptio
   const s = scene.stage;
   const outline = stageOutline(scene);
   // pavimento, palco, fondale, quinte, scale
-  root.add(stageSet(scene, outline, kit, opts.theme));
+  root.add(stageSet(scene, outline, kit, opts.mood));
   const performers: Built['performers'] = [];
+  const labels: THREE.Sprite[] = [];
   // musicisti generati: gruppi di strumenti per persona (src/library/performers.ts)
   const groups = opts.musicians ? performerGroups(scene, project).filter((g) => !g.claimedBy) : [];
   const played = new Set(groups.map((g) => g.held?.id).filter(Boolean) as string[]);
@@ -297,6 +305,7 @@ export function buildThreeScene(project: Project, scene: Scene, opts: BuildOptio
       if (sp) {
         sp.position.set(o.x, base + o.z + o.h + 0.32, o.y);
         root.add(sp);
+        labels.push(sp);
       }
     }
   }
@@ -313,6 +322,7 @@ export function buildThreeScene(project: Project, scene: Scene, opts: BuildOptio
       if (sp) {
         sp.position.copy(fig.performer.pos).add(new THREE.Vector3(0, 0.42, 0));
         root.add(sp);
+        labels.push(sp);
       }
     }
   }
@@ -321,6 +331,10 @@ export function buildThreeScene(project: Project, scene: Scene, opts: BuildOptio
     const drop: THREE.Object3D[] = [];
     root.traverse((c) => c.userData.beam && drop.push(c));
     drop.forEach((c) => c.parent?.remove(c));
+  }
+  if (opts.mood) {
+    if (opts.beams) lightPools(root, s.height, (x, y) => pointInPolygon(x, y, outline));
+    if (opts.crowd) root.add(crowd(scene, opts.quality ?? 'good'));
   }
   // ombre: tutto riceve, proietta tutto tranne sfondo, zone e fasci
   root.traverse((c) => {
@@ -333,7 +347,7 @@ export function buildThreeScene(project: Project, scene: Scene, opts: BuildOptio
   addLights(root, scene, opts);
   root.updateMatrixWorld(true);
   const stats = opts.instancing ? instanceize(root) : countStats(root);
-  return { root, performers, stageTop: s.height, stats };
+  return { root, performers, stageTop: s.height, labels, stats };
 }
 
 /** abiti dei musicisti generati: colori da palco sobri, scelti in modo stabile per persona */
@@ -399,9 +413,9 @@ function addLights(root: THREE.Group, scene: Scene, opts: BuildOptions) {
   const s = scene.stage;
   const dark = opts.theme === 'dark';
   const mood = !!opts.mood;
-  const hemi = new THREE.HemisphereLight(0xdfe6f0, dark ? 0x1a1714 : 0x8a8178, mood ? 0.15 : dark ? 0.45 : 0.75);
+  const hemi = new THREE.HemisphereLight(0xdfe6f0, dark ? 0x1a1714 : 0x8a8178, mood ? 0.32 : dark ? 0.45 : 0.75);
   root.add(hemi);
-  const key = new THREE.DirectionalLight(0xfff1de, mood ? 0.35 : dark ? 1.7 : 2.1);
+  const key = new THREE.DirectionalLight(0xfff1de, mood ? 0.55 : dark ? 1.7 : 2.1);
   key.position.set(-7, 14, s.depth + 12);
   key.target.position.set(0, s.height, s.depth / 2);
   key.castShadow = opts.shadows;
@@ -416,7 +430,7 @@ function addLights(root: THREE.Group, scene: Scene, opts: BuildOptions) {
   key.shadow.blurSamples = 12;
   root.add(key, key.target);
   // controluce freddo dal fondo: stacca le sagome dal fondale
-  const rim = new THREE.DirectionalLight(0xb8ccff, mood ? 0.2 : dark ? 0.9 : 0.7);
+  const rim = new THREE.DirectionalLight(0xb8ccff, mood ? 0.5 : dark ? 0.9 : 0.7);
   rim.position.set(6, 9, -8);
   rim.target.position.set(0, s.height, s.depth / 2);
   root.add(rim, rim.target);
@@ -441,9 +455,11 @@ function addLights(root: THREE.Group, scene: Scene, opts: BuildOptions) {
     root.add(l, l.target);
   };
   const top = s.height;
-  spot(0xffe2b8, 900, [0, top + 8, s.depth + 7], [0, top + 1, s.depth * 0.55], 0.42, true);
-  spot(0x5b7cff, 500, [-s.width / 3, top + 7, 0.5], [-s.width / 6, top, s.depth * 0.5], 0.5, false);
-  spot(0xff4f9a, 500, [s.width / 3, top + 7, 0.5], [s.width / 6, top, s.depth * 0.5], 0.5, false);
+  spot(0xffe2b8, 150, [0, top + 8, s.depth + 7], [0, top + 1, s.depth * 0.5], 0.5, true);
+  spot(0x4f6bff, 150, [-s.width / 3, top + 7, 0.5], [-s.width / 6, top, s.depth * 0.55], 0.6, false);
+  spot(0xff3f9a, 130, [s.width / 3, top + 7, 0.5], [s.width / 6, top, s.depth * 0.55], 0.6, false);
+  // luce che esce verso la platea: stacca le teste del pubblico dal buio
+  spot(0x8a6bff, 34, [0, top + 7, 1], [0, 0, s.depth + 9], 0.75, false);
 }
 
 export type PresetId = 'audience' | 'foh' | 'top' | 'left' | 'right' | 'back' | 'drummer' | string;

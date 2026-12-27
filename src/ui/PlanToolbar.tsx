@@ -13,6 +13,7 @@ import {
 } from './commands';
 import { Dropdown, IconButton } from './controls';
 import type { LabelSettings } from '../model/schema';
+import { isNarrow } from './device';
 import { Icon } from './icons';
 
 /** strumenti sempre visibili */
@@ -283,7 +284,7 @@ export function PlanToolbar() {
         <span class="label-wide">{t('hierarchy.title')}</span>
       </button>
       {plan && nSel > 0 && !ro && (
-        <>
+        <div class="sel-tools">
           <span class="sep" />
           <span class="muted xsmall nowrap-text hide-mobile">{t('sel.count', { n: nSel })}</span>
           <IconButton icon="rotate" label={t('cmd.rotate')} kbd="R" onClick={() => rotateSelection(15)} />
@@ -329,7 +330,7 @@ export function PlanToolbar() {
             </>
           )}
           <IconButton icon="trash" label={t('cmd.delete')} kbd="Canc" variant="danger" onClick={deleteSelection} />
-        </>
+        </div>
       )}
       <span class="spacer" />
       {!plan && (
@@ -337,13 +338,13 @@ export function PlanToolbar() {
           <Icon name="info" /> {t('view.elevationHint')}
         </span>
       )}
-      <div class="row nowrap gap-1">
+      <div class="row nowrap gap-1 panel-toggles">
         {!ro && (
           <IconButton
             icon="panelLeft"
             label={ui.leftOpen ? t('cmd.hideLibrary') : t('cmd.showLibrary')}
             pressed={ui.leftOpen}
-            onClick={() => store.setUI({ leftOpen: !ui.leftOpen })}
+            onClick={() => store.setUI({ leftOpen: !ui.leftOpen, ...(isNarrow() ? { rightOpen: false } : {}) })}
             testid="toggle-library"
           />
         )}
@@ -360,7 +361,7 @@ export function PlanToolbar() {
           icon="panelRight"
           label={ui.rightOpen ? t('cmd.hideProps') : t('cmd.showProps')}
           pressed={ui.rightOpen}
-          onClick={() => store.setUI({ rightOpen: !ui.rightOpen })}
+          onClick={() => store.setUI({ rightOpen: !ui.rightOpen, ...(isNarrow() ? { leftOpen: false } : {}) })}
           testid="toggle-props"
         />
       </div>

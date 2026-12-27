@@ -32,6 +32,7 @@ import { store, type Tab, type Tool } from '../state/store';
 import { addVersion, saveProject } from '../state/persist';
 import { canLinkFiles, linkFile, pickSaveFile, regrantFile, writeLinked } from '../io/fileLink';
 import { buildExampleProject, buildTemplate } from '../templates/projects';
+import { isNarrow } from './device';
 
 // ---------------------------------------------------------------- oggetti
 
@@ -46,6 +47,8 @@ export function addLibraryItem(item: LibraryItem, x?: number, y?: number) {
     newId = r.object.id;
   });
   store.select([newId]);
+  // telefono e tablet in verticale: la libreria copre la pianta, si chiude per mostrare l'elemento
+  if (isNarrow()) store.setUI({ leftOpen: false });
   if (store.ui.tab !== 'plan') store.setUI({ tab: 'plan' });
 }
 

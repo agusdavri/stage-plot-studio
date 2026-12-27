@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { t } from '../i18n';
 import type { Point } from '../model/schema';
 import { store } from '../state/store';
 import { fmtKbd } from './controls';
+import { isCoarse } from './device';
 import { Icon } from './icons';
 import {
   copySelection,
@@ -43,12 +44,23 @@ export function ContextMenu({ state, onClose }: { state: MenuState; onClose: () 
   const ro = store.ui.readOnly;
   const has = store.ui.selection.length > 0;
   const multi = store.ui.selection.length > 1;
-  const run = (fn: () => void) => () => {
+  // aperto tenendo premuto: il dito si alza sopra una voce e non deve attivarla
+  const armed = useRef(!isCoarse());
+  const run = (fn: () => void) => (e: MouseEvent) => {
+    if (!armed.current && e.detail !== 0) return;
     fn();
     onClose();
   };
-  const left = Math.min(state.x, window.innerWidth - 240);
-  const top = Math.min(state.y, window.innerHeight - 420);
+  // dentro la finestra con l'altezza vera (col dito le voci sono più alte); se non basta, scorre
+  useLayoutEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    const gap = 8;
+    m.style.maxHeight = `${window.innerHeight - 2 * gap}px`;
+    m.style.overflowY = 'auto';
+    m.style.left = `${Math.max(gap, Math.min(state.x, window.innerWidth - m.offsetWidth - gap))}px`;
+    m.style.top = `${Math.max(gap, Math.min(state.y, window.innerHeight - m.offsetHeight - gap))}px`;
+  }, [state.x, state.y]);
   type Item = { label: string; icon: string; kbd?: string; fn: () => void; off?: boolean; danger?: boolean } | null;
   const items: Item[] = [
     { label: t('cmd.cut'), icon: 'copy', kbd: 'Ctrl+X', fn: () => copySelection(true), off: !has || ro },
@@ -84,7 +96,14 @@ export function ContextMenu({ state, onClose }: { state: MenuState; onClose: () 
     list[n].focus();
   };
   return (
-    <div class="menu" ref={ref} style={{ left, top }} role="menu" aria-label={t('menu.context')} onKeyDown={onKey}>
+    <div
+      class="menu"
+      ref={ref}
+      role="menu"
+      aria-label={t('menu.context')}
+      onKeyDown={onKey}
+      onPointerDown={() => (armed.current = true)}
+    >
       {items.map((it, k) =>
         it ? (
           <button

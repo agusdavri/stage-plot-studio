@@ -2,6 +2,7 @@
  * Renderer SVG puro (stringa) della scena: usato dall'editor (per i simboli),
  * dagli export SVG/PNG/PDF e dal viewer HTML autonomo.
  */
+import { richLightPools, richShadow, richStageOver, richStageUnder } from './rich';
 import { glyphPrims, type Prim } from '../library/glyphs';
 import { objectName, resolveItem, type CategoryId, type Lang, type LibraryItem } from '../library';
 import { isObjectVisible, objectBounds, polylineLength, stageOutline, supportHeight } from '../model/ops';
@@ -31,7 +32,7 @@ export const PALETTES: Record<Theme, Palette> = {
     bg: '#ffffff',
     ink: '#111827',
     muted: '#6b7280',
-    stage: '#f4f4f6',
+    stage: '#f3f1ec',
     stageStroke: '#3a3a3f',
     grid: '#ececef',
     gridMajor: '#dcdce0',
@@ -61,7 +62,7 @@ export const PALETTES: Record<Theme, Palette> = {
     bg: '#1a1a1c',
     ink: '#ececf0',
     muted: '#a1a1a8',
-    stage: '#252528',
+    stage: '#2b2a2c',
     stageStroke: '#8e8e95',
     grid: '#232326',
     gridMajor: '#2e2e32',
@@ -200,6 +201,8 @@ export interface PlanOptions {
   frontLabel?: string;
   /** titolo dentro le viste frontale e laterale (il PDF lo mette fuori dal disegno) */
   viewTitle?: boolean;
+  /** resa per lo schermo: assito, luce e ombre (editor e PNG, mai nel PDF) */
+  rich?: boolean;
 }
 
 export const DEFAULT_PLAN_OPTIONS: PlanOptions = {
@@ -379,12 +382,15 @@ export function stageSvg(
   }
   const outline = stageOutline(scene);
   const hw = s.width / 2;
+  const dark = opts.theme === 'dark';
+  if (opts.rich) out += richStageUnder(scene, outline, dark);
   // quinte
   if (s.wings > 0) {
     out += `<rect x="${f2(-hw - s.wings)}" y="0" width="${f2(s.wings)}" height="${f2(s.depth)}" fill="${hexWithAlpha(pal.muted, 0.08)}" stroke="${pal.muted}" stroke-width="0.012" stroke-dasharray="0.1 0.08"/>`;
     out += `<rect x="${f2(hw)}" y="0" width="${f2(s.wings)}" height="${f2(s.depth)}" fill="${hexWithAlpha(pal.muted, 0.08)}" stroke="${pal.muted}" stroke-width="0.012" stroke-dasharray="0.1 0.08"/>`;
   }
   out += `<polygon points="${outline.map((p) => `${f2(p.x)},${f2(p.y)}`).join(' ')}" fill="${s.color || pal.stage}" stroke="${pal.stageStroke}" stroke-width="${opts.hierarchy ? 0.028 : 0.04}"${opts.hierarchy ? ' stroke-opacity="0.6"' : ''} stroke-linejoin="round"/>`;
+  if (opts.rich) out += richStageOver(scene, outline, dark);
   if (s.shape === 'modular') {
     let m = '';
     for (let x = -hw + s.moduleW; x < hw - 1e-6; x += s.moduleW) m += `M${f2(x)} 0V${f2(s.depth)}`;
@@ -947,9 +953,15 @@ export function stageLabelArea(scene: Scene): Rect {
   };
 }
 
-export function objectSvg(o: SceneObject, pal: Palette, project: Project, style: TierStyle = FLAT_STYLE): string {
+export function objectSvg(
+  o: SceneObject,
+  pal: Palette,
+  project: Project,
+  style: TierStyle = FLAT_STYLE,
+  under = '',
+): string {
   const op = style.opacity < 1 ? ` opacity="${style.opacity}"` : '';
-  return `<g transform="translate(${f2(o.x)} ${f2(o.y)}) rotate(${f2(o.rotation)})"${op}>${objectSymbolSvg(o, pal, project, style.stroke)}</g>`;
+  return `<g transform="translate(${f2(o.x)} ${f2(o.y)}) rotate(${f2(o.rotation)})"${op}>${under}${objectSymbolSvg(o, pal, project, style.stroke)}</g>`;
 }
 
 /** piano visivo di ogni oggetto secondo le opzioni (gerarchia accesa/spenta, oggetti attivi) */
@@ -991,6 +1003,9 @@ export function renderPlanSvg(project: Project, scene: Scene, partial: Partial<P
   const chMap = channelNumbersByObject(scene);
   let body = stageSvg(project, scene, opts, bounds);
   const visible = scene.objects.filter(layerOn);
+  const dark = opts.theme === 'dark';
+  if (opts.rich) body += richLightPools(scene, visible, project, dark);
+  const shadow = (o: SceneObject) => (opts.rich ? richShadow(o, project, dark) : '');
   const tiers = tiersFor(visible, project, opts);
   // pedane prima, poi oggetti per piano (sfondo, contesto, primo piano), poi annotazioni
   const risers = visible.filter((o) => o.kind === 'item' && o.type.startsWith('riser'));
@@ -1006,7 +1021,7 @@ export function renderPlanSvg(project: Project, scene: Scene, partial: Partial<P
   }
   const riserTags: Obstacle[] = [];
   for (const o of risers) {
-    body += objectSvg(o, pal, project, tiers.get(o.id)!.style);
+    body += objectSvg(o, pal, project, tiers.get(o.id)!.style, shadow(o));
     const tag = `${fmtM(o.w)}×${fmtM(o.d)} h${Math.round((o.z + o.h) * 100)}`;
     const tx = o.x + o.w / 2 - 0.08;
     // in basso a destra: in alto a sinistra c'è il nome del tappeto o dell'area sopra la pedana
@@ -1019,7 +1034,7 @@ export function renderPlanSvg(project: Project, scene: Scene, partial: Partial<P
       weight: 1,
     });
   }
-  for (const o of items) body += objectSvg(o, pal, project, tiers.get(o.id)!.style);
+  for (const o of items) body += objectSvg(o, pal, project, tiers.get(o.id)!.style, shadow(o));
   // annotazioni sotto le etichette: le etichette le evitano, ma se si toccano resta leggibile il nome
   for (const o of notes) body += annotationSvg(o, pal, opts.lang, project, scene);
   if (opts.labels)

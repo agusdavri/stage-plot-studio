@@ -5,6 +5,7 @@
  * I proiettori appesi pendono dal punto più alto del loro ingombro (y = h).
  */
 import * as THREE from 'three';
+import { lampColor } from '../../library/lamp';
 import { fakeBeam } from '../kit/beam';
 import type { M } from '../kit/model';
 import { flightCase, rackCase } from './generic';
@@ -111,12 +112,7 @@ export const motorModel: ModelFn = (m, x) => {
   m.ring(0.035, 0.008, 'steel', [0, y - 0.16, 0], [0, 0, 0]);
 };
 
-const BEAM = ['#ffdcae', '#9ec5ff', '#ff8fc8', '#b6a1ff', '#ffe9c9', '#8ff0d8'];
-function beamColor(x: ModelIn): string {
-  let h = 0;
-  for (const c of x.o.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return /par64|fresnel|profile|pc|follow|house|work/.test(x.id) ? '#ffe2b8' : BEAM[h % BEAM.length];
-}
+const beamColor = (x: ModelIn) => lampColor(x.o.id, x.id);
 
 /** forcella con morsetto a gancio sul tubo */
 function clamp(m: M, y: number, parent?: THREE.Object3D) {
@@ -315,7 +311,8 @@ function addBeam(
   flown: boolean,
 ) {
   if (!x.beams || !flown || m.k.wireframe) return;
-  const len = Math.max(1, x.o.z + 0.2);
+  // la testa è inclinata: serve un po' più della quota per arrivare al palco
+  const len = Math.max(1, (x.o.z + 0.2) * 1.08);
   const beam = fakeBeam(len, spread, color);
   // la geometria del fascio si estende verso -y: la testa punta verso +y, quindi va girata
   beam.position.set(...at);

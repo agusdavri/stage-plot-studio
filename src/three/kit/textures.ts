@@ -283,24 +283,83 @@ export const drapeTex = () =>
     { srgb: true, repeat: [1, 1] },
   );
 
-/** pixel di LED wall e display (mappa emissiva) */
-export const ledPixelsTex = () =>
+/** contenuto del LED wall: onde di colore su punti luminosi, come una grafica da concerto */
+export const ledShowTex = () =>
   canvasTex(
-    'ledpix',
-    64,
-    64,
+    'ledshow',
+    768,
+    448,
     (ctx, w, h) => {
-      ctx.fillStyle = '#050505';
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#1b1464');
+      bg.addColorStop(0.45, '#7a1fa2');
+      bg.addColorStop(0.75, '#e0457b');
+      bg.addColorStop(1, '#ff9d4d');
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += 4)
-        for (let x = 0; x < w; x += 4) {
-          ctx.fillStyle = '#d8d8d8';
-          ctx.fillRect(x + 1, y + 1, 2, 2);
+      ctx.globalCompositeOperation = 'lighter';
+      const sun = ctx.createRadialGradient(w / 2, h * 0.62, 8, w / 2, h * 0.62, h * 0.62);
+      sun.addColorStop(0, 'rgba(255,214,150,0.95)');
+      sun.addColorStop(0.35, 'rgba(255,120,120,0.45)');
+      sun.addColorStop(1, 'rgba(80,20,120,0)');
+      ctx.fillStyle = sun;
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 7; i++) {
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 8) {
+          const y = h * (0.5 + i * 0.075) + Math.sin(x / 74 + i * 0.9) * (16 + i * 5) + Math.sin(x / 31 + i) * 6;
+          if (x) ctx.lineTo(x, y);
+          else ctx.moveTo(x, y);
         }
-      // bordo modulo (0,5 m)
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, w, 1);
-      ctx.fillRect(0, 0, 1, h);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.fillStyle = i % 2 ? 'rgba(40,90,220,0.16)' : 'rgba(10,190,210,0.12)';
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      // trama dei pixel, appena percepibile da vicino
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1);
+      for (let x = 0; x < w; x += 4) ctx.fillRect(x, 0, 1, h);
+    },
+    { srgb: true },
+  );
+
+/** macchia di luce sul pavimento: bordo morbido */
+export const poolTex = () =>
+  canvasTex(
+    'pool',
+    128,
+    128,
+    (ctx, w, h) => {
+      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.45, '#9a9a9a');
+      g.addColorStop(0.75, '#2c2c2c');
+      g.addColorStop(1, '#000000');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    },
+    { srgb: true },
+  );
+
+/** sfondo della vista: sfumatura verticale */
+export const skyTex = (kind: 'show' | 'dark' | 'light') =>
+  canvasTex(
+    `sky-${kind}`,
+    4,
+    256,
+    (ctx, w, h) => {
+      const stops =
+        kind === 'show'
+          ? ['#080a14', '#10112a', '#14121f', '#14121f']
+          : kind === 'dark'
+            ? ['#1c1e24', '#17181d', '#121317', '#101114']
+            : ['#dfe6f0', '#eef1f6', '#f3f3f4', '#e6e7ea'];
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      stops.forEach((c, i) => g.addColorStop(i / 3, c));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
     },
     { srgb: true },
   );

@@ -31,20 +31,20 @@ function drape(width: number, height: number, mat: THREE.Material, folds = 2.2):
 }
 
 /** pavimento, palco, fondale, quinte e scale */
-export function stageSet(scene: Scene, outline: Pt[], kit: Kit, theme: 'light' | 'dark'): THREE.Group {
+export function stageSet(scene: Scene, outline: Pt[], kit: Kit, show = false): THREE.Group {
   const s = scene.stage;
   const g = new THREE.Group();
   g.name = 'stage-set';
   const m = new M(kit);
   // pavimento della sala
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), material('floor', kit));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), material(show ? 'floorShow' : 'floor', kit));
   floor.rotation.x = -Math.PI / 2;
   floor.name = 'floor';
   floor.userData.noShadow = true;
   g.add(floor);
   // palco
   const shape = new THREE.Shape(outline.map((p) => new THREE.Vector2(p.x, p.y)));
-  const deckMat = s.color ? material('paint', kit, s.color) : material('deck', kit);
+  const deckMat = s.color ? material('paint', kit, s.color) : material(show ? 'deckShow' : 'deck', kit);
   if (s.height > 0.005) {
     const geo = new THREE.ExtrudeGeometry(shape, { depth: s.height, bevelEnabled: false });
     geo.rotateX(Math.PI / 2);
@@ -75,8 +75,6 @@ export function stageSet(scene: Scene, outline: Pt[], kit: Kit, theme: 'light' |
     }
   }
   // fondale con tubo di sostegno e quinte
-  const dark = theme === 'dark';
-  void dark;
   if (s.backdrop) {
     const W = s.width + 2 * s.wings;
     const H = Math.max(4, Math.min(8, s.width * 0.55));

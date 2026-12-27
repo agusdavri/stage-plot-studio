@@ -136,6 +136,13 @@ export function LibraryPanel() {
           onClick={() => st.setUI({ dialog: 'custom-item' })}
           testid="lib-new-custom"
         />
+        <IconButton
+          icon="x"
+          label={t('cmd.hideLibrary')}
+          onClick={() => st.setUI({ leftOpen: false })}
+          testid="lib-close"
+          class="only-narrow"
+        />
       </div>
       <div class="lib-search" title={ro ? undefined : t('lib.dragHint')}>
         <Icon name="search" size={14} class="lib-search-ico" />

@@ -11,7 +11,9 @@ import type { Scene } from '../model/schema';
 import { store, useStore } from '../state/store';
 import { buildThreeScene, presetCamera, type Built, type BuildOptions, type Quality } from '../three/build';
 import { disposeTree, exportSceneGlb } from '../three/offscreen';
+import { declutter } from '../three/show';
 import { configureRenderer, disposeEnvironment, dressScene, Pipeline, QUALITY } from '../three/render';
+import { isCoarse, isNarrow } from './device';
 import { Icon } from './icons';
 import { IconButton } from './controls';
 
@@ -29,6 +31,7 @@ interface Opts {
   quality: QualityPick;
   ao: boolean;
   mood: boolean;
+  crowd: boolean;
 }
 
 /** inquadrature principali (in evidenza) e secondarie */
@@ -37,6 +40,9 @@ const MORE = ['left', 'right', 'back'] as const;
 const QUALITIES: QualityPick[] = ['auto', 'draft', 'good', 'presentation'];
 const QKEY = 'sps-3d-quality';
 const MKEY = 'sps-3d-musicians';
+/** luci di scena e pubblico: accesi finché non li si spegne */
+const SKEY = 'sps-3d-show';
+const CKEY = 'sps-3d-crowd';
 
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
@@ -83,12 +89,15 @@ export default function View3D() {
       musicians: localStorage.getItem(MKEY) !== '0',
       quality: QUALITIES.includes(q) ? q : 'auto',
       ao: q === 'presentation',
-      mood: false,
+      mood: localStorage.getItem(SKEY) !== '0',
+      crowd: localStorage.getItem(CKEY) !== '0',
     };
   });
   /** qualità scelta in automatico dagli FPS misurati */
   const [autoQ, setAutoQ] = useState<Quality>('good');
   const [stress, setStress] = useState(0);
+  /** pannello delle opzioni: chiuso all'inizio dove coprirebbe la scena (telefono, tablet in verticale) */
+  const [side, setSide] = useState(() => !isNarrow() && window.innerHeight > 520);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const optsRef = useRef(opts);
@@ -177,6 +186,7 @@ export default function View3D() {
       if (c.dirty || moved || c.force) {
         c.dirty = false;
         c.frames++;
+        if (c.built) declutter(c.built.labels, camera, (el.clientWidth || 1) / (el.clientHeight || 1));
         pipe.render(camera);
       }
     };
@@ -203,6 +213,8 @@ export default function View3D() {
       /** FPS medi con resa continua e camera in orbita lenta */
       measureFps(
         ms = 5000,
+        /** false: misura senza muovere la camera (scelta automatica della qualità) */
+        orbit = true,
       ): Promise<{ fps: number; frames: number; ms: number; quality: Quality; stats?: Built['stats'] }> {
         return new Promise((done) => {
           const start = performance.now();
@@ -213,15 +225,19 @@ export default function View3D() {
           const spin = () => {
             const el2 = performance.now() - start;
             const a = (el2 / ms) * Math.PI * 0.5;
-            const rel = p0.clone().sub(controls.target);
-            rel.applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
-            camera.position.copy(controls.target).add(rel);
-            camera.lookAt(controls.target);
+            if (orbit) {
+              const rel = p0.clone().sub(controls.target);
+              rel.applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
+              camera.position.copy(controls.target).add(rel);
+              camera.lookAt(controls.target);
+            }
             if (el2 < ms) requestAnimationFrame(spin);
             else {
               c.force = false;
-              camera.position.copy(p0);
-              camera.lookAt(controls.target);
+              if (orbit) {
+                camera.position.copy(p0);
+                camera.lookAt(controls.target);
+              }
               c.dirty = true;
               const frames = c.frames - f0;
               done({
@@ -243,7 +259,7 @@ export default function View3D() {
     if (optsRef.current.quality === 'auto') {
       autoTimer = window.setTimeout(async () => {
         if (!ctx.current || optsRef.current.quality !== 'auto') return;
-        const r = await hook.measureFps(1500);
+        const r = await hook.measureFps(1500, false);
         if (ctx.current && optsRef.current.quality === 'auto') setAutoQ(r.fps < 30 ? 'draft' : 'good');
       }, 1200);
     }
@@ -271,8 +287,10 @@ export default function View3D() {
       c.scene.remove(c.built.root);
       disposeTree(c.built.root);
     }
+    // a luci di scena la sala è buia anche col tema chiaro: etichette e materiali seguono
+    const theme3d = opts.mood ? 'dark' : st.ui.theme;
     const bo: BuildOptions = {
-      theme: st.ui.theme,
+      theme: theme3d,
       shadows: opts.shadows,
       wireframe: opts.wireframe,
       beams: opts.beams,
@@ -281,12 +299,13 @@ export default function View3D() {
       hierarchy: st.ui.hierarchy,
       quality,
       mood: opts.mood,
+      crowd: opts.crowd,
       instancing: true,
       musicians: opts.musicians,
     };
     c.built = buildThreeScene(st.project, withStress(scene, stress), bo);
     c.scene.add(c.built.root);
-    dressScene(c.scene, c.renderer, st.ui.theme, opts.mood);
+    dressScene(c.scene, c.renderer, theme3d, opts.mood);
     c.renderer.shadowMap.enabled = opts.shadows;
     c.renderer.shadowMap.needsUpdate = true;
     c.renderer.setPixelRatio(Math.min(QUALITY[quality].pixelRatio, window.devicePixelRatio));
@@ -310,6 +329,7 @@ export default function View3D() {
     opts.labels,
     opts.musicians,
     opts.mood,
+    opts.crowd,
     quality,
     stress,
   ]);
@@ -318,9 +338,10 @@ export default function View3D() {
   useEffect(() => {
     const c = ctx.current;
     if (!c) return;
-    c.pipe.setAO(opts.ao && quality !== 'draft' && !opts.wireframe, cam()!);
+    const fine = quality !== 'draft' && !opts.wireframe;
+    c.pipe.setAO(opts.ao && fine, cam()!, opts.mood && fine);
     c.dirty = true;
-  }, [opts.ao, quality, opts.wireframe, opts.ortho]);
+  }, [opts.ao, opts.mood, quality, opts.wireframe, opts.ortho]);
 
   // camera ortho/persp e FOV
   const prevOrtho = useRef(opts.ortho);
@@ -391,6 +412,15 @@ export default function View3D() {
     if (pc.fov && !optsRef.current.ortho) setOpts({ ...optsRef.current, fov: pc.fov });
     else if (!pc.fov && optsRef.current.fov !== 50 && SHOTS.includes(p as never) && !optsRef.current.ortho)
       setOpts({ ...optsRef.current, fov: 50 });
+    // finestra stretta (telefono in verticale): la camera arretra finché il palco entra in larghezza
+    const cam3 = c.persp;
+    if (['foh', 'audience', 'back', 'top'].includes(p) && !optsRef.current.ortho) {
+      const fov = ((pc.fov ?? 50) * Math.PI) / 180;
+      const hHalf = Math.atan(Math.tan(fov / 2) * cam3.aspect);
+      const need = (scene.stage.width / 2 + 1.2) / Math.tan(hHalf) + (p === 'top' ? 0 : scene.stage.depth / 2);
+      const dir = pc.pos.clone().sub(pc.target);
+      if (dir.length() < need) pc.pos.copy(pc.target).add(dir.setLength(need));
+    }
     flyTo(pc.pos, pc.target, animate);
   }
 
@@ -475,7 +505,7 @@ export default function View3D() {
     <div class="view3d" data-testid="view-3d">
       <div class="view3d-stage" ref={host}>
         {err && <div class="empty-state">{err}</div>}
-        <ul class="view3d-hint" aria-label={t('v3d.hintLabel')}>
+        <ul class={`view3d-hint${isCoarse() ? ' hidden' : ''}`} aria-label={t('v3d.hintLabel')}>
           <li>
             <kbd>{t('v3d.mDrag')}</kbd> {t('v3d.hOrbit')}
           </li>
@@ -488,156 +518,195 @@ export default function View3D() {
         </ul>
         <div class="view3d-tools">
           <IconButton icon="maximize" label={t('v3d.fullscreen')} variant="default" onClick={fullscreen} />
+          <IconButton
+            icon="bulb"
+            label={t('v3d.mood')}
+            variant="default"
+            pressed={opts.mood}
+            onClick={() => {
+              localStorage.setItem(SKEY, opts.mood ? '0' : '1');
+              setOpts({ ...opts, mood: !opts.mood });
+            }}
+            testid="toggle-show"
+          />
+          <IconButton
+            icon="sliders"
+            label={t(side ? 'v3d.hidePanel' : 'v3d.showPanel')}
+            variant="default"
+            pressed={side}
+            onClick={() => setSide(!side)}
+            testid="toggle-3d-panel"
+          />
         </div>
+        {!side && (
+          <div class="view3d-shots" role="group" aria-label={t('v3d.presets')}>
+            {[...SHOTS, 'left', 'right'].map((p) => (
+              <button class="btn sm" key={p} onClick={() => applyPreset(p)} data-testid={`shot-${p}`}>
+                {t(`v3d.p.${p}`)}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
-      <aside class="view3d-side" aria-label={t('tab.3d')}>
-        <div class="panel-head">
-          <h2>{t('tab.3d')}</h2>
-        </div>
-        <div class="section">
-          <h3>{t('v3d.presets')}</h3>
-          <div class="btn-grid">
-            {SHOTS.map((p) => (
-              <button class="btn sm" key={p} onClick={() => applyPreset(p)} data-testid={`preset-${p}`}>
-                {t(`v3d.p.${p}`)}
+      {side && (
+        <aside class="view3d-side" aria-label={t('tab.3d')}>
+          <div class="panel-head">
+            <h2>{t('tab.3d')}</h2>
+            <IconButton
+              icon="x"
+              label={t('v3d.hidePanel')}
+              onClick={() => setSide(false)}
+              testid="close-3d-panel"
+              class="only-narrow"
+            />
+          </div>
+          <div class="section">
+            <h3>{t('v3d.presets')}</h3>
+            <div class="btn-grid">
+              {SHOTS.map((p) => (
+                <button class="btn sm" key={p} onClick={() => applyPreset(p)} data-testid={`preset-${p}`}>
+                  {t(`v3d.p.${p}`)}
+                </button>
+              ))}
+            </div>
+            <div class="seg block mt-2" role="group" aria-label={t('v3d.more')}>
+              {MORE.map((p) => (
+                <button class="btn sm" key={p} onClick={() => applyPreset(p)} data-testid={`preset-${p}`}>
+                  {t(`v3d.p.${p}`)}
+                </button>
+              ))}
+            </div>
+            {performers.length > 0 && (
+              <label class="field">
+                <span>{t('v3d.povMusician')}</span>
+                <select
+                  onChange={(e) => {
+                    const v = (e.target as HTMLSelectElement).value;
+                    if (v) applyPreset('p:' + v);
+                    (e.target as HTMLSelectElement).value = '';
+                  }}
+                >
+                  <option value="">{t('v3d.povPick')}</option>
+                  {performers.map((o) => (
+                    <option value={o.id} key={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+          <div class="section">
+            <h3>{t('v3d.quality')}</h3>
+            <div class="seg block" role="group" aria-label={t('v3d.quality')}>
+              {QUALITIES.map((q) => (
+                <button
+                  class="btn sm"
+                  key={q}
+                  aria-pressed={opts.quality === q}
+                  onClick={() => pickQuality(q)}
+                  data-testid={`quality-${q}`}
+                >
+                  {t(`v3d.q.${q}`)}
+                </button>
+              ))}
+            </div>
+            {opts.quality === 'auto' && (
+              <p class="hint m-0" data-testid="quality-auto-note">
+                {t('v3d.q.autoNote', { q: t(`v3d.q.${autoQ}`) })}
+              </p>
+            )}
+          </div>
+          <div class="section">
+            <h3>{t('v3d.camera')}</h3>
+            <div class="seg block" role="group" aria-label={t('v3d.camera')}>
+              <button class="btn sm" aria-pressed={!opts.ortho} onClick={() => setOpts({ ...opts, ortho: false })}>
+                {t('v3d.persp')}
               </button>
-            ))}
-          </div>
-          <div class="seg block mt-2" role="group" aria-label={t('v3d.more')}>
-            {MORE.map((p) => (
-              <button class="btn sm" key={p} onClick={() => applyPreset(p)} data-testid={`preset-${p}`}>
-                {t(`v3d.p.${p}`)}
+              <button class="btn sm" aria-pressed={opts.ortho} onClick={() => setOpts({ ...opts, ortho: true })}>
+                {t('v3d.ortho')}
               </button>
-            ))}
+            </div>
+            {!opts.ortho && (
+              <label class="field">
+                <span class="row">
+                  {t('v3d.fov')}
+                  <span class="ml-auto num">{opts.fov}°</span>
+                </span>
+                <input
+                  type="range"
+                  min={20}
+                  max={100}
+                  value={opts.fov}
+                  onInput={(e) => setOpts({ ...opts, fov: +(e.target as HTMLInputElement).value })}
+                />
+              </label>
+            )}
           </div>
-          {performers.length > 0 && (
-            <label class="field">
-              <span>{t('v3d.povMusician')}</span>
-              <select
-                onChange={(e) => {
-                  const v = (e.target as HTMLSelectElement).value;
-                  if (v) applyPreset('p:' + v);
-                  (e.target as HTMLSelectElement).value = '';
-                }}
-              >
-                <option value="">{t('v3d.povPick')}</option>
-                {performers.map((o) => (
-                  <option value={o.id} key={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
-        <div class="section">
-          <h3>{t('v3d.quality')}</h3>
-          <div class="seg block" role="group" aria-label={t('v3d.quality')}>
-            {QUALITIES.map((q) => (
-              <button
-                class="btn sm"
-                key={q}
-                aria-pressed={opts.quality === q}
-                onClick={() => pickQuality(q)}
-                data-testid={`quality-${q}`}
-              >
-                {t(`v3d.q.${q}`)}
-              </button>
-            ))}
-          </div>
-          {opts.quality === 'auto' && (
-            <p class="hint m-0" data-testid="quality-auto-note">
-              {t('v3d.q.autoNote', { q: t(`v3d.q.${autoQ}`) })}
-            </p>
-          )}
-        </div>
-        <div class="section">
-          <h3>{t('v3d.camera')}</h3>
-          <div class="seg block" role="group" aria-label={t('v3d.camera')}>
-            <button class="btn sm" aria-pressed={!opts.ortho} onClick={() => setOpts({ ...opts, ortho: false })}>
-              {t('v3d.persp')}
-            </button>
-            <button class="btn sm" aria-pressed={opts.ortho} onClick={() => setOpts({ ...opts, ortho: true })}>
-              {t('v3d.ortho')}
-            </button>
-          </div>
-          {!opts.ortho && (
-            <label class="field">
-              <span class="row">
-                {t('v3d.fov')}
-                <span class="ml-auto num">{opts.fov}°</span>
-              </span>
-              <input
-                type="range"
-                min={20}
-                max={100}
-                value={opts.fov}
-                onInput={(e) => setOpts({ ...opts, fov: +(e.target as HTMLInputElement).value })}
-              />
-            </label>
-          )}
-        </div>
-        <div class="section">
-          <h3>{t('v3d.display')}</h3>
-          <div class="opt-list">
-            {(['shadows', 'ao', 'mood', 'beams', 'labels', 'musicians', 'wireframe'] as const).map((k) => (
-              <label class="check" key={k}>
+          <div class="section">
+            <h3>{t('v3d.display')}</h3>
+            <div class="opt-list">
+              {(['mood', 'crowd', 'shadows', 'ao', 'beams', 'labels', 'musicians', 'wireframe'] as const).map((k) => (
+                <label class="check" key={k}>
+                  <input
+                    type="checkbox"
+                    checked={opts[k]}
+                    disabled={(k === 'ao' && quality === 'draft') || (k === 'crowd' && !opts.mood)}
+                    onChange={(e) => {
+                      const on = (e.target as HTMLInputElement).checked;
+                      if (k === 'musicians') localStorage.setItem(MKEY, on ? '1' : '0');
+                      if (k === 'mood') localStorage.setItem(SKEY, on ? '1' : '0');
+                      if (k === 'crowd') localStorage.setItem(CKEY, on ? '1' : '0');
+                      setOpts({ ...opts, [k]: on });
+                    }}
+                    data-testid={`opt3d-${k}`}
+                  />
+                  {t(`v3d.${k}`)}
+                </label>
+              ))}
+              <label class="check">
                 <input
                   type="checkbox"
-                  checked={opts[k]}
-                  disabled={k === 'ao' && quality === 'draft'}
-                  onChange={(e) => {
-                    const on = (e.target as HTMLInputElement).checked;
-                    if (k === 'musicians') localStorage.setItem(MKEY, on ? '1' : '0');
-                    setOpts({ ...opts, [k]: on });
-                  }}
-                  data-testid={`opt3d-${k}`}
+                  checked={st.ui.hierarchy}
+                  onChange={(e) => store.setUI({ hierarchy: (e.target as HTMLInputElement).checked })}
+                  data-testid="hierarchy-3d"
                 />
-                {t(`v3d.${k}`)}
+                {t('hierarchy.title')}
               </label>
-            ))}
-            <label class="check">
-              <input
-                type="checkbox"
-                checked={st.ui.hierarchy}
-                onChange={(e) => store.setUI({ hierarchy: (e.target as HTMLInputElement).checked })}
-                data-testid="hierarchy-3d"
-              />
-              {t('hierarchy.title')}
-            </label>
-          </div>
-        </div>
-        <div class="section">
-          <h3>{t('v3d.saved')}</h3>
-          {scene.views.length === 0 && <p class="hint m-0">{t('v3d.noSaved')}</p>}
-          {scene.views.map((v) => (
-            <div class="row" key={v.id}>
-              <button class="btn sm ghost grow" onClick={() => loadView(v.id)}>
-                <Icon name="camera" size={14} /> {v.name}
-              </button>
-              {!st.ui.readOnly && (
-                <IconButton icon="trash" label={t('v3d.deleteView')} onClick={() => deleteView(v.id)} />
-              )}
             </div>
-          ))}
-          {!st.ui.readOnly && (
-            <button class="btn sm" onClick={saveView}>
-              <Icon name="plus" size={14} /> {t('v3d.saveView')}
-            </button>
-          )}
-        </div>
-        <div class="section">
-          <h3>{t('v3d.export')}</h3>
-          <div class="btn-grid">
-            <button class="btn sm" onClick={snapshot} data-testid="export-3d-png">
-              <Icon name="download" size={14} /> PNG
-            </button>
-            <button class="btn sm" onClick={glb} disabled={busy}>
-              <Icon name="download" size={14} /> GLB
-            </button>
           </div>
-        </div>
-      </aside>
+          <div class="section">
+            <h3>{t('v3d.saved')}</h3>
+            {scene.views.length === 0 && <p class="hint m-0">{t('v3d.noSaved')}</p>}
+            {scene.views.map((v) => (
+              <div class="row" key={v.id}>
+                <button class="btn sm ghost grow" onClick={() => loadView(v.id)}>
+                  <Icon name="camera" size={14} /> {v.name}
+                </button>
+                {!st.ui.readOnly && (
+                  <IconButton icon="trash" label={t('v3d.deleteView')} onClick={() => deleteView(v.id)} />
+                )}
+              </div>
+            ))}
+            {!st.ui.readOnly && (
+              <button class="btn sm" onClick={saveView}>
+                <Icon name="plus" size={14} /> {t('v3d.saveView')}
+              </button>
+            )}
+          </div>
+          <div class="section">
+            <h3>{t('v3d.export')}</h3>
+            <div class="btn-grid">
+              <button class="btn sm" onClick={snapshot} data-testid="export-3d-png">
+                <Icon name="download" size={14} /> PNG
+              </button>
+              <button class="btn sm" onClick={glb} disabled={busy}>
+                <Icon name="download" size={14} /> GLB
+              </button>
+            </div>
+          </div>
+        </aside>
+      )}
     </div>
   );
 }

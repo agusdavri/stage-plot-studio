@@ -15,7 +15,7 @@ import {
   faderTex,
   grilleClothTex,
   keysTex,
-  ledPixelsTex,
+  ledShowTex,
   perforatedTex,
   tolexBump,
   woodTex,
@@ -57,6 +57,8 @@ export type MatName =
   | 'deckEdge'
   | 'carpet'
   | 'floor'
+  | 'floorShow'
+  | 'deckShow'
   | 'panel'
   | 'cone'
   | 'foam'
@@ -180,8 +182,8 @@ function make(name: MatName, tint: string | undefined, c: MatCtx): THREE.Materia
         color: '#050506',
         roughness: 0.4,
         emissive: t,
-        emissiveIntensity: 0.9,
-        emissiveMap: ledPixelsTex(),
+        emissiveIntensity: 0.55,
+        emissiveMap: ledShowTex(),
       });
     case 'deck': {
       const m = std({ color: '#ffffff', roughness: 0.8, map: deckTex(dark) });
@@ -193,6 +195,12 @@ function make(name: MatName, tint: string | undefined, c: MatCtx): THREE.Materia
       return std({ color: tint ? t : '#3a2f2a', roughness: 1, map: carpetTex() });
     case 'floor':
       return std({ color: dark ? '#2b2c30' : '#d7d8dc', roughness: 0.92, map: concreteTex() });
+    case 'floorShow':
+      // sala buia: cemento lucidato che raccoglie i riflessi delle luci
+      return std({ color: '#1b1c22', roughness: 0.8, metalness: 0, map: concreteTex() });
+    case 'deckShow':
+      // palco in tappeto da danza nero satinato: i colori delle luci si leggono sul piano
+      return std({ color: '#7d7b82', roughness: 0.38, metalness: 0.15, map: deckTex(true) });
     case 'panel':
       // pannelli frontali di rack e strumenti
       return std({ color: '#26282c', roughness: 0.45, metalness: 0.6, map: faderTex() });

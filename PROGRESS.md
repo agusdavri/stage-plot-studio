@@ -1,6 +1,6 @@
 # Stato del progetto
 
-Ultimo aggiornamento: 10 dicembre 2026.
+Ultimo aggiornamento: 27 dicembre 2026.
 
 ## Completato
 
@@ -8,6 +8,8 @@ Ultimo aggiornamento: 10 dicembre 2026.
 - [x] Modello dati versionato con Zod, migrazioni, formato `.spstudio` (JSON gzip), JSON, XML.
 - [x] Libreria di 721 elementi in 26 categorie, di cui 118 modelli reali di marca (chitarre e bassi, ampli, radio e in-ear Shure/Sennheiser/altri, antenne, spie e fill), con simboli vettoriali, dati per canali/potenza/peso, ricerca; elementi personalizzati con import/export.
 - [x] Editor 2D: pianta, viste frontale e laterale, griglia, aggancio, guide, selezione multipla e rettangolare, gruppi, blocco, livelli, ridimensiona/ruota, quote automatiche, misura con ritardo, testi, frecce, quote, richiami, cavi, legenda, menu contestuale, copia/incolla, annulla/ripeti.
+- [x] Uso su telefono, tablet e trackpad: barra in basso, fogli, gesti, menu a pressione lunga (decisioni 91-93, test in `tests/e2e/devices.spec.ts`).
+- [x] Stile della pianta con luce, ombre e colori dei proiettori; 3D con atmosfera da concerto (decisioni 94-95).
 - [x] Palco parametrico: rettangolare, a L, modulare, semicircolare, con passerella; quinte, fondale, proscenio, buca, scale, rampa.
 - [x] Vista 3D dagli stessi dati: punti di vista, visuale musicista, prospettica/ortografica, FOV, ombre, fasci, etichette, viste salvate, PNG, GLB, schermo intero.
 - [x] Lista canali collegata agli oggetti, 14 modelli, riordino, import CSV/XLSX, export CSV/XLSX e nomi per console. Caselle di selezione con barra delle azioni di gruppo (sposta, elimina), colonne nascondibili con preset "Solo essenziali", nessuna selezione del testo nelle righe (decisioni 67-70).
