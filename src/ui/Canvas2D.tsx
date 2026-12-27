@@ -31,7 +31,7 @@ import {
   tiersFor,
   DEFAULT_PLAN_OPTIONS,
 } from '../render/svg';
-import { labelLod, richLightPools, richShadow } from '../render/rich';
+import { labelLod, underlaySvg, richLightPools, richShadow } from '../render/rich';
 import { store, useStore } from '../state/store';
 import { addLibraryItem } from './commands';
 import { ContextMenu, type MenuState } from './ContextMenu';
@@ -244,6 +244,7 @@ export function Canvas2D() {
     ...visible.filter((o) => o.kind !== 'item' && o.kind !== 'cable'),
   ];
   const dark = ui.theme === 'dark';
+  const underlayMarkup = useMemo(() => underlaySvg(scene), [scene.underlay]);
   const poolsMarkup = useMemo(
     () => richLightPools(scene, items, project, dark),
     [scene.objects, scene.layers, scene.stage, ui.theme],
@@ -1161,6 +1162,7 @@ export function Canvas2D() {
           {ui.view2d === 'plan' ? (
             <>
               <g dangerouslySetInnerHTML={{ __html: stageMarkup }} />
+              {underlayMarkup && <g dangerouslySetInnerHTML={{ __html: underlayMarkup }} />}
               <g dangerouslySetInnerHTML={{ __html: poolsMarkup }} />
               {notes
                 .filter((o) => o.kind === 'cable')

@@ -2,7 +2,7 @@
  * Renderer SVG puro (stringa) della scena: usato dall'editor (per i simboli),
  * dagli export SVG/PNG/PDF e dal viewer HTML autonomo.
  */
-import { richLightPools, richShadow, richStageOver, richStageUnder } from './rich';
+import { underlaySvg, richLightPools, richShadow, richStageOver, richStageUnder } from './rich';
 import { glyphPrims, type Prim } from '../library/glyphs';
 import { objectName, resolveItem, type CategoryId, type Lang, type LibraryItem } from '../library';
 import { isObjectVisible, objectBounds, polylineLength, stageOutline, supportHeight } from '../model/ops';
@@ -1004,7 +1004,7 @@ export function renderPlanSvg(project: Project, scene: Scene, partial: Partial<P
   let body = stageSvg(project, scene, opts, bounds);
   const visible = scene.objects.filter(layerOn);
   const dark = opts.theme === 'dark';
-  if (opts.rich) body += richLightPools(scene, visible, project, dark);
+  if (opts.rich) body += underlaySvg(scene) + richLightPools(scene, visible, project, dark);
   const shadow = (o: SceneObject) => (opts.rich ? richShadow(o, project, dark) : '');
   const tiers = tiersFor(visible, project, opts);
   // pedane prima, poi oggetti per piano (sfondo, contesto, primo piano), poi annotazioni

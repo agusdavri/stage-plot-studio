@@ -27,6 +27,8 @@ const P: Record<string, string> = {
   cable: 'M4 19c5 0 4-14 8-14s3 14 8 14M4 19h.01M20 19h.01',
   callout: 'M4 4h16v11H10l-5 4v-4H4z',
 
+  linecheck: 'M3 6l2 2 3-4M3 13l2 2 3-4M12 6h9M12 13h9M4 20h.01M12 20h9',
+
   // vista
   bulb: 'M9 18h6M10 21.5h4M9 15c0-2-3-3.2-3-7a6 6 0 0 1 12 0c0 3.8-3 5-3 7z',
   zoomIn: `${C(10.5, 10.5, 7)}M21 21l-5.5-5.5M10.5 7.5v6M7.5 10.5h6`,

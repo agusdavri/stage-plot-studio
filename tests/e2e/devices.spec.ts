@@ -113,3 +113,45 @@ test('trackpad: due dita spostano la pianta, il pizzico fa zoom', async ({ page 
   await page.waitForTimeout(100);
   expect((await state(page)).zoom).toBeGreaterThan(b.zoom);
 });
+
+test('line check, planimetria di sfondo ed etichette', async ({ page }) => {
+  await openExample(page);
+  await page.getByTestId('tab-channels').click();
+  await page.getByTestId('open-linecheck').click();
+  await page.getByTestId('lc-ok').first().click();
+  await page.getByTestId('lc-problem').nth(1).click();
+  await expect(page.getByTestId('lc-progress')).toContainText('1 ok · 1 con problemi');
+  await page.locator('.lc-note').first().fill('ronzio');
+  await page.keyboard.press('Tab');
+  await page.getByTestId('lc-open').check();
+  await expect(page.getByTestId('lc-row').first()).toContainText('2');
+  // planimetria: caricata, messa in scala, tolta
+  await page.getByTestId('tab-plan').click();
+  await page.getByTestId('section-underlay').locator('summary').click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('underlay-pick').click();
+  await (
+    await chooser
+  ).setFiles({
+    name: 'sala.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="#8ac"/></svg>',
+    ),
+  });
+  const img = page.locator('svg.editor image');
+  await expect(img).toHaveCount(1);
+  const w = Number(await img.getAttribute('width'));
+  await page.getByLabel('Misurato').fill('5');
+  await page.keyboard.press('Tab');
+  await page.getByLabel('Reale').fill('10');
+  await page.keyboard.press('Tab');
+  await page.getByTestId('underlay-scale').click();
+  await expect(img).toHaveAttribute('width', String(w * 2));
+  await page.getByTestId('underlay-remove').click();
+  await expect(img).toHaveCount(0);
+  await page.getByTestId('tab-export').click();
+  const dl = page.waitForEvent('download');
+  await page.getByTestId('export-labels').click();
+  expect((await dl).suggestedFilename()).toMatch(/etichette\.pdf$/);
+});

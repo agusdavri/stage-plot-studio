@@ -64,6 +64,14 @@ export function richStageOver(scene: Scene, outline: Pt[], dark: boolean): strin
   );
 }
 
+/** planimetria della sala: sopra il piano del palco e sotto gli oggetti */
+export function underlaySvg(scene: Scene): string {
+  const u = scene.underlay;
+  if (!u?.visible) return '';
+  const h = u.w * u.ratio;
+  return `<image href="${u.src}" x="${f(u.x - u.w / 2)}" y="${f(u.y - h / 2)}" width="${f(u.w)}" height="${f(h)}" opacity="${u.opacity}" preserveAspectRatio="none" style="pointer-events:none"/>`;
+}
+
 /** pozze di luce sotto i proiettori appesi, negli stessi colori dei fasci 3D */
 export function richLightPools(scene: Scene, objs: SceneObject[], project: Project, dark: boolean): string {
   const colors = new Map<string, string>();

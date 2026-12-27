@@ -4,7 +4,8 @@ import type { ExportSettings, Project, Scene } from '../model/schema';
 import { createProject } from '../model/factory';
 import type { Lang } from '../library';
 
-export type Tab = 'plan' | '3d' | 'channels' | 'patch' | 'monitor' | 'project' | 'rider' | 'calc' | 'checks' | 'export';
+export type Tab =
+  'plan' | '3d' | 'channels' | 'patch' | 'monitor' | 'linecheck' | 'project' | 'rider' | 'calc' | 'checks' | 'export';
 export type View2D = 'plan' | 'front' | 'side';
 export type Tool = 'select' | 'pan' | 'measure' | 'text' | 'arrow' | 'dimension' | 'cable' | 'callout';
 export type ThemeMode = 'light' | 'dark';

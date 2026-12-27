@@ -28,6 +28,7 @@ import { PlanToolbar } from './PlanToolbar';
 import { PropertiesPanel } from './PropertiesPanel';
 import { TooltipLayer } from './tooltip';
 
+const LineCheckPage = lazy(() => import('./LineCheckPage').then((m) => ({ default: m.LineCheckPage })));
 const View3D = lazy(() => import('./View3D'));
 // pagine secondarie caricate a richiesta: il primo avvio scarica solo pianta e canali
 const PatchPage = lazy(() => import('./PatchPage').then((m) => ({ default: m.PatchPage })));
@@ -40,7 +41,8 @@ const ChecksPage = lazy(() => import('./ChecksPage').then((m) => ({ default: m.C
 const Dialogs = lazy(() => import('./Dialogs').then((m) => ({ default: m.Dialogs })));
 const ExportPage = lazy(() => import('./ExportPage').then((m) => ({ default: m.ExportPage })));
 
-type NavItem = { id: Tab; icon: string; kbd: string };
+/** `bar: false`: su schermo grande si apre dalla pagina Canali, non occupa posto nella barra */
+type NavItem = { id: Tab; icon: string; kbd: string; bar?: false };
 /** sezioni raggruppate per fase di lavoro: disegno, audio, documento, strumenti */
 const NAV: { group: string; items: NavItem[] }[] = [
   {
@@ -56,6 +58,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { id: 'channels', icon: 'channels', kbd: '3' },
       { id: 'patch', icon: 'patch', kbd: '4' },
       { id: 'monitor', icon: 'monitor', kbd: '5' },
+      { id: 'linecheck', icon: 'linecheck', kbd: '', bar: false },
     ],
   },
   {
@@ -97,29 +100,31 @@ function NavTabs({ mobile }: { mobile?: boolean }) {
           aria-label={t(g.group)}
           key={g.group}
         >
-          {g.items.map((tb) => (
-            <button
-              key={tb.id}
-              role="tab"
-              class={`tab${PHONE_TABS.includes(tb.id) ? '' : ' nav-sec'}`}
-              aria-selected={ui.tab === tb.id}
-              onClick={() => go(tb.id)}
-              data-testid={mobile ? `mtab-${tb.id}` : `tab-${tb.id}`}
-              data-tip={mobile ? undefined : t(`tab.${tb.id}`)}
-              data-kbd={mobile ? undefined : `Alt+${tb.kbd}`}
-            >
-              <Icon name={tb.icon} size={mobile ? 20 : 16} />
-              <span class="tab-label">{t(`tab.${tb.id}`)}</span>
-              {tb.id === 'checks' && (issues.error > 0 || issues.warning > 0) && (
-                <span
-                  class={`badge ${issues.error ? 'error' : 'warning'}`}
-                  aria-label={t('checks.badge', { n: issues.error || issues.warning })}
-                >
-                  {issues.error || issues.warning}
-                </span>
-              )}
-            </button>
-          ))}
+          {g.items
+            .filter((tb) => tb.bar !== false)
+            .map((tb) => (
+              <button
+                key={tb.id}
+                role="tab"
+                class={`tab${PHONE_TABS.includes(tb.id) ? '' : ' nav-sec'}`}
+                aria-selected={ui.tab === tb.id}
+                onClick={() => go(tb.id)}
+                data-testid={mobile ? `mtab-${tb.id}` : `tab-${tb.id}`}
+                data-tip={mobile ? undefined : t(`tab.${tb.id}`)}
+                data-kbd={mobile ? undefined : `Alt+${tb.kbd}`}
+              >
+                <Icon name={tb.icon} size={mobile ? 20 : 16} />
+                <span class="tab-label">{t(`tab.${tb.id}`)}</span>
+                {tb.id === 'checks' && (issues.error > 0 || issues.warning > 0) && (
+                  <span
+                    class={`badge ${issues.error ? 'error' : 'warning'}`}
+                    aria-label={t('checks.badge', { n: issues.error || issues.warning })}
+                  >
+                    {issues.error || issues.warning}
+                  </span>
+                )}
+              </button>
+            ))}
         </div>
       ))}
       {mobile && (
@@ -575,6 +580,9 @@ export function App() {
       break;
     case 'monitor':
       page = <MonitorPage />;
+      break;
+    case 'linecheck':
+      page = <LineCheckPage />;
       break;
     case 'project':
       page = <ProjectPage />;

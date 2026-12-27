@@ -18,6 +18,7 @@ import {
 } from './commands';
 import type { ComponentChildren } from 'preact';
 import { Field, IconButton, Mini, NumberInput, TextInput } from './controls';
+import { UnderlaySection } from './UnderlaySection';
 import { Icon } from './icons';
 
 function updateObj(id: string, label: string, fn: (o: SceneObject, s: Scene) => void) {
@@ -870,6 +871,15 @@ function StageProps() {
             {t('stage.ramp')}
           </label>
         </div>
+      </Section>
+      <Section
+        id="underlay"
+        title={t('und.title')}
+        sub={st.scene.underlay ? '' : t('stage.moreSub')}
+        collapsible
+        defaultOpen={false}
+      >
+        <UnderlaySection />
       </Section>
       <Section id="stage-more" title={t('stage.more')} sub={t('stage.moreSub')} collapsible defaultOpen={false}>
         <div class="grid3">

@@ -211,6 +211,26 @@ export const CameraViewSchema = z.object({
 });
 export type CameraView = z.infer<typeof CameraViewSchema>;
 
+/** esito del line check di un canale o di un'uscita (chiave: id) */
+export const LineCheckEntrySchema = z.object({
+  status: z.enum(['todo', 'ok', 'problem']).default('todo'),
+  note: z.string().default(''),
+});
+export type LineCheckEntry = z.infer<typeof LineCheckEntrySchema>;
+
+/** planimetria di sfondo: immagine in scala, x/y = centro (m), w = larghezza reale (m) */
+export const UnderlaySchema = z.object({
+  /** solo immagini incorporate: aprire un file non deve mai scaricare nulla da fuori */
+  src: z.string().regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/),
+  ratio: z.number().positive(),
+  x: z.number(),
+  y: z.number(),
+  w: z.number().positive(),
+  opacity: z.number().min(0).max(1).default(0.5),
+  visible: z.boolean().default(true),
+});
+export type Underlay = z.infer<typeof UnderlaySchema>;
+
 export const SceneKindSchema = z.enum(['main', 'second', 'side', 'foh', 'video', 'backline', 'other']);
 
 export const SceneSchema = z.object({
@@ -225,6 +245,8 @@ export const SceneSchema = z.object({
   outputs: z.array(OutputSchema).default([]),
   stageboxes: z.array(StageboxSchema).default([]),
   views: z.array(CameraViewSchema).default([]),
+  lineCheck: z.record(z.string(), LineCheckEntrySchema).optional(),
+  underlay: UnderlaySchema.optional(),
   notes: z.string().default(''),
 });
 export type Scene = z.infer<typeof SceneSchema>;
