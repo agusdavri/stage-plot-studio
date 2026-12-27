@@ -20,7 +20,7 @@ import {
   switchScene,
   togglePresentation,
 } from './commands';
-import { Dropdown, IconButton, TextInput } from './controls';
+import { Dropdown, fmtKbd, IconButton, TextInput } from './controls';
 import { Icon, Logo } from './icons';
 import { installKeyboard } from './keyboard';
 import { LibraryPanel } from './LibraryPanel';
@@ -69,10 +69,20 @@ const NAV: { group: string; items: NavItem[] }[] = [
   { group: 'nav.tools', items: [{ id: 'calc', icon: 'calc', kbd: '8' }] },
 ];
 
+/** su telefono restano in vista le sezioni più usate, le altre stanno nel foglio "Altro" */
+const PHONE_TABS: Tab[] = ['plan', '3d', 'channels'];
+
 function NavTabs({ mobile }: { mobile?: boolean }) {
   const st = useStore();
   const ui = st.ui;
+  const [more, setMore] = useState(false);
+  const secondary = NAV.flatMap((g) => g.items).filter((i) => !PHONE_TABS.includes(i.id));
+  const go = (tab: Tab) => {
+    setMore(false);
+    store.setUI({ tab });
+  };
   const issues = countBySeverity(currentIssues());
+  const alerts = issues.error + issues.warning > 0;
   return (
     <nav
       class={mobile ? 'bottom-nav' : 'tabs'}
@@ -81,14 +91,19 @@ function NavTabs({ mobile }: { mobile?: boolean }) {
       data-testid={mobile ? 'bottom-nav' : undefined}
     >
       {NAV.map((g) => (
-        <div class="tab-group" role="group" aria-label={t(g.group)} key={g.group}>
+        <div
+          class={`tab-group${g.items.some((i) => PHONE_TABS.includes(i.id)) ? '' : ' nav-sec'}`}
+          role="group"
+          aria-label={t(g.group)}
+          key={g.group}
+        >
           {g.items.map((tb) => (
             <button
               key={tb.id}
               role="tab"
-              class="tab"
+              class={`tab${PHONE_TABS.includes(tb.id) ? '' : ' nav-sec'}`}
               aria-selected={ui.tab === tb.id}
-              onClick={() => store.setUI({ tab: tb.id })}
+              onClick={() => go(tb.id)}
               data-testid={mobile ? `mtab-${tb.id}` : `tab-${tb.id}`}
               data-tip={mobile ? undefined : t(`tab.${tb.id}`)}
               data-kbd={mobile ? undefined : `Alt+${tb.kbd}`}
@@ -113,12 +128,47 @@ function NavTabs({ mobile }: { mobile?: boolean }) {
             role="tab"
             class="tab"
             aria-selected={ui.tab === 'export'}
-            onClick={() => store.setUI({ tab: 'export' })}
+            onClick={() => go('export')}
             data-testid="mtab-export"
           >
             <Icon name="download" size={20} />
             <span class="tab-label">{t('tab.export')}</span>
           </button>
+          <button
+            type="button"
+            class="tab nav-more"
+            aria-haspopup="dialog"
+            aria-expanded={more}
+            aria-selected={secondary.some((i) => i.id === ui.tab)}
+            role="tab"
+            onClick={() => setMore(!more)}
+            data-testid="mtab-more"
+          >
+            <Icon name="more" size={20} />
+            <span class="tab-label">{t('nav.more')}</span>
+            {alerts && <span class="nav-dot" aria-hidden="true" />}
+          </button>
+        </div>
+      )}
+      {mobile && more && (
+        <div class="nav-scrim" onClick={(e) => e.target === e.currentTarget && setMore(false)}>
+          <div class="nav-sheet" role="dialog" aria-label={t('nav.more')} data-testid="nav-sheet">
+            {secondary.map((i) => (
+              <button
+                key={i.id}
+                class="nav-tile"
+                aria-current={ui.tab === i.id ? 'page' : undefined}
+                onClick={() => go(i.id)}
+                data-testid={`sheet-${i.id}`}
+              >
+                <Icon name={i.icon} size={22} />
+                <span>{t(`tab.${i.id}`)}</span>
+                {i.id === 'checks' && alerts && (
+                  <span class={`badge ${issues.error ? 'error' : 'warning'}`}>{issues.error || issues.warning}</span>
+                )}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </nav>
@@ -187,10 +237,10 @@ function MoreMenu() {
             <Icon name="filePlus" /> {t('cmd.new')}
           </button>
           <button onClick={() => (close(), openFileDialog())} data-testid="menu-open">
-            <Icon name="folder" /> {t('cmd.open')} <kbd>Ctrl+O</kbd>
+            <Icon name="folder" /> {t('cmd.open')} <kbd>{fmtKbd('Ctrl+O')}</kbd>
           </button>
           <button onClick={() => (close(), saveSpstudio())} data-testid="menu-save">
-            <Icon name="save" /> {t('cmd.save')} <kbd>Ctrl+S</kbd>
+            <Icon name="save" /> {t('cmd.save')} <kbd>{fmtKbd('Ctrl+S')}</kbd>
           </button>
           {canLinkFiles() && !ui.fileName && (
             <button onClick={() => (close(), saveToFile())} data-testid="menu-save-file">
@@ -402,8 +452,8 @@ function StatusBar() {
         </span>
       )}
       <span class="spacer" />
-      <span class="hide-mobile">
-        <kbd>Ctrl+K</kbd> {t('status.paletteHint')}
+      <span class="hide-mobile hide-touch">
+        <kbd>{fmtKbd('Ctrl+K')}</kbd> {t('status.paletteHint')}
       </span>
     </footer>
   );

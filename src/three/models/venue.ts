@@ -15,7 +15,7 @@ export const videoModel: ModelFn = (m, x) => {
       // moduli 0,5 m con fughe, struttura posteriore e piedi
       const depth = Math.max(0.08, d * 0.6);
       m.box(w, h, depth, 'blackMetal', [0, h / 2, -depth / 2], 0.004);
-      m.box(w - 0.004, h - 0.004, 0.004, m.m('ledwall', '#4f6bff'), [0, h / 2, 0.002], 0);
+      m.box(w - 0.004, h - 0.004, 0.004, m.m('ledwall', '#ffffff'), [0, h / 2, 0.002], 0);
       if (!m.k.detail && w > 1) {
         for (let xx = -w / 2 + 0.5; xx < w / 2 - 0.01; xx += 0.5)
           m.box(0.004, h, 0.006, 'blackMetal', [xx, h / 2, 0.004], 0);

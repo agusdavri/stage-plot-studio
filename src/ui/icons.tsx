@@ -28,6 +28,7 @@ const P: Record<string, string> = {
   callout: 'M4 4h16v11H10l-5 4v-4H4z',
 
   // vista
+  bulb: 'M9 18h6M10 21.5h4M9 15c0-2-3-3.2-3-7a6 6 0 0 1 12 0c0 3.8-3 5-3 7z',
   zoomIn: `${C(10.5, 10.5, 7)}M21 21l-5.5-5.5M10.5 7.5v6M7.5 10.5h6`,
   zoomOut: `${C(10.5, 10.5, 7)}M21 21l-5.5-5.5M7.5 10.5h6`,
   fit: 'M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M8 8h8v8H8z',

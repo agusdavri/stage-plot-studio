@@ -4,6 +4,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import type { Lang } from '../library';
 import type { Project, Scene } from '../model/schema';
 import { buildThreeScene, presetCamera, DEFAULT_BUILD } from './build';
+import { declutter } from './show';
 import { configureRenderer, disposeEnvironment, dressScene, Pipeline } from './render';
 
 export async function renderSceneShots(
@@ -32,7 +33,7 @@ export async function renderSceneShots(
       quality: 'presentation',
     });
     three.add(built.root);
-    dressScene(three, renderer, 'light', false);
+    dressScene(three, renderer, 'light', false, true);
     const cam = new THREE.PerspectiveCamera(45, w / h, 0.05, 500);
     const pipe = new Pipeline(renderer, three);
     pipe.setSize(w, h);
@@ -44,6 +45,7 @@ export async function renderSceneShots(
       cam.position.copy(c.pos);
       cam.lookAt(c.target);
       cam.updateProjectionMatrix();
+      declutter(built.labels, cam, w / h);
       pipe.render(cam);
       out.push(canvas.toDataURL('image/png'));
     }
@@ -97,7 +99,9 @@ export function disposeTree(root: THREE.Object3D) {
     const mats = m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : [];
     for (const mat of mats) {
       if (mat.userData.shared) continue;
-      (mat as THREE.SpriteMaterial).map?.dispose();
+      // le texture con nome sono condivise in cache (kit/textures): restano
+      const map = (mat as THREE.SpriteMaterial).map;
+      if (map && !map.name) map.dispose();
       mat.dispose();
     }
   });

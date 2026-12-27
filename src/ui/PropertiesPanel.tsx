@@ -97,6 +97,13 @@ export function PropertiesPanel() {
         {sel.length > 0 && (
           <IconButton icon="x" label={t('props.deselect')} kbd="Esc" onClick={() => store.setUI({ selection: [] })} />
         )}
+        <IconButton
+          icon="check"
+          label={t('cmd.hideProps')}
+          onClick={() => store.setUI({ rightOpen: false })}
+          testid="props-close"
+          class="only-narrow"
+        />
       </div>
       <div class="panel-scroll">
         {sel.length === 0 && <StageProps />}

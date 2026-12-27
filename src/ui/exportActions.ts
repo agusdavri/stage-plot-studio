@@ -88,7 +88,7 @@ function allXlsxBytes(): Uint8Array {
   return buildXlsx(tables);
 }
 
-export function sceneSvg(o: ImageOptions, scene = store.scene) {
+export function sceneSvg(o: ImageOptions, scene = store.scene, rich = false) {
   const opts = {
     theme: o.theme,
     lang: store.ui.lang,
@@ -100,7 +100,7 @@ export function sceneSvg(o: ImageOptions, scene = store.scene) {
     margin: o.margin,
     hierarchy: store.ui.hierarchy,
   };
-  if (o.view === 'plan') return renderPlanSvg(store.project, scene, { ...opts, channelBadges: true });
+  if (o.view === 'plan') return renderPlanSvg(store.project, scene, { ...opts, channelBadges: true, rich });
   return renderElevationSvg(store.project, scene, o.view, opts);
 }
 
@@ -136,7 +136,7 @@ export async function svgToPng(svg: string, w: number, h: number): Promise<Blob>
 }
 
 export async function exportPng(o: ImageOptions) {
-  const r = sceneSvg(o);
+  const r = sceneSvg(o, store.scene, true);
   const blob = await svgToPng(r.svg, r.width, r.height);
   downloadBlob(`${base()}-${o.view}.png`, blob);
 }

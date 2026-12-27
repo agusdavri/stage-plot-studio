@@ -31,14 +31,21 @@ import {
   tiersFor,
   DEFAULT_PLAN_OPTIONS,
 } from '../render/svg';
+import { labelLod, richLightPools, richShadow } from '../render/rich';
 import { store, useStore } from '../state/store';
 import { addLibraryItem } from './commands';
 import { ContextMenu, type MenuState } from './ContextMenu';
 import { IconButton } from './controls';
 import { Icon } from './icons';
 import { ItemIcon } from './LibraryPanel';
+import { isCoarse } from './device';
+import { TouchControls } from './TouchControls';
 
 const HANDLE_PX = 8;
+/** lato minimo a schermo (px) dell'area che si prende col dito attorno a una maniglia */
+const TOUCH_PX = 36;
+/** oltre questo spostamento il tocco è un trascinamento, non un tap */
+const TAP_PX = 8;
 const symbolCache = new Map<string, string>();
 
 function symbolFor(o: SceneObject, theme: 'light' | 'dark', strokeK = 1): string {
@@ -58,7 +65,8 @@ type Drag =
   | { kind: 'rotate'; id: string; center: Point }
   | { kind: 'point'; id: string; index: number }
   | { kind: 'marquee'; start: Point; cur: Point; additive: boolean }
-  | { kind: 'pan'; sx: number; sy: number; px: number; py: number }
+  /** `tap`: oggetto toccato (null = spazio vuoto) da selezionare se il dito non si muove */
+  | { kind: 'pan'; sx: number; sy: number; px: number; py: number; tap?: string | null }
   | { kind: 'measure'; start: Point; cur: Point }
   | { kind: 'create'; tool: 'arrow' | 'dimension' | 'callout'; start: Point; cur: Point }
   | { kind: 'elev'; start: Point; id: string; x: number; y: number; z: number };
@@ -102,7 +110,8 @@ export function Canvas2D() {
   }, []);
 
   const fit = () => {
-    let b = sceneBounds(scene);
+    // su schermi piccoli conta il palco: la legenda a lato lo rimpicciolirebbe troppo
+    let b = sceneBounds(scene, size.w >= 640);
     // viste frontale e laterale: inquadra il loro disegno, non la pianta
     const vb =
       ui.view2d !== 'plan'
@@ -112,7 +121,7 @@ export function Canvas2D() {
             .map(Number)
         : null;
     if (vb && vb.length === 4) b = { ...b, minX: vb[0], minY: vb[1], maxX: vb[0] + vb[2], maxY: vb[1] + vb[3] };
-    const m = ui.view2d !== 'plan' ? 0.2 : 1.2;
+    const m = ui.view2d !== 'plan' ? 0.2 : size.w < 640 ? 0.7 : 1.2;
     const w = b.maxX - b.minX + 2 * m;
     const h = b.maxY - b.minY + 2 * m;
     const z = Math.max(5, Math.min(400, Math.min((size.w - 30) / w, (size.h - 30) / h)));
@@ -195,7 +204,7 @@ export function Canvas2D() {
     maxX: (size.w - ui.panX) / zoom,
     maxY: (size.h - ui.panY) / zoom,
   };
-  const planOpts = { ...DEFAULT_PLAN_OPTIONS, theme: ui.theme, lang: ui.lang, hierarchy: ui.hierarchy };
+  const planOpts = { ...DEFAULT_PLAN_OPTIONS, theme: ui.theme, lang: ui.lang, hierarchy: ui.hierarchy, rich: true };
   const stageMarkup = useMemo(
     () =>
       stageSvg(project, scene, planOpts, {
@@ -234,12 +243,26 @@ export function Canvas2D() {
     ...visible.filter((o) => o.kind === 'cable'),
     ...visible.filter((o) => o.kind !== 'item' && o.kind !== 'cable'),
   ];
+  const dark = ui.theme === 'dark';
+  const poolsMarkup = useMemo(
+    () => richLightPools(scene, items, project, dark),
+    [scene.objects, scene.layers, scene.stage, ui.theme],
+  );
+  // da lontano etichette più grandi e, se gli oggetti sono tanti, solo le più utili; con i numeri la numerazione resta completa
+  const ls = project.settings.labels;
+  const lod = ls.layout === 'numbers' ? labelLod(1000) : labelLod(zoom);
+  const labelled =
+    lod.level && others.length > 14
+      ? others.filter(
+          (o) => selSet.has(o.id) || (tierOf(o).tier === 'fg' && (lod.level === 1 || !!o.person || !!o.label)),
+        )
+      : others;
   // etichette disposte senza collisioni (stesso algoritmo degli export): si ricalcolano
   // solo quando cambiano oggetti, canali, tema, lingua o gerarchia
   const labelsMarkup = useMemo(
     () =>
       planLabelsSvg(
-        others,
+        labelled,
         visible,
         pal,
         ui.lang,
@@ -250,6 +273,7 @@ export function Canvas2D() {
         undefined,
         planFixedObstacles(scene, ui.lang),
         stageLabelArea(scene),
+        lod.scale === 1 ? ls : { ...ls, scale: ls.scale * lod.scale },
       ),
     [
       scene.objects,
@@ -261,6 +285,7 @@ export function Canvas2D() {
       ui.lang,
       ui.hierarchy,
       ui.selection.join(','),
+      lod.scale,
     ],
   );
 
@@ -300,8 +325,33 @@ export function Canvas2D() {
     const r = svgRef.current!.getBoundingClientRect();
     return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top };
   };
+  /** pressione lunga col dito: menu contestuale (iOS non invia l'evento "contextmenu") */
+  const press = useRef<{ id: number; x: number; y: number } | null>(null);
+  const endPress = () => {
+    if (press.current) clearTimeout(press.current.id);
+    press.current = null;
+  };
+  useEffect(() => endPress, []);
+  function startPress(e: PointerEvent) {
+    endPress();
+    if (ui.view2d !== 'plan' || ui.tool !== 'select') return;
+    const { clientX, clientY, target } = e;
+    press.current = {
+      x: clientX,
+      y: clientY,
+      id: window.setTimeout(() => {
+        press.current = null;
+        if (store.inGesture) store.cancelGesture();
+        setDrag(null);
+        openMenu(clientX, clientY, target);
+        navigator.vibrate?.(8);
+      }, 520),
+    };
+  }
   function touchDown(e: PointerEvent): boolean {
     if (e.pointerType !== 'touch') return false;
+    if (touches.current.size) endPress();
+    else startPress(e);
     touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.current.size !== 2) return false;
     // il secondo dito annulla ciò che il primo aveva iniziato
@@ -313,6 +363,7 @@ export function Canvas2D() {
   function touchMove(e: PointerEvent): boolean {
     if (e.pointerType !== 'touch' || !touches.current.has(e.pointerId)) return false;
     touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > TAP_PX) endPress();
     const st = pinch.current;
     if (!st || touches.current.size < 2) return false;
     const { d, mx, my } = pinchInfo();
@@ -324,6 +375,7 @@ export function Canvas2D() {
   }
   function touchUp(e: PointerEvent): boolean {
     if (e.pointerType !== 'touch') return false;
+    endPress();
     touches.current.delete(e.pointerId);
     if (!pinch.current) return false;
     if (touches.current.size < 2) pinch.current = null;
@@ -411,13 +463,14 @@ export function Canvas2D() {
       return;
     }
     const o = objectAt(e.target);
-    if (o) {
-      startMove(e, o);
+    // col dito si sposta solo un oggetto già selezionato: altrimenti il trascinamento muove la vista
+    // e il tocco seleziona, così scorrendo una pianta affollata non si sposta nulla per sbaglio
+    if (e.pointerType === 'touch' && !(o && ui.selection.includes(o.id))) {
+      setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, px: ui.panX, py: ui.panY, tap: o?.id ?? null });
       return;
     }
-    // col dito, trascinare su uno spazio vuoto sposta la vista invece di selezionare
-    if (e.pointerType === 'touch') {
-      setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, px: ui.panX, py: ui.panY });
+    if (o) {
+      startMove(e, o);
       return;
     }
     setDrag({ kind: 'marquee', start: p, cur: p, additive: e.shiftKey });
@@ -607,6 +660,10 @@ export function Canvas2D() {
     if (touchUp(e)) return;
     if (!drag) return;
     switch (drag.kind) {
+      case 'pan':
+        if (drag.tap !== undefined && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < TAP_PX)
+          store.select(drag.tap ? [...expandGroups(scene, new Set([drag.tap]))] : []);
+        break;
       case 'move':
       case 'elev':
         store.endGesture(t('hist.move'));
@@ -673,9 +730,28 @@ export function Canvas2D() {
     void e;
   }
 
+  /**
+   * Rotella o trackpad? Le rotelle inviano scatti da 120 (wheelDelta), i trackpad e il Magic Mouse
+   * valori continui: due dita spostano la vista e il pizzico (ctrlKey) fa lo zoom, come nelle app Mac.
+   * La scelta vale per tutto il gesto (eventi a meno di 300 ms l'uno dall'altro).
+   */
+  const wheel = useRef({ t: 0, pad: false });
+  function isTrackpad(e: WheelEvent): boolean {
+    const w = wheel.current;
+    const now = performance.now();
+    if (now - w.t > 300) w.pad = false;
+    w.t = now;
+    const wd = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY ?? 0;
+    if (e.deltaMode === 0 && (e.deltaX !== 0 || (wd !== 0 && Math.abs(wd) % 120 !== 0)) && !e.shiftKey) w.pad = true;
+    return w.pad;
+  }
   function onWheel(e: WheelEvent) {
     e.preventDefault();
     const r = svgRef.current!.getBoundingClientRect();
+    if (!e.ctrlKey && !e.metaKey && isTrackpad(e)) {
+      store.setUI({ panX: ui.panX - e.deltaX, panY: ui.panY - e.deltaY });
+      return;
+    }
     if (e.shiftKey && !e.ctrlKey) {
       store.setUI({ panX: ui.panX - e.deltaY, panY: ui.panY - e.deltaX });
       return;
@@ -694,13 +770,52 @@ export function Canvas2D() {
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
   });
+  // Safari su Mac: il pizzico sul trackpad arriva come "gesture", non come rotella con ctrl.
+  // Col dito ci pensano già i puntatori (touchMove): qui si evita solo lo zoom della pagina.
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el || !('GestureEvent' in window)) return;
+    type G = Event & { scale: number; clientX: number; clientY: number };
+    let g0: { zoom: number; panX: number; panY: number; mx: number; my: number } | null = null;
+    const start = (ev: Event) => {
+      ev.preventDefault();
+      if (touches.current.size) return;
+      const e = ev as G;
+      const r = el.getBoundingClientRect();
+      const u = store.ui;
+      g0 = { zoom: u.zoom, panX: u.panX, panY: u.panY, mx: e.clientX - r.left, my: e.clientY - r.top };
+    };
+    const change = (ev: Event) => {
+      ev.preventDefault();
+      if (!g0) return;
+      const nz = Math.max(4, Math.min(600, g0.zoom * (ev as G).scale));
+      const k = nz / g0.zoom;
+      store.setUI({ zoom: nz, panX: g0.mx - (g0.mx - g0.panX) * k, panY: g0.my - (g0.my - g0.panY) * k });
+    };
+    const end = (ev: Event) => {
+      ev.preventDefault();
+      g0 = null;
+    };
+    el.addEventListener('gesturestart', start);
+    el.addEventListener('gesturechange', change);
+    el.addEventListener('gestureend', end);
+    return () => {
+      el.removeEventListener('gesturestart', start);
+      el.removeEventListener('gesturechange', change);
+      el.removeEventListener('gestureend', end);
+    };
+  }, []);
 
   function onContextMenu(e: MouseEvent) {
     e.preventDefault();
+    if (touches.current.size) return; // col dito decide la pressione lunga
+    openMenu(e.clientX, e.clientY, e.target);
+  }
+  function openMenu(clientX: number, clientY: number, target: EventTarget | null) {
     if (ui.view2d !== 'plan') return;
-    const o = objectAt(e.target);
+    const o = objectAt(target);
     if (o && !ui.selection.includes(o.id)) store.select([...expandGroups(scene, new Set([o.id]))]);
-    setMenu({ x: e.clientX, y: e.clientY, world: toWorld(e), onObject: !!o });
+    setMenu({ x: clientX, y: clientY, world: toWorld({ clientX, clientY }), onObject: !!o });
   }
 
   function onDragOver(e: DragEvent) {
@@ -723,7 +838,10 @@ export function Canvas2D() {
 
   // ---------------------------------------------------- overlay selezione
   const selected = scene.objects.filter((o) => selSet.has(o.id) && isObjectVisible(scene, o));
-  const hs = HANDLE_PX / zoom;
+  const coarse = useMemo(isCoarse, []);
+  const hs = (coarse ? 13 : HANDLE_PX) / zoom;
+  /** area invisibile più grande attorno alla maniglia, per il dito */
+  const hit = coarse ? TOUCH_PX / zoom : 0;
   const selectionOverlay = () => {
     if (ui.view2d !== 'plan') return null;
     if (selected.length === 1) {
@@ -758,6 +876,9 @@ export function Canvas2D() {
           </g>
         );
       }
+      // col dito, su un oggetto piccolo le otto maniglie lo coprirebbero: ne resta una in basso a destra
+      const tiny = coarse && Math.min(o.w, o.d) * zoom < 90;
+      const rotGap = (coarse ? 34 : 22) / zoom;
       const corners = [
         [-1, -1],
         [0, -1],
@@ -767,7 +888,7 @@ export function Canvas2D() {
         [0, 1],
         [-1, 1],
         [-1, 0],
-      ];
+      ].filter(([hx, hy]) => (tiny ? hx === 1 && hy === 1 : !coarse || (hx !== 0 && hy !== 0)));
       const cursors: Record<string, string> = {
         '-1,-1': 'nwse',
         '1,1': 'nwse',
@@ -795,15 +916,25 @@ export function Canvas2D() {
                 x1={0}
                 y1={-o.d / 2}
                 x2={0}
-                y2={-o.d / 2 - 22 / zoom}
+                y2={-o.d / 2 - rotGap}
                 stroke="var(--accent)"
                 stroke-width={1.2 / zoom}
               />
+              {coarse && (
+                <circle
+                  data-handle="rotate"
+                  data-for={o.id}
+                  cx={0}
+                  cy={-o.d / 2 - rotGap}
+                  r={hit / 2}
+                  fill="transparent"
+                />
+              )}
               <circle
                 data-handle="rotate"
                 data-for={o.id}
                 cx={0}
-                cy={-o.d / 2 - 22 / zoom}
+                cy={-o.d / 2 - rotGap}
                 r={hs / 1.6}
                 fill="var(--accent)"
                 stroke="var(--bg-1)"
@@ -811,19 +942,31 @@ export function Canvas2D() {
                 style="cursor:grab"
               />
               {corners.map(([hx, hy]) => (
-                <rect
-                  key={`${hx},${hy}`}
-                  data-handle={`${hx},${hy}`}
-                  data-for={o.id}
-                  x={(hx * o.w) / 2 - hs / 2}
-                  y={(hy * o.d) / 2 - hs / 2}
-                  width={hs}
-                  height={hs}
-                  fill="var(--bg-1)"
-                  stroke="var(--accent)"
-                  stroke-width={1.5 / zoom}
-                  style={`cursor:${cursors[`${hx},${hy}`]}-resize`}
-                />
+                <g key={`${hx},${hy}`}>
+                  {coarse && (
+                    <rect
+                      data-handle={`${hx},${hy}`}
+                      data-for={o.id}
+                      x={(hx * o.w) / 2 - hit / 2}
+                      y={(hy * o.d) / 2 - hit / 2}
+                      width={hit}
+                      height={hit}
+                      fill="transparent"
+                    />
+                  )}
+                  <rect
+                    data-handle={`${hx},${hy}`}
+                    data-for={o.id}
+                    x={(hx * o.w) / 2 - hs / 2}
+                    y={(hy * o.d) / 2 - hs / 2}
+                    width={hs}
+                    height={hs}
+                    fill="var(--bg-1)"
+                    stroke="var(--accent)"
+                    stroke-width={1.5 / zoom}
+                    style={`cursor:${cursors[`${hx},${hy}`]}-resize`}
+                  />
+                </g>
               ))}
               {o.kind === 'callout' && o.points?.[0] && (
                 <rect
@@ -1018,6 +1161,7 @@ export function Canvas2D() {
           {ui.view2d === 'plan' ? (
             <>
               <g dangerouslySetInnerHTML={{ __html: stageMarkup }} />
+              <g dangerouslySetInnerHTML={{ __html: poolsMarkup }} />
               {notes
                 .filter((o) => o.kind === 'cable')
                 .map((o) => (
@@ -1045,7 +1189,9 @@ export function Canvas2D() {
                   class={`obj${o.locked ? ' locked' : ''} ${dimAttr(o).class}`}
                   opacity={dimAttr(o).opacity}
                   transform={`translate(${o.x} ${o.y}) rotate(${o.rotation})`}
-                  dangerouslySetInnerHTML={{ __html: symbolFor(o, ui.theme, tierOf(o).style.stroke) }}
+                  dangerouslySetInnerHTML={{
+                    __html: richShadow(o, project, dark) + symbolFor(o, ui.theme, tierOf(o).style.stroke),
+                  }}
                 />
               ))}
               {others.map((o) => (
@@ -1060,7 +1206,11 @@ export function Canvas2D() {
                   onPointerLeave={() => setHoverId((h) => (h === o.id ? null : h))}
                 >
                   <rect x={-o.w / 2} y={-o.d / 2} width={o.w} height={o.d} fill="transparent" />
-                  <g dangerouslySetInnerHTML={{ __html: symbolFor(o, ui.theme, tierOf(o).style.stroke) }} />
+                  <g
+                    dangerouslySetInnerHTML={{
+                      __html: richShadow(o, project, dark) + symbolFor(o, ui.theme, tierOf(o).style.stroke),
+                    }}
+                  />
                   {highlightObjs.has(o.id) && !selSet.has(o.id) && (
                     <rect
                       x={-o.w / 2 - 0.06}
@@ -1217,6 +1367,7 @@ export function Canvas2D() {
         </div>
       )}
       {showEmpty && <PlanEmpty />}
+      <TouchControls />
       <div class="zoom-ctl">
         <IconButton icon="zoomOut" label={t('cmd.zoomOut')} kbd="−" onClick={() => zoomBy(1 / 1.25)} />
         <span class="zoom-val" aria-label={t('cmd.zoomLevel')}>

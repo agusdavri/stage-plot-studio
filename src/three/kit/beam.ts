@@ -9,7 +9,7 @@ export function fakeBeam(len: number, spread: number, color: string): THREE.Mesh
     color,
     map: beamTex(),
     transparent: true,
-    opacity: 0.13,
+    opacity: 0.16,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -17,6 +17,7 @@ export function fakeBeam(len: number, spread: number, color: string): THREE.Mesh
   });
   const me = new THREE.Mesh(geo, mat);
   me.userData.beam = true;
+  me.userData.spread = spread;
   me.userData.noShadow = true;
   me.userData.ownMaterial = true;
   return me;
