@@ -1,3 +1,4 @@
+import type { LabelOptions } from '../pdf/labels';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { LAYER_IDS } from '../model/schema';
@@ -10,6 +11,7 @@ import {
   exportDxf,
   exportGlb,
   exportHtml,
+  exportLabels,
   exportPdf,
   exportPng,
   exportProject,
@@ -98,6 +100,7 @@ export function ExportPage() {
   const setImg = (o: ImageOptions) => setPrefs((p) => ({ ...p, image: o }));
   const setPreset = (v: string) => setPrefs((p) => ({ ...p, preset3d: v }));
   const [busy, setBusy] = useState('');
+  const [lab, setLab] = useState<LabelOptions>({ kind: 'stickers', what: 'in', copies: 2 });
   // anteprima: documento costruito, pagina da mostrare, sezione toccata per ultima
   const [doc, setDoc] = useState<{ url: string; pages: Record<string, number>; count: number } | null>(null);
   const [building, setBuilding] = useState(false);
@@ -495,6 +498,54 @@ export function ExportPage() {
           ))}
           <button class="btn mt-2" onClick={() => run('XLSX', () => exportAllXlsx())}>
             <Icon name="download" /> {t('exp.allXlsx')}
+          </button>
+        </section>
+
+        <section class="card">
+          <h3 class="card-title">
+            <Icon name="print" /> {t('lab.title')}
+          </h3>
+          <p class="hint mt-0">{t('lab.desc')}</p>
+          <div class="grid2">
+            <label class="field">
+              <span>{t('lab.kind')}</span>
+              <select
+                value={lab.kind}
+                onChange={(e) => setLab({ ...lab, kind: (e.target as HTMLSelectElement).value as 'strips' })}
+                data-testid="labels-kind"
+              >
+                <option value="stickers">{t('lab.stickers')}</option>
+                <option value="strips">{t('lab.strips')}</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>{t('lc.what')}</span>
+              <select
+                value={lab.what}
+                onChange={(e) => setLab({ ...lab, what: (e.target as HTMLSelectElement).value as 'in' })}
+              >
+                <option value="in">{t('lc.in')}</option>
+                <option value="out">{t('lc.out')}</option>
+              </select>
+            </label>
+          </div>
+          {lab.kind === 'stickers' && (
+            <label class="check small">
+              <input
+                type="checkbox"
+                checked={lab.copies === 2}
+                onChange={(e) => setLab({ ...lab, copies: (e.target as HTMLInputElement).checked ? 2 : 1 })}
+              />
+              {t('lab.both')}
+            </label>
+          )}
+          <button
+            class="btn mt-2"
+            disabled={!!busy || !(lab.what === 'in' ? st.scene.channels : st.scene.outputs).length}
+            onClick={() => run(t('lab.title'), () => exportLabels(lab))}
+            data-testid="export-labels"
+          >
+            <Icon name="download" /> PDF
           </button>
         </section>
 

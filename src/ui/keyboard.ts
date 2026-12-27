@@ -73,6 +73,7 @@ export const COMMANDS: Command[] = [
   { id: 'genCh', label: 'cmd.generateChannels', run: generateChannelsForSelection, when: hasSel },
   { id: 'addCh', label: 'cmd.addChannel', run: () => addChannel(), when: editable },
   { id: 'autopatch', label: 'cmd.autopatch', run: () => runAutoPatch(true), when: editable },
+  { id: 'linecheck', label: 'tab.linecheck', run: () => store.setUI({ tab: 'linecheck' }) },
   { id: 'addScene', label: 'cmd.addScene', run: addScene, when: editable },
   { id: 'customItem', label: 'cmd.customItem', run: dialog('custom-item'), when: editable },
   { id: 'fit', label: 'cmd.fit', keys: '0', run: () => store.setUI({ tab: 'plan', fitNonce: store.ui.fitNonce + 1 }) },

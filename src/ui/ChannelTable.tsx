@@ -971,7 +971,11 @@ export function ChannelsPage() {
   const st = useStore();
   return (
     <div class="page" data-testid="page-channels">
-      <PageHead title={t('tbl.inputs')} desc={t('ch.intro')} />
+      <PageHead title={t('tbl.inputs')} desc={t('ch.intro')}>
+        <button class="btn" onClick={() => store.setUI({ tab: 'linecheck' })} data-testid="open-linecheck">
+          <Icon name="linecheck" /> {t('tab.linecheck')}
+        </button>
+      </PageHead>
       <div class="ch-page-table">
         <ChannelTable />
       </div>

@@ -1,3 +1,4 @@
+import type { LabelOptions } from '../pdf/labels';
 import { zipSync, strToU8 } from 'fflate';
 import { t } from '../i18n';
 import { toCsv } from '../io/csv';
@@ -246,6 +247,15 @@ export async function buildPdfBytes(o: PdfOptions): Promise<Uint8Array> {
 export async function exportPdf(o: PdfOptions) {
   const bytes = await buildPdfBytes(o);
   downloadBlob(`${safeFileName(store.project.meta.title)}-scheda-tecnica.pdf`, bytes, 'application/pdf');
+}
+
+export async function exportLabels(o: LabelOptions) {
+  const { buildLabelsPdf } = await import('../pdf/labels');
+  downloadBlob(
+    `${base()}-${store.ui.lang === 'it' ? 'etichette' : 'labels'}.pdf`,
+    buildLabelsPdf(store.scene, o),
+    'application/pdf',
+  );
 }
 
 export async function export3dPng(preset = 'foh') {

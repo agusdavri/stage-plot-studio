@@ -9,6 +9,9 @@ import type { Project, Scene } from '../model/schema';
 import { renderElevationSvg, renderPlanSvg } from '../render/svg';
 import { bomTable, cablesTable, inputTable, outputTable, patchTable, type Table } from '../io/tables';
 import type { PdfOptions } from '../ui/exportActions';
+import { pdfText } from './text';
+
+export { pdfText };
 
 const ACCENT: [number, number, number] = [217, 119, 6];
 const INK: [number, number, number] = [17, 24, 39];
@@ -17,25 +20,6 @@ const LINE: [number, number, number] = [229, 231, 235];
 const RULE: [number, number, number] = [156, 163, 175];
 const HEAD: [number, number, number] = [244, 245, 247];
 const ZEBRA: [number, number, number] = [250, 250, 251];
-
-/** i font standard PDF coprono WinAnsi: sostituisce i simboli non disponibili */
-export function pdfText(s: unknown): string {
-  return String(s ?? '')
-    .replace(/[→⟶]/g, '->')
-    .replace(/[←]/g, '<-')
-    .replace(/[≥]/g, '>=')
-    .replace(/[≤]/g, '<=')
-    .replace(/[Ø⌀]/g, 'Ø')
-    .replace(/[“”]/g, '"')
-    .replace(/[‘’]/g, "'")
-    .replace(/\s/g, (c) => (c === '\n' ? '\n' : ' '))
-    .split('')
-    .filter((c) => {
-      const n = c.charCodeAt(0);
-      return c === '\n' || (n >= 0x20 && n <= 0x7e) || (n >= 0xa0 && n <= 0xff) || '€–—•…'.includes(c);
-    })
-    .join('');
-}
 
 interface Ctx {
   doc: jsPDF;
